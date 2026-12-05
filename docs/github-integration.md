@@ -80,7 +80,7 @@ Netlify deployment https://deft-halva-0ad17e.netlify.app/ at HEAD `81129eca200b2
 
 ## 6e. Phase 1E owner acceptance and Phase 1F cache (summary)
 - Phase 1E was accepted by the owner on the deployed site (commit 0824ec9, 8/8 items, including a real manual sync on Node 22). Reported by the owner, not run by Claude Code.
-- Phase 1F adds a 60 s CDN cache for successful sync responses only (errors `no-store`, key = `repo` only). Implemented and unit/integration tested; **not verified on Netlify**. See docs/netlify-cache-verification.md. A manual sync can return data up to 60 s old; `fetchedAt` is the real GitHub fetch time.
+- Phase 1F adds a 60 s CDN cache for successful sync responses only (errors `no-store`, key = `repo` only). Implemented and unit/integration tested; **cache hits were confirmed by the owner on Netlify production on 2026-11-27 (owner-reported; some items remain unverified)**. See docs/netlify-cache-verification.md. A manual sync can return data up to 60 s old; `fetchedAt` is the real GitHub fetch time.
 
 ## 7. Open item to close before Phase 1 coding
 Run the 4 calls from an environment with unrestricted GitHub API access (owner's machine or a Netlify deploy preview) and record: counts, headers, `Link` behavior, anonymous limit, PR `merged_at` shape. Section 6c now records the owner's measurement for the target repository; the items listed there as unverified remain open.

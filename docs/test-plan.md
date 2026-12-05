@@ -85,3 +85,11 @@ All unit/integration green, E2E green, typecheck + lint clean, security checks p
 
 ## Phase 1D regression baseline
 Vitest 166 and Playwright 29 (Phase 1C) are the baseline; none may be deleted, skipped or loosened. Results of the Phase 1D run are in `docs/release-checklist.md`.
+
+## Owner acceptance of Phase 1F and production observations (reported by the owner; not run by Claude Code)
+- Phase 1F (commit `07f65cb`): the owner approved with "Phase 1Fの最終動作確認7項目すべてOK。正式リリース準備に進もう。" (the seven items were not enumerated in the report received for P0-1).
+- CDN cache (Netlify production, 2026-11-27, via curl): first request `miss`/`stored`, second and third `hit`, TTL about 60 s, `Netlify-Vary: query=repo`, same-repository requests hit, an extra parameter `test=789` still hit, `fetchedAt` and API remaining identical across the hits. An earlier check the same day (16:49 JST) had shown `miss` on every request; the cause is unexplained. Re-implementation / `durable` / withdrawal were judged unnecessary by the owner.
+- Not confirmed: Function execution skipped on hit, refresh after the TTL, errors other than 403 not cached, no mixing between repositories, UI consecutive sync / explanation, allow-list change vs. old cache. See docs/netlify-cache-verification.md section 0-2.
+- GitHub sync (2026-12-05, owner's browser): synced, API remaining 56/60, 1 issue (shown closed), 1 PR (shown merged), 3 commits.
+- Netlify admin (2026-11-27, point-in-time): Free plan, 300 credits/month, 90.1 used, 209.9 left, production deploys 6 = 90 credits, no credit card registered. See docs/netlify-cache-verification.md section 5-1.
+- P0-1 (this phase): documentation only; Vitest and Playwright results are in docs/release-checklist.md section A.

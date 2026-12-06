@@ -1,0 +1,117 @@
+// 完全バックアップ（NDJSON v3）と復元の試作（docs/v0.2/backup-spec.md）。製品コードではない。
+// 設計意図:
+//  - 出力は 1 つの readonly トランザクションで全可搬ストアと state を読む（途中で他タブが保存しても一貫した断面）。
+//  - 検証は書き込みの前にすべて行い、1 つでも失敗したら DB を一切変更しない（異常時 DB 不変）。
+//  - 復元は単一 readwrite トランザクションで「epoch・writable・リースのトークン・復元フラグ・確認時の changeSeq/draftSeq」を再検査してから置換する。
+//    確認後に他タブが保存していたら abort（古い状態を黙って上書きしない）。
+//  - 環境固有（meta の lease/restore/migration、legacyArchive）は可搬形式に含めず、復元でも保持する。
+import { req, run, verifySnapshot, openDb, deleteDb, INITIAL_STATE } from './store.mjs';
+import { parseStrictJson } from './strict-json.mjs';
+import { sha256Hex } from './canonical.mjs';
+
+export const PORTABLE = ['projects', 'agents', 'tasks', 'workSessions', 'counters', 'documents', 'revisions', 'links', 'approvals', 'templates', 'drafts', 'endedDrafts', 'events', 'opResults'];
+const KP = { counters: 'key', revisions: ['docId', 'revNo'], opResults: 'opId' };
+const keyOf = (s, v) => { const kp = KP[s] ?? 'id'; return Array.isArray(kp) ? kp.map((k) => v[k]).join('\u0000') : v[kp]; };
+const te = new TextEncoder();
+export const LIMITS = { maxBytes: 512 * 1024 * 1024, maxLine: 8 * 1024 * 1024, maxLines: 2_000_000 };
+
+export async function exportBackup(db) {
+  const r = await run(db, ['meta', ...PORTABLE], async (tx) => {
+    const st = await req(tx.objectStore('meta').get('state')); const data = {};
+    for (const s of PORTABLE) data[s] = await req(tx.objectStore(s).getAll());
+    return { st, data };
+  }, { mode: 'readonly' });
+  if (!r.ok) return { ok: false, code: r.code };
+  const { st, data } = r.value;
+  const counts = {}; const lines = [];
+  for (const s of PORTABLE) { const rows = data[s].slice().sort((a, b) => (keyOf(s, a) < keyOf(s, b) ? -1 : keyOf(s, a) > keyOf(s, b) ? 1 : 0)); counts[s] = rows.length; for (const v of rows) lines.push(JSON.stringify({ type: 'rec', store: s, value: v })); }
+  const header = JSON.stringify({ type: 'header', format: 'adc-backup', formatVersion: 3, schemaVersion: 3, hashVersion: 1, stores: PORTABLE, counts, changeSeq: st.changeSeq, draftSeq: st.draftSeq });
+  const body = header + '\n' + lines.map((l) => l + '\n').join('');
+  const digest = await sha256Hex(body); // 非同期ハッシュはトランザクション終了後
+  return { ok: true, text: body + JSON.stringify({ type: 'footer', complete: true, counts, sha256: digest }) + '\n', snapshot: { epoch: st.epoch, changeSeq: st.changeSeq, draftSeq: st.draftSeq } };
+}
+
+/** 検証のみ（書き込まない）。成功すると { ok, header, data }。 */
+export async function validateBackup(text, limits = LIMITS) {
+  const fail = (code, detail) => ({ ok: false, code, detail });
+  if (typeof text !== 'string') return fail('not_text');
+  if (text.length * 1 > limits.maxBytes) return fail('too_large'); // バイト数の上界（UTF-16 長 ≤ バイト長）。展開前の上限として使う
+  if (text.includes('�')) return fail('invalid_utf8');
+  if (!text.endsWith('\n')) return fail('truncated_or_no_final_lf');
+  const raw = text.split('\n'); raw.pop();
+  if (raw.length > limits.maxLines) return fail('too_many_lines');
+  if (raw.some((l) => l.length > limits.maxLine)) return fail('line_too_large');
+  if (raw.length < 2) return fail('truncated');
+  let header, footer; const recs = [];
+  try { header = parseStrictJson(raw[0]); footer = parseStrictJson(raw.at(-1)); for (const l of raw.slice(1, -1)) recs.push(parseStrictJson(l)); } catch (e) { return fail('bad_json', e.message); }
+  if (header.type !== 'header' || header.format !== 'adc-backup') return fail('bad_header');
+  if (header.formatVersion !== 3 || header.schemaVersion !== 3 || header.hashVersion !== 1) return fail('unknown_version');
+  if (JSON.stringify(header.stores) !== JSON.stringify(PORTABLE)) return fail('unknown_or_missing_store');
+  if (!Number.isSafeInteger(header.changeSeq) || header.changeSeq < 0 || !Number.isSafeInteger(header.draftSeq) || header.draftSeq < 0) return fail('bad_seq');
+  if (footer.type !== 'footer' || footer.complete !== true) return fail('no_complete_footer');
+  const bodyLen = raw.slice(0, -1).reduce((n, l) => n + l.length + 1, 0);
+  if ((await sha256Hex(text.slice(0, bodyLen))) !== footer.sha256) return fail('digest_mismatch');
+  const counts = Object.fromEntries(PORTABLE.map((s) => [s, 0])); const data = Object.fromEntries(PORTABLE.map((s) => [s, []])); const seen = new Set();
+  for (const r of recs) {
+    if (r.type !== 'rec' || !PORTABLE.includes(r.store) || typeof r.value !== 'object' || r.value === null) return fail('bad_record');
+    const k = r.store + '|' + keyOf(r.store, r.value); if (seen.has(k)) return fail('duplicate_primary_key', k); seen.add(k);
+    counts[r.store]++; data[r.store].push(r.value);
+  }
+  if (JSON.stringify(counts) !== JSON.stringify(header.counts) || JSON.stringify(counts) !== JSON.stringify(footer.counts)) return fail('count_mismatch');
+  const problems = await verifySnapshot(data);
+  if (problems.length) return fail('integrity', problems);
+  return { ok: true, header, data };
+}
+
+/** リース＋復元フラグの取得。fencing: gen が単調増加し、旧所有者のトークンでは解除・書き込みできない。 */
+export async function acquireRestoreLease(repo, owner, { ttlMs = 30000 } = {}) {
+  const now = repo.clock();
+  return run(repo.db, ['meta'], async (tx, abort) => {
+    const st = await req(tx.objectStore('meta').get('state'));
+    if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');
+    if (st.lease && now <= st.lease.expiresAt) return abort('lease_held');
+    const gen = (st.lease?.gen ?? 0) + 1; const token = crypto.randomUUID();
+    st.lease = { owner, token, gen, expiresAt: now + ttlMs }; st.restore = { owner, token, startedAt: now };
+    await req(tx.objectStore('meta').put(st)); return { token, gen };
+  });
+}
+export async function releaseRestoreLease(repo, token) {
+  return run(repo.db, ['meta'], async (tx) => {
+    const st = await req(tx.objectStore('meta').get('state'));
+    if (!st.lease || st.lease.token !== token) return { released: false }; // 後継のリースは解除しない
+    st.lease = null; st.restore = null; await req(tx.objectStore('meta').put(st)); return { released: true };
+  });
+}
+
+/** 置換。confirmed は確認時点の { changeSeq, draftSeq }。 */
+export async function applyRestore(repo, parsed, { token, confirmed }) {
+  const now = repo.clock();
+  return run(repo.db, ['meta', ...PORTABLE], async (tx, abort) => {
+    const m = tx.objectStore('meta'); const st = await req(m.get('state'));
+    if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');
+    if (!st.lease || st.lease.token !== token || now > st.lease.expiresAt) return abort('lease_lost');
+    if (!st.restore || st.restore.token !== token) return abort('restore_flag_lost');
+    if (st.changeSeq !== confirmed.changeSeq || st.draftSeq !== confirmed.draftSeq) return abort('changed_since_confirmation');
+    for (const s of PORTABLE) { const o = tx.objectStore(s); await req(o.clear()); for (const v of parsed.data[s]) await req(o.put(v)); }
+    // 両変更番号は現在・ファイル・復元後の行の最大値より大きくする。採番は高水位統合（ファイルの counters を採用し、現在値が大きければそれを維持）
+    const maxRow = Math.max(0, ...parsed.data.events.map((e) => e.createdSeq ?? 0), ...parsed.data.revisions.map((r) => r.createdSeq ?? 0), ...parsed.data.approvals.map((a) => a.createdSeq ?? 0));
+    st.changeSeq = Math.max(st.changeSeq, parsed.header.changeSeq, maxRow) + 1;
+    st.draftSeq = Math.max(st.draftSeq, parsed.header.draftSeq) + 1;
+    st.epoch += 1; st.managedRevision += 1; st.lease = null; st.restore = null;
+    await req(m.put(st)); await req(tx.objectStore('events').put({ id: 'ev_restore_' + st.epoch, createdSeq: st.changeSeq, kind: 'restore', entityId: null }));
+    return { epoch: st.epoch, changeSeq: st.changeSeq };
+  });
+}
+
+/** 破損した DB は残したまま、通常バックアップを「新しい隔離領域（別名 DB）」へ復元する（Q-04）。元 DB は開かない・変更しない。 */
+export async function restoreIntoFresh(newName, text) {
+  const v = await validateBackup(text); if (!v.ok) return v;
+  await deleteDb(newName); // 同名の残骸のみ（呼び出し側が一意の新しい名前を渡す）
+  const db = await openDb(newName);
+  const r = await run(db, ['meta', ...PORTABLE], async (tx) => {
+    for (const s of PORTABLE) { const o = tx.objectStore(s); for (const x of v.data[s]) await req(o.put(x)); }
+    const st = INITIAL_STATE(); st.changeSeq = v.header.changeSeq + 1; st.draftSeq = v.header.draftSeq + 1; st.epoch = 1;
+    await req(tx.objectStore('meta').put(st)); return true;
+  });
+  db.close(); return r.ok ? { ok: true } : { ok: false, code: r.code };
+}

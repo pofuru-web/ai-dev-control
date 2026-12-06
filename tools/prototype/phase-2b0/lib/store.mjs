@@ -1,0 +1,296 @@
+// 保存基盤の試作（IndexedDB。docs/v0.2/transactions.md の提案を実装して成立性を確かめるためのもの。製品コードではない）。
+// 設計意図:
+//  - すべての書き込みは 1 つの readwrite トランザクションで「検査 → 書き込み → 変更番号の更新」を行う（IndexedDB に外部キーは無いため、
+//    参照整合性の検査は書き込みと同じトランザクション内で行う）。
+//  - 正しさの根拠は state（epoch / managedRevision / changeSeq / draftSeq / writable / lease / restore）の検査。BroadcastChannel は使わない。
+//  - トランザクション内で await してよいのは IndexedDB のリクエストだけ（crypto.subtle などを待つと自動コミットされる）。
+//    ハッシュは必ずトランザクションの外で先に計算する。
+//  - 「保存した」と言ってよいのは tx.oncomplete の後だけ。結果は opResults に opId で残し、下書きが消えた後でも確認できる（Q-05）。
+import { hashRevision } from './canonical.mjs';
+import { foldApprovals, checkAppend } from './approval.mjs';
+
+export const USER_STORES = ['projects', 'agents', 'tasks', 'workSessions', 'counters', 'documents', 'revisions', 'links', 'approvals', 'templates', 'events', 'legacyArchive', 'opResults'];
+export const ALL_STORES = ['meta', ...USER_STORES, 'drafts', 'endedDrafts', 'ghSnapshots'];
+export const MANAGED = ['projects', 'agents', 'tasks', 'workSessions'];
+const KEYPATHS = { meta: 'key', projects: 'id', agents: 'id', tasks: 'id', workSessions: 'id', counters: 'key', documents: 'id', revisions: ['docId', 'revNo'], links: 'id', approvals: 'id', templates: 'id', drafts: 'id', endedDrafts: 'id', events: 'id', legacyArchive: 'id', opResults: 'opId', ghSnapshots: 'projectId' };
+
+export const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+export const uuid = () => crypto.randomUUID();
+export const INITIAL_STATE = () => ({ key: 'state', epoch: 1, managedRevision: 0, changeSeq: 0, draftSeq: 0, writable: true, schemaVersion: 3, lease: null, restore: null, migration: null });
+
+export function openDb(name, { create = true } = {}) {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(name, 1);
+    r.onupgradeneeded = () => {
+      if (!create) { r.transaction.abort(); return; }
+      const db = r.result;
+      for (const [s, kp] of Object.entries(KEYPATHS)) db.createObjectStore(s, { keyPath: kp });
+      r.transaction.objectStore('tasks').createIndex('byProject', 'projectId');
+      r.transaction.objectStore('workSessions').createIndex('byProject', 'projectId');
+      const d = r.transaction.objectStore('documents'); d.createIndex('byProjectNo', ['projectId', 'docNo'], { unique: true }); d.createIndex('byProject', 'projectId');
+      r.transaction.objectStore('revisions').createIndex('byCreatedSeq', 'createdSeq', { unique: true });
+      r.transaction.objectStore('approvals').createIndex('byDocRev', ['docId', 'revNo']);
+      r.transaction.objectStore('links').createIndex('byTarget', ['targetDocId', 'targetRevNo']);
+      r.transaction.objectStore('drafts').createIndex('byDoc', 'docId');
+      r.transaction.objectStore('meta').put(INITIAL_STATE());
+    };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked'));
+  });
+}
+export const deleteDb = (name) => new Promise((res, rej) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = () => res(); r.onerror = () => rej(r.error); r.onblocked = () => res(); });
+
+/** トランザクションの実行。fn は (tx, st) を受け取る非同期関数（中で待ってよいのは IDB のリクエストのみ）。結果は oncomplete の後に解決する。 */
+export function run(db, stores, fn, { mode = 'readwrite' } = {}) {
+  return new Promise((resolve) => {
+    let tx; try { tx = db.transaction(stores, mode); } catch (e) { resolve({ ok: false, code: e.name, error: e }); return; }
+    let value, reason = null, finished = false;
+    tx.oncomplete = () => { finished = true; resolve(reason ? { ok: false, code: reason } : { ok: true, value }); };
+    tx.onabort = () => { finished = true; resolve({ ok: false, code: reason ?? tx.error?.name ?? 'AbortError', error: tx.error }); };
+    const abort = (code) => { reason = code; try { tx.abort(); } catch { /* すでに終了 */ } };
+    (async () => {
+      try { value = await fn(tx, abort); } catch (e) {
+        if (!finished) { reason = e?.code ?? (e instanceof Error && e.name !== 'Error' ? e.name : 'exception'); try { tx.abort(); } catch { /* 無視 */ } }
+      }
+    })();
+  });
+}
+const os = (tx, n) => tx.objectStore(n);
+const getState = (tx) => req(os(tx, 'meta').get('state'));
+const putState = (tx, st) => req(os(tx, 'meta').put(st));
+const leaseLive = (st, now) => !!st.lease && now <= st.lease.expiresAt;
+
+/** 書き込み前の共通検査。null なら通過、文字列なら拒否の理由コード。 */
+export function guard(st, ctx, { draft = false, noEpoch = false, now = Date.now() } = {}) {
+  if (!noEpoch && ctx && st.epoch !== ctx.epoch) return 'stale_epoch';
+  if (!draft && !st.writable) return 'not_writable';
+  if (!draft && st.restore && leaseLive(st, now)) return 'restore_in_progress';
+  return null;
+}
+const bump = (st, { data = true, draft = false } = {}) => { if (data) st.changeSeq += 1; if (draft) st.draftSeq += 1; return st; };
+
+export class Repo {
+  constructor(db, { clock = () => Date.now() } = {}) { this.db = db; this.clock = clock; this.ctx = null; }
+  async load() { const r = await run(this.db, ['meta'], async (tx) => getState(tx), { mode: 'readonly' }); this.ctx = { epoch: r.value.epoch, managedRevision: r.value.managedRevision }; return r.value; }
+  state() { return run(this.db, ['meta'], async (tx) => getState(tx), { mode: 'readonly' }).then((r) => r.value); }
+
+  // ---- 管理データ（v0.1 の 4 エンティティ）。managedRevision（全体の楽観的排他）と epoch を検査する
+  async putEntity(kind, obj) {
+    return this.#managed([kind, 'documents', 'tasks', 'projects', 'agents', 'workSessions'], async (tx, st) => {
+      await req(os(tx, kind).put(obj)); return obj.id;
+    });
+  }
+  async deleteEntity(kind, id) {
+    return this.#managed(['projects', 'agents', 'tasks', 'workSessions', 'documents'], async (tx, st, abort) => {
+      if (kind === 'projects') {
+        const docs = await req(os(tx, 'documents').index('byProject').getAll(id));
+        if (docs.some((d) => !d.deletedAt)) return abort('referenced_by_documents');
+        if ((await req(os(tx, 'tasks').index('byProject').getAll(id))).length || (await req(os(tx, 'workSessions').index('byProject').getAll(id))).length) return abort('referenced');
+      } else if (kind === 'tasks') {
+        if ((await req(os(tx, 'workSessions').getAll())).some((w) => w.taskId === id)) return abort('referenced');
+        if ((await req(os(tx, 'documents').getAll())).some((d) => d.taskId === id && !d.deletedAt)) return abort('referenced_by_documents');
+      } else if (kind === 'agents') {
+        if ((await req(os(tx, 'workSessions').getAll())).some((w) => w.agentId === id) || (await req(os(tx, 'documents').getAll())).some((d) => d.authorAgentId === id && !d.deletedAt)) return abort('referenced');
+      }
+      await req(os(tx, kind).delete(id)); return id;
+    });
+  }
+  async #managed(stores, fn) {
+    const r = await run(this.db, [...new Set([...stores, 'meta', 'events'])], async (tx, abort) => {
+      const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock() }); if (g) return abort(g);
+      if (st.managedRevision !== this.ctx.managedRevision) return abort('stale_managed_revision');
+      const v = await fn(tx, st, abort); if (v === undefined) return undefined;
+      st.managedRevision += 1; bump(st); await putState(tx, st);
+      return { value: v, managedRevision: st.managedRevision };
+    });
+    if (r.ok && r.value) this.ctx.managedRevision = r.value.managedRevision;
+    return r;
+  }
+
+  // ---- 文書・改訂版・リンク
+  async #prepare(rev) { return { ...rev, contentHash: await hashRevision(rev) }; } // トランザクションの外で計算する
+  async #checkLinks(tx, links, newSeq, abort) {
+    for (const l of links ?? []) {
+      const t = await req(os(tx, 'revisions').get([l.targetDocId, l.targetRevNo]));
+      if (!t) return abort('link_target_missing');
+      if (!(t.createdSeq < newSeq)) return abort('link_target_not_older'); // R6: 時計ではなく作成連番
+    }
+    return true;
+  }
+  async createDoc(args) {
+    strictKeys(args, ['projectId', 'taskId', 'docType', 'title', 'body', 'git', 'links', 'authorAgentId', 'opId', 'reviewOutcome', 'acceptanceResult']); // 未知キーは黙って捨てず拒否
+    const { projectId, taskId = null, docType, title, body, git = null, links = [], authorAgentId = null, opId, reviewOutcome, acceptanceResult } = args;
+    if (typeof opId !== 'string' || !opId) throw Object.assign(new Error('opId required'), { code: 'bad_input' });
+    // docId は opId から決定的に作る（再試行・二重実行で別の文書を作らない）
+    const docId = 'doc_' + opId;
+    const payload = { docId, docType, revNo: 1, projectId, taskId, authorAgentId, title, body, git, links, ...(reviewOutcome ? { reviewOutcome } : {}), ...(acceptanceResult ? { acceptanceResult } : {}) };
+    const prepared = await this.#prepare(payload); // 不正入力はここで例外（書き込みの前に拒否）
+    return run(this.db, ['meta', 'projects', 'tasks', 'agents', 'counters', 'documents', 'revisions', 'links', 'events', 'opResults'], async (tx, abort) => {
+      const prev = await req(os(tx, 'opResults').get(opId)); if (prev) return { ...prev.result, replayed: true };
+      const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock() }); if (g) return abort(g);
+      if (!(await req(os(tx, 'projects').get(projectId)))) return abort('project_missing');
+      if (taskId) { const t = await req(os(tx, 'tasks').get(taskId)); if (!t || t.projectId !== projectId) return abort('task_mismatch'); }
+      if (authorAgentId && !(await req(os(tx, 'agents').get(authorAgentId)))) return abort('agent_missing');
+      const seq = st.changeSeq + 1;
+      if (!(await this.#checkLinks(tx, links, seq, abort))) return undefined;
+      const c = (await req(os(tx, 'counters').get('docSeq:' + projectId))) ?? { key: 'docSeq:' + projectId, value: 1 };
+      const docNo = c.value; await req(os(tx, 'counters').put({ key: c.key, value: docNo + 1 }));
+      const header = { id: docId, projectId, taskId, docNo, type: docType, title, currentRevisionNo: 1, authorAgentId, sensitive: false, status: 'active' };
+      await req(os(tx, 'documents').add(header));
+      await req(os(tx, 'revisions').add({ docId, revNo: 1, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: seq, opId }));
+      for (const [i, l] of links.entries()) await req(os(tx, 'links').add({ id: `${docId}:1:${i}`, docId, revNo: 1, ...l, createdSeq: seq }));
+      await req(os(tx, 'events').add({ id: 'ev_' + opId, createdSeq: seq, kind: 'doc.create', entityId: docId }));
+      const result = { docId, docNo, revNo: 1, createdSeq: seq, contentHash: prepared.contentHash };
+      await req(os(tx, 'opResults').put({ opId, kind: 'doc.create', result, createdSeq: seq }));
+      bump(st); await putState(tx, st); return result;
+    });
+  }
+  async reviseDoc({ docId, expectedLatestRevNo, title, body, git = null, links = [], opId }) {
+    const cur = (await run(this.db, ['documents', 'revisions'], async (tx) => ({ d: await req(os(tx, 'documents').get(docId)), r: await req(os(tx, 'revisions').get([docId, expectedLatestRevNo])) }), { mode: 'readonly' })).value;
+    if (!cur?.d || !cur.r) return { ok: false, code: 'doc_or_base_missing' };
+    const revNo = expectedLatestRevNo + 1;
+    const payload = { docId, docType: cur.d.type, revNo, projectId: cur.d.projectId, taskId: cur.d.taskId, authorAgentId: cur.d.authorAgentId, title, body, git, links };
+    const prepared = await this.#prepare(payload);
+    return run(this.db, ['meta', 'documents', 'revisions', 'links', 'events', 'opResults'], async (tx, abort) => {
+      const prev = await req(os(tx, 'opResults').get(opId)); if (prev) return { ...prev.result, replayed: true };
+      const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock() }); if (g) return abort(g);
+      const d = await req(os(tx, 'documents').get(docId));
+      if (!d || d.deletedAt) return abort('doc_deleted');
+      if (d.currentRevisionNo !== expectedLatestRevNo) return abort('conflict_newer_revision');
+      const seq = st.changeSeq + 1;
+      if (!(await this.#checkLinks(tx, links, seq, abort))) return undefined;
+      await req(os(tx, 'revisions').add({ docId, revNo, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: seq, opId }));
+      for (const [i, l] of links.entries()) await req(os(tx, 'links').add({ id: `${docId}:${revNo}:${i}`, docId, revNo, ...l, createdSeq: seq }));
+      await req(os(tx, 'documents').put({ ...d, title, currentRevisionNo: revNo }));
+      await req(os(tx, 'events').add({ id: 'ev_' + opId, createdSeq: seq, kind: 'doc.revise', entityId: docId }));
+      const result = { docId, revNo, createdSeq: seq, contentHash: prepared.contentHash };
+      await req(os(tx, 'opResults').put({ opId, kind: 'doc.revise', result, createdSeq: seq }));
+      bump(st); await putState(tx, st); return result;
+    });
+  }
+  /** 承認・取り消し。ハッシュは先に別トランザクションで読んで再計算し、書き込みトランザクションで「版が存在し contentHash が同じ」を再確認する。 */
+  async #approvalOp(kind, { docId, revNo, approvalId, opId }) {
+    const pre = (await run(this.db, ['revisions'], async (tx) => req(os(tx, 'revisions').get([docId, revNo])), { mode: 'readonly' })).value;
+    if (!pre) return { ok: false, code: 'revision_missing' };
+    const { contentHash, hashVersion, createdSeq, opId: _o, ...fields } = pre; void _o; void createdSeq;
+    const recomputed = await hashRevision({ ...fields, docId, revNo, links: (await this.#linksOf(docId, revNo)) });
+    if (recomputed !== contentHash) return { ok: false, code: 'hash_mismatch' };
+    return run(this.db, ['meta', 'revisions', 'approvals', 'documents', 'events', 'opResults'], async (tx, abort) => {
+      const prev = await req(os(tx, 'opResults').get(opId)); if (prev) return { ...prev.result, replayed: true };
+      const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock() }); if (g) return abort(g);
+      const d = await req(os(tx, 'documents').get(docId)); if (!d || d.deletedAt) return abort('doc_deleted');
+      const r = await req(os(tx, 'revisions').get([docId, revNo]));
+      if (!r || r.contentHash !== contentHash) return abort('revision_changed');
+      const existing = (await req(os(tx, 'approvals').index('byDocRev').getAll([docId, revNo])));
+      const seq = st.changeSeq + 1;
+      const ev = { id: 'ap_' + opId, docId, revNo, kind, contentHash, hashVersion, createdSeq: seq, createdAt: new Date(this.clock()).toISOString(), ...(approvalId ? { revokesApprovalId: approvalId } : {}) };
+      const c = checkAppend(existing, ev); if (!c.ok) return abort('approval_' + c.code);
+      await req(os(tx, 'approvals').add(ev));
+      await req(os(tx, 'events').add({ id: 'ev_' + opId, createdSeq: seq, kind: 'doc.' + kind, entityId: docId }));
+      const result = { approvalId: ev.id, createdSeq: seq };
+      await req(os(tx, 'opResults').put({ opId, kind: 'doc.' + kind, result, createdSeq: seq }));
+      bump(st); await putState(tx, st); return result;
+    });
+  }
+  async #linksOf(docId, revNo) {
+    const all = (await run(this.db, ['links'], async (tx) => req(os(tx, 'links').getAll()), { mode: 'readonly' })).value;
+    return all.filter((l) => l.docId === docId && l.revNo === revNo).map(({ kind, targetDocId, targetRevNo }) => ({ kind, targetDocId, targetRevNo }));
+  }
+  approve(a) { return this.#approvalOp('approve', a); }
+  revoke(a) { return this.#approvalOp('revoke', a); }
+
+  // ---- 下書き（編集セッション単位。Q-05）
+  async saveDraft({ sessionId, docId = null, baseRevNo = null, title = '', body = '' }) {
+    return run(this.db, ['meta', 'drafts', 'documents', 'endedDrafts'], async (tx, abort) => {
+      const st = await getState(tx); const g = guard(st, this.ctx, { draft: true, now: this.clock() }); if (g) return abort(g);
+      if (await req(os(tx, 'endedDrafts').get(sessionId))) return abort('session_ended'); // 終了済みの編集セッションは遅延自動保存で復活させない
+      if (docId) { const d = await req(os(tx, 'documents').get(docId)); if (!d || d.deletedAt) return abort('doc_deleted'); }
+      await req(os(tx, 'drafts').put({ id: sessionId, docId, baseRevNo, title, body, updatedSeq: st.draftSeq + 1 }));
+      bump(st, { data: false, draft: true }); await putState(tx, st); return true;
+    });
+  }
+  async endDraft(sessionId) {
+    return run(this.db, ['meta', 'drafts', 'endedDrafts'], async (tx) => {
+      const st = await getState(tx);
+      await req(os(tx, 'drafts').delete(sessionId)); await req(os(tx, 'endedDrafts').put({ id: sessionId }));
+      bump(st, { data: false, draft: true }); await putState(tx, st); return true;
+    });
+  }
+  opResult(opId) { return run(this.db, ['opResults'], async (tx) => req(os(tx, 'opResults').get(opId)), { mode: 'readonly' }).then((r) => r.value ?? null); }
+
+  /** 文書の完全削除（例外操作）。承認がある文書は force なしでは拒否。墓標・承認イベント・counters は残し、対象の下書きセッションを終了する。 */
+  async deleteDocFull(docId, { force = false, confirmedSeq = null } = {}) {
+    return run(this.db, ['meta', 'documents', 'revisions', 'links', 'approvals', 'drafts', 'endedDrafts', 'events'], async (tx, abort) => {
+      const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock() }); if (g) return abort(g);
+      if (confirmedSeq !== null && st.changeSeq !== confirmedSeq) return abort('changed_since_confirmation');
+      const d = await req(os(tx, 'documents').get(docId)); if (!d || d.deletedAt) return abort('doc_missing');
+      const aps = await req(os(tx, 'approvals').index('byDocRev').getAll(IDBKeyRange.bound([docId, 0], [docId, 1e9])));
+      if (aps.length && !force) return abort('has_approvals');
+      const revs = (await req(os(tx, 'revisions').getAll())).filter((r) => r.docId === docId);
+      const last = revs.at(-1);
+      for (const r of revs) await req(os(tx, 'revisions').delete([r.docId, r.revNo]));
+      for (const l of (await req(os(tx, 'links').getAll())).filter((x) => x.docId === docId)) await req(os(tx, 'links').delete(l.id));
+      for (const dr of await req(os(tx, 'drafts').index('byDoc').getAll(docId))) { await req(os(tx, 'drafts').delete(dr.id)); await req(os(tx, 'endedDrafts').put({ id: dr.id })); }
+      await req(os(tx, 'documents').put({ id: docId, projectId: d.projectId, docNo: d.docNo, type: d.type, deletedAt: 'x', tombstone: { deletedRevisionCount: revs.length, lastContentHash: last?.contentHash ?? null } }));
+      const seq = st.changeSeq + 1;
+      await req(os(tx, 'events').add({ id: 'ev_del_' + docId, createdSeq: seq, kind: 'doc.delete', entityId: docId }));
+      bump(st, { draft: true }); await putState(tx, st); return { revisionsDeleted: revs.length };
+    });
+  }
+
+  // ---- 整合性検査（読み取り専用。自動修正はしない）
+  async verifyAll() {
+    const r = await run(this.db, USER_STORES.concat(['drafts']), async (tx) => {
+      const all = {}; for (const s of USER_STORES.concat(['drafts'])) all[s] = await req(os(tx, s).getAll()); return all;
+    }, { mode: 'readonly' });
+    return verifySnapshot(r.value);
+  }
+}
+const strictKeys = (o, allowed) => { for (const k of Object.keys(o)) if (!allowed.includes(k)) throw Object.assign(new Error('unknown key: ' + k), { name: 'RejectedInput' }); };
+const rest = ({ docType, projectId, taskId, authorAgentId, title, body, git, reviewOutcome, acceptanceResult }) => ({ docType, projectId, taskId, authorAgentId, title, body, git, reviewOutcome: reviewOutcome ?? null, acceptanceResult: acceptanceResult ?? null });
+
+/** 全ストアのスナップショットの整合性（参照・版の連続・ハッシュ・承認の畳み込み・採番）。完全バックアップの検査と共通。 */
+export async function verifySnapshot(all) {
+  const problems = []; const P = (code, id) => problems.push({ code, id });
+  const ids = (s) => new Set((all[s] ?? []).map((x) => x.id));
+  const proj = ids('projects'), task = new Map((all.tasks ?? []).map((t) => [t.id, t])), agent = ids('agents');
+  const docs = new Map((all.documents ?? []).map((d) => [d.id, d]));
+  for (const t of all.tasks ?? []) if (!proj.has(t.projectId)) P('task_project_missing', t.id);
+  for (const w of all.workSessions ?? []) if (!proj.has(w.projectId) || !agent.has(w.agentId) || (w.taskId && !task.has(w.taskId))) P('worksession_ref', w.id);
+  const revByDoc = new Map();
+  for (const r of all.revisions ?? []) { if (!revByDoc.has(r.docId)) revByDoc.set(r.docId, []); revByDoc.get(r.docId).push(r); }
+  for (const d of docs.values()) {
+    if (d.deletedAt) continue;
+    if (!proj.has(d.projectId)) P('doc_project_missing', d.id);
+    if (d.taskId && (!task.has(d.taskId) || task.get(d.taskId).projectId !== d.projectId)) P('doc_task_mismatch', d.id);
+    if (d.authorAgentId && !agent.has(d.authorAgentId)) P('doc_agent_missing', d.id);
+    const revs = (revByDoc.get(d.id) ?? []).sort((a, b) => a.revNo - b.revNo);
+    if (!revs.length || revs.some((r, i) => r.revNo !== i + 1) || revs.at(-1).revNo !== d.currentRevisionNo) P('revision_gap', d.id); // R3（墓標は除外済み）
+  }
+  const seqByRev = new Map((all.revisions ?? []).map((r) => [r.docId + '#' + r.revNo, r.createdSeq]));
+  const linksBySrc = new Map();
+  for (const l of all.links ?? []) {
+    if (!docs.has(l.docId) || docs.get(l.docId).deletedAt) { P('link_orphan_source', l.id); continue; }
+    const t = docs.get(l.targetDocId);
+    if (!t) { P('link_target_doc_missing', l.id); continue; }
+    if (!t.deletedAt) { const ts = seqByRev.get(l.targetDocId + '#' + l.targetRevNo); if (ts === undefined) P('link_target_rev_missing', l.id); else if (!(ts < l.createdSeq)) P('link_not_older', l.id); }
+    const k = l.docId + '#' + l.revNo; if (!linksBySrc.has(k)) linksBySrc.set(k, []); linksBySrc.get(k).push({ kind: l.kind, targetDocId: l.targetDocId, targetRevNo: l.targetRevNo });
+  }
+  for (const r of all.revisions ?? []) {
+    if (!docs.has(r.docId)) { P('revision_orphan', r.docId + '#' + r.revNo); continue; }
+    const { contentHash, hashVersion, createdSeq, opId, ...f } = r; void hashVersion; void createdSeq; void opId;
+    try { if ((await hashRevision({ ...f, links: linksBySrc.get(r.docId + '#' + r.revNo) ?? [] })) !== contentHash) P('hash_mismatch', r.docId + '#' + r.revNo); } catch { P('hash_uncomputable', r.docId + '#' + r.revNo); }
+  }
+  const byRev = new Map();
+  for (const a of all.approvals ?? []) { const k = a.docId + '#' + a.revNo; if (!byRev.has(k)) byRev.set(k, []); byRev.get(k).push(a); }
+  const revHash = new Map((all.revisions ?? []).map((r) => [r.docId + '#' + r.revNo, r.contentHash]));
+  for (const [k, evs] of byRev) {
+    for (const p of foldApprovals(evs).problems) P('approval_' + p.code, p.id);
+    const [docId] = k.split('#'); const d = docs.get(docId);
+    if (d && !d.deletedAt) for (const a of evs) if (revHash.get(k) !== a.contentHash) P('approval_hash_mismatch', a.id);
+  }
+  const maxNo = new Map(); for (const d of docs.values()) maxNo.set(d.projectId, Math.max(maxNo.get(d.projectId) ?? 0, d.docNo));
+  const ctr = new Map((all.counters ?? []).map((c) => [c.key, c.value]));
+  for (const [pid, n] of maxNo) if ((ctr.get('docSeq:' + pid) ?? 0) < n + 1) P('counter_behind', pid); // 採番は最大 docNo + 1 以上（高水位）
+  const keySeen = new Set(); for (const d of all.documents ?? []) { const k = d.projectId + ':' + d.docNo; if (keySeen.has(k)) P('docNo_duplicate', d.id); keySeen.add(k); }
+  return problems;
+}

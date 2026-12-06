@@ -1,0 +1,85 @@
+{
+  "phase": "2B-0",
+  "browser": "chromium",
+  "version": "153.0.8010.12",
+  "generatedAt": "2026-12-06T10:53:37.121Z",
+  "summary": {
+    "pass": 6,
+    "fail": 0,
+    "unverified": 0,
+    "not_run": 0
+  },
+  "results": [
+    {
+      "id": "H1",
+      "items": [
+        11
+      ],
+      "title": "ハッシュ: 正常16件と、オブジェクト入力の拒否ベクトルを Chromium で検証（rawJson の重複キーは Node 側）",
+      "status": "pass",
+      "detail": {
+        "vectors": 16,
+        "note": "拒否ベクトルの生 JSON（重複キー）は Node 側 pure.test と strict-json で検証。ブラウザでは入力オブジェクト型のみ"
+      },
+      "ms": 201
+    },
+    {
+      "id": "S1",
+      "items": [
+        3,
+        7,
+        9
+      ],
+      "title": "保存: 文書作成・版・リンク・承認の往復と整合性検査",
+      "status": "pass",
+      "detail": null,
+      "ms": 220
+    },
+    {
+      "id": "S2",
+      "items": [
+        3,
+        7
+      ],
+      "title": "原子性: 明示 abort（リンク先なし）・不正入力の拒否で全ストア不変。同一 opId の再試行は二重作成しない",
+      "status": "pass",
+      "detail": null,
+      "ms": 204
+    },
+    {
+      "id": "S3",
+      "items": [
+        3,
+        7
+      ],
+      "title": "タブ終了: 作成要求を連打中にページを閉じ、再オープン後に全ストアが整合（完了分は全体で存在、未完了分は痕跡なし）",
+      "status": "pass",
+      "detail": {
+        "committedBeforeClose": 16,
+        "note": "タブ終了による中断のみ。電源断・OS 強制終了の耐性は検証していない（未検証）"
+      },
+      "ms": 533
+    },
+    {
+      "id": "A1",
+      "items": [
+        9
+      ],
+      "title": "承認: 二重承認・二重取消・存在しない参照・時計逆行・再承認、改変の検出、2タブの同時承認",
+      "status": "pass",
+      "detail": null,
+      "ms": 348
+    },
+    {
+      "id": "M1",
+      "items": [
+        6,
+        12
+      ],
+      "title": "複数タブ: managedRevision の競合・古い epoch・遅延下書き保存の拒否・opId 結果確認・完全削除での下書き終了",
+      "status": "pass",
+      "detail": null,
+      "ms": 312
+    }
+  ]
+}

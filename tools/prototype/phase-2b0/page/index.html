@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>2B-0 prototype harness (synthetic data only)</title>
+<!-- 試作の検証ページ。合成データのみ。製品コードではない。実行は run.mjs が Playwright で行う。 -->
+<script type="module">
+import * as store from '../lib/store.mjs';
+import * as canon from '../lib/canonical.mjs';
+import * as backup from '../lib/backup.mjs';
+const repos = {};
+const h = {
+  /** 合成データの Repo を作る（project p1 / agent a1 / task t1）。 */
+  async mk(name, { seed = true, clock } = {}) {
+    const db = await store.openDb(name); const repo = new store.Repo(db, clock ? { clock } : undefined); await repo.load(); repos[name] = repo;
+    if (seed) {
+      await repo.putEntity('projects', { id: 'p1', name: 'P1' }); await repo.putEntity('agents', { id: 'a1', name: 'A1' });
+      await repo.putEntity('tasks', { id: 't1', projectId: 'p1', title: 'T1' });
+    }
+    return true;
+  },
+  repo: (n) => repos[n],
+  doc: (repo, opId, extra = {}) => repo.createDoc({ projectId: 'p1', taskId: 't1', docType: 'instruction', title: 'T ' + opId, body: 'B ' + opId, opId, ...extra }),
+};
+window.proto = { store, canon, backup, h, ready: true };
+</script>
+<body>prototype harness

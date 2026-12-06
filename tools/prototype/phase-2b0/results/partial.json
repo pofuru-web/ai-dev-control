@@ -2,12 +2,12 @@
   "phase": "2B-0",
   "browser": "chromium",
   "version": "153.0.8010.12",
-  "generatedAt": "2026-12-06T11:01:17.133Z",
+  "generatedAt": "2026-12-06T11:05:54.134Z",
   "summary": {
-    "pass": 5,
-    "fail": 0,
+    "pass": 6,
+    "fail": 1,
     "unverified": 0,
-    "not_run": 16
+    "not_run": 14
   },
   "results": [
     {
@@ -27,8 +27,9 @@
         9
       ],
       "title": "保存: 文書作成・版・リンク・承認の往復と整合性検査",
-      "status": "not_run",
-      "detail": "filtered"
+      "status": "pass",
+      "detail": null,
+      "ms": 249
     },
     {
       "id": "S2",
@@ -56,8 +57,9 @@
         9
       ],
       "title": "承認: 二重承認・二重取消・存在しない参照・時計逆行・再承認、改変の検出、2タブの同時承認",
-      "status": "not_run",
-      "detail": "filtered"
+      "status": "pass",
+      "detail": null,
+      "ms": 356
     },
     {
       "id": "M1",
@@ -66,8 +68,9 @@
         12
       ],
       "title": "複数タブ: managedRevision の競合・古い epoch・遅延下書き保存の拒否・opId 結果確認・完全削除での下書き終了",
-      "status": "not_run",
-      "detail": "filtered"
+      "status": "pass",
+      "detail": null,
+      "ms": 336
     },
     {
       "id": "B1",
@@ -75,8 +78,23 @@
         8
       ],
       "title": "バックアップ: 往復（別コンテキストへ復元）・墓標/承認/採番/下書きの保持・異常入力11種は拒否",
-      "status": "not_run",
-      "detail": "filtered"
+      "status": "pass",
+      "detail": {
+        "rejected": {
+          "truncated": "truncated_or_no_final_lf",
+          "noFinalLf": "truncated_or_no_final_lf",
+          "digest": "bad_json",
+          "dupRecord": "digest_mismatch",
+          "unknownVersion": "unknown_version",
+          "afterFooter": "no_complete_footer",
+          "empty": "truncated_or_no_final_lf",
+          "notBackup": "truncated",
+          "dupKey": "bad_json",
+          "digestOnly": "digest_mismatch",
+          "dupKeyConsistent": "duplicate_primary_key"
+        }
+      },
+      "ms": 432
     },
     {
       "id": "B2",
@@ -88,7 +106,7 @@
       "title": "復元: リース・確認後の他タブ保存・古い epoch・期限切れ・旧所有者の解除・復元中の通常保存拒否",
       "status": "pass",
       "detail": null,
-      "ms": 425
+      "ms": 407
     },
     {
       "id": "R1",
@@ -154,73 +172,8 @@
         7
       ],
       "title": "容量: 複数の制限（12/24/48MiB の tmpfs 上の一時プロファイル）と無制限の対照群で、失敗種別（QuotaExceededError か否か）を記録。失敗後も全ストア整合・入力保持",
-      "status": "pass",
-      "detail": {
-        "control": {
-          "written": 20
-        },
-        "limits": [
-          {
-            "limitMiB": 12,
-            "observedFailure": {
-              "code": "QuotaExceededError",
-              "errName": "QuotaExceededError",
-              "message": ""
-            },
-            "isQuotaExceededError": true,
-            "committedBeforeFailure": 7,
-            "problems": 0,
-            "failedOpRecorded": false,
-            "estimate": {
-              "quota": 1080787801,
-              "usage": 7045977,
-              "usageDetails": {
-                "indexedDB": 7045977
-              }
-            }
-          },
-          {
-            "limitMiB": 24,
-            "observedFailure": {
-              "code": "QuotaExceededError",
-              "errName": "QuotaExceededError",
-              "message": ""
-            },
-            "isQuotaExceededError": true,
-            "committedBeforeFailure": 15,
-            "problems": 0,
-            "failedOpRecorded": false,
-            "estimate": {
-              "quota": 1088818217,
-              "usage": 15076393,
-              "usageDetails": {
-                "indexedDB": 15076393
-              }
-            }
-          },
-          {
-            "limitMiB": 48,
-            "observedFailure": {
-              "code": "QuotaExceededError",
-              "errName": "QuotaExceededError",
-              "message": ""
-            },
-            "isQuotaExceededError": true,
-            "committedBeforeFailure": 30,
-            "problems": 0,
-            "failedOpRecorded": false,
-            "estimate": {
-              "quota": 1103876147,
-              "usage": 30134323,
-              "usageDetails": {
-                "indexedDB": 30134323
-              }
-            }
-          }
-        ],
-        "note": "失敗種別はそのまま記録（QuotaExceededError と他の例外を同一視しない）。電源断・OS 強制終了は未検証"
-      },
-      "ms": 5606
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "L1",
@@ -254,7 +207,7 @@
       "items": [
         8
       ],
-      "title": "バックアップの規模: 小・中(約15MB)・大(約60MB)の書き出し・検証・隔離領域への復元の成否と所要時間",
+      "title": "バックアップの規模: 小・中(UTF-8 換算 約15MB)・大(同 約60MB)の書き出し・検証・隔離領域への復元の成否と所要時間",
       "status": "pass",
       "detail": {
         "sizes": [
@@ -264,10 +217,10 @@
             "bytes": 7816,
             "valid": true,
             "restored": true,
-            "seedMs": 28,
-            "exportMs": 8,
-            "validateMs": 3,
-            "restoreMs": 20
+            "seedMs": 21,
+            "exportMs": 5,
+            "validateMs": 2,
+            "restoreMs": 9
           },
           {
             "label": "medium",
@@ -275,10 +228,10 @@
             "bytes": 5306653,
             "valid": true,
             "restored": true,
-            "seedMs": 1127,
-            "exportMs": 185,
-            "validateMs": 185,
-            "restoreMs": 394
+            "seedMs": 1311,
+            "exportMs": 226,
+            "validateMs": 216,
+            "restoreMs": 483
           },
           {
             "label": "large",
@@ -286,25 +239,25 @@
             "bytes": 20122573,
             "valid": true,
             "restored": true,
-            "seedMs": 1113,
-            "exportMs": 496,
-            "validateMs": 749,
-            "restoreMs": 945
+            "seedMs": 1110,
+            "exportMs": 578,
+            "validateMs": 767,
+            "restoreMs": 953
           }
         ],
-        "note": "UTF-16 長ベース。gzip・ストリーミングは未実装。旧 JSON・別環境の移行退避の取り込みは未実装（#8 全体は未検証）"
+        "note": "bytes は文字列長（UTF-16 単位）。UTF-8 換算ではおよそ 3 倍（本文が日本語）。gzip・ストリーミングは未実装。旧 JSON・別環境の移行退避の取り込みは未実装（#8 全体は未検証）"
       },
-      "ms": 5465
+      "ms": 5887
     },
     {
       "id": "A2",
       "items": [
         9
       ],
-      "title": "参照保護: 文書が参照するプロジェクト・タスク・担当者の削除は拒否され、整合性が保たれる",
-      "status": "pass",
-      "detail": null,
-      "ms": 171
+      "title": "参照保護: 文書が参照するプロジェクト・タスク・担当者の削除と、存在しない参照を持つ管理データの保存は拒否され、整合性が保たれる",
+      "status": "fail",
+      "detail": "dangling managed references rejected on write: expected [\"project_missing\",\"reference_missing\",0] got [null,null,2]\n    at eq (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/run.mjs:21:85)\n    at Object.fn (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/tests-browser.mjs:455:5)",
+      "ms": 209
     },
     {
       "id": "V4",
@@ -312,13 +265,8 @@
         13
       ],
       "title": "実 v0.1: 控え（:prev）が壊れた JSON のとき、通常保存の挙動を記録（印なしの対照）",
-      "status": "pass",
-      "detail": {
-        "mainHasSecond": true,
-        "prevAfter": "{\"schemaVersion\":2,\"revision\":1,\"project",
-        "note": "旧スキーマ（schemaVersion 1）の初回保存経路・検査前の印は未実施"
-      },
-      "ms": 1406
+      "status": "not_run",
+      "detail": "filtered"
     }
   ]
 }

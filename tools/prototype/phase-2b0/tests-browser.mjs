@@ -446,11 +446,13 @@ export function register({ test, assert, eq, Unverified }) {
     return { sizes: out, note: 'bytes は文字列長（UTF-16 単位）。UTF-8 換算ではおよそ 3 倍（本文が日本語）。gzip・ストリーミングは未実装。旧 JSON・別環境の移行退避の取り込みは未実装（#8 全体は未検証）' };
   });
 
-  test('A2', [9], '参照保護: 文書が参照するプロジェクト・タスク・担当者の削除は拒否され、整合性が保たれる', async (env) => {
+  test('A2', [9], '参照保護: 文書が参照するプロジェクト・タスク・担当者の削除と、存在しない参照を持つ管理データの保存は拒否され、整合性が保たれる', async (env) => {
     const page = await env.page(await env.ctx()); const db = env.uniq();
     const r = await page.evaluate(async (db) => { const { h } = window.proto; await h.mk(db); const repo = h.repo(db); await h.doc(repo, 'r1', { authorAgentId: 'a1' });
       const o = { project: (await repo.deleteEntity('projects', 'p1')).code, task: (await repo.deleteEntity('tasks', 't1')).code, agent: (await repo.deleteEntity('agents', 'a1')).code }; o.problems = (await repo.verifyAll()).length; return o; }, db);
     eq(r, { project: 'referenced_by_documents', task: 'referenced_by_documents', agent: 'referenced', problems: 0 }, 'delete refusals');
+    const w = await page.evaluate(async (db) => { const repo = window.proto.h.repo(db); return [(await repo.putEntity('tasks', { id: 'tx', projectId: 'nope', title: 'x' })).code, (await repo.putEntity('workSessions', { id: 'ws', projectId: 'p1', agentId: 'ghost' })).code, (await repo.verifyAll()).length]; }, db);
+    eq(w, ['project_missing', 'reference_missing', 0], 'dangling managed references rejected on write');
   });
 
   test('V4', [13], '実 v0.1: 控え（:prev）が壊れた JSON のとき、通常保存の挙動を記録（印なしの対照）', async (env) => {

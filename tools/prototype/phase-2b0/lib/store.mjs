@@ -75,7 +75,13 @@ export class Repo {
 
   // ---- 管理データ（v0.1 の 4 エンティティ）。managedRevision（全体の楽観的排他）と epoch を検査する
   async putEntity(kind, obj) {
-    return this.#managed([kind, 'documents', 'tasks', 'projects', 'agents', 'workSessions'], async (tx) => {
+    return this.#managed([kind, 'documents', 'tasks', 'projects', 'agents', 'workSessions'], async (tx, _st, abort) => {
+      // 参照整合性は書き込みと同じトランザクションで検査する（IndexedDB に外部キーは無い）
+      if (kind === 'tasks' && !(await req(os(tx, 'projects').get(obj.projectId)))) return abort('project_missing');
+      if (kind === 'workSessions') {
+        if (!(await req(os(tx, 'projects').get(obj.projectId))) || !(await req(os(tx, 'agents').get(obj.agentId)))) return abort('reference_missing');
+        if (obj.taskId && !(await req(os(tx, 'tasks').get(obj.taskId)))) return abort('reference_missing');
+      }
       await req(os(tx, kind).put(obj)); return obj.id;
     });
   }

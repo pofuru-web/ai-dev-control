@@ -10,7 +10,9 @@ const enc = new TextEncoder();
 export class RejectedInput extends Error { constructor(msg) { super(msg); this.name = 'RejectedInput'; } }
 const bad = (m) => { throw new RejectedInput(m); };
 
-const wellFormed = (s, what) => { if (typeof s !== 'string' || !s.isWellFormed()) bad(`${what}: not a well-formed Unicode string`); };
+// isWellFormed が無い環境（古い Safari/Firefox 等）向けの代替: 孤立サロゲートを走査で検出
+const isWF = (s) => (typeof s.isWellFormed === 'function' ? s.isWellFormed() : !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s));
+const wellFormed = (s, what) => { if (typeof s !== 'string' || !isWF(s)) bad(`${what}: not a well-formed Unicode string`); };
 export const cmpUtf8 = (a, b) => { const x = enc.encode(a), y = enc.encode(b); const n = Math.min(x.length, y.length); for (let i = 0; i < n; i++) if (x[i] !== y[i]) return x[i] - y[i]; return x.length - y.length; };
 
 /** 正準 JSON。入力は「プレーンな JSON 値」だけを受け付ける。 */

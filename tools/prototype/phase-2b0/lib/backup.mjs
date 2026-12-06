@@ -45,8 +45,7 @@ export async function exportBackup(db, { budgetBytes = Infinity } = {}) {
 export async function validateBackup(text, limits = LIMITS) {
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (typeof text !== 'string') return fail('not_text');
-  if (text.length * 1 > limits.maxBytes) return fail('too_large'); // バイト数の上界（UTF-16 長 ≤ バイト長）。展開前の上限として使う
-  if (text.includes('�')) return fail('invalid_utf8');
+  if (new Blob([text]).size > limits.maxBytes) return fail('too_large'); // UTF-8 バイト数。不正 UTF-8 の検出は、ファイルを読む境界の TextDecoder(fatal) で行う（U+FFFD は正当な利用者文字として許す）
   if (!text.endsWith('\n')) return fail('truncated_or_no_final_lf');
   const raw = text.split('\n'); raw.pop();
   if (raw.length > limits.maxLines) return fail('too_many_lines');
@@ -99,10 +98,16 @@ export async function applyRestore(repo, parsed, { token, confirmed }) {
   return run(repo.db, ['meta', ...PORTABLE], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state'));
     if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');
+    if (!st.writable) return abort('not_writable');
     if (!st.lease || st.lease.token !== token || now > st.lease.expiresAt) return abort('lease_lost');
     if (!st.restore || st.restore.token !== token) return abort('restore_flag_lost');
     if (st.changeSeq !== confirmed.changeSeq || st.draftSeq !== confirmed.draftSeq) return abort('changed_since_confirmation');
+    const curCtr = await req(tx.objectStore('counters').getAll()); // 採番は高水位統合: max(現在値, ファイル値, 最大 docNo+1)（巻き戻して番号を再利用しない）
     for (const s of PORTABLE) { const o = tx.objectStore(s); await req(o.clear()); for (const v of parsed.data[s]) await req(o.put(v)); }
+    const merged = new Map(parsed.data.counters.map((c) => [c.key, c.value]));
+    for (const c of curCtr) merged.set(c.key, Math.max(merged.get(c.key) ?? 0, c.value));
+    for (const d of parsed.data.documents) { const k = 'docSeq:' + d.projectId; merged.set(k, Math.max(merged.get(k) ?? 0, d.docNo + 1)); }
+    for (const [key, value] of merged) await req(tx.objectStore('counters').put({ key, value }));
     // 両変更番号は現在・ファイル・復元後の行の最大値より大きくする。採番は高水位統合（ファイルの counters を採用し、現在値が大きければそれを維持）
     const maxRow = Math.max(0, ...parsed.data.events.map((e) => e.createdSeq ?? 0), ...parsed.data.revisions.map((r) => r.createdSeq ?? 0), ...parsed.data.approvals.map((a) => a.createdSeq ?? 0));
     st.changeSeq = Math.max(st.changeSeq, parsed.header.changeSeq, maxRow) + 1;
@@ -116,12 +121,13 @@ export async function applyRestore(repo, parsed, { token, confirmed }) {
 /** 破損した DB は残したまま、通常バックアップを「新しい隔離領域（別名 DB）」へ復元する（Q-04）。元 DB は開かない・変更しない。 */
 export async function restoreIntoFresh(newName, text) {
   const v = await validateBackup(text); if (!v.ok) return v;
-  await deleteDb(newName); // 同名の残骸のみ（呼び出し側が一意の新しい名前を渡す）
+  if ((await indexedDB.databases()).some((d) => d.name === newName)) return { ok: false, code: 'target_exists' }; // 既存 DB は消さない
   const db = await openDb(newName);
   const r = await run(db, ['meta', ...PORTABLE], async (tx) => {
     for (const s of PORTABLE) { const o = tx.objectStore(s); for (const x of v.data[s]) await req(o.put(x)); }
     const st = INITIAL_STATE(); st.changeSeq = v.header.changeSeq + 1; st.draftSeq = v.header.draftSeq + 1; st.epoch = 1;
     await req(tx.objectStore('meta').put(st)); return true;
   });
-  db.close(); return r.ok ? { ok: true } : { ok: false, code: r.code };
+  db.close(); if (!r.ok) await deleteDb(newName); // 失敗した復元の半端な領域は残さない
+  return r.ok ? { ok: true } : { ok: false, code: r.code };
 }

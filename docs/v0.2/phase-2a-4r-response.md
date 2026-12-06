@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | Q-01 | [migration-state-machine.md 5.1](migration-state-machine.md)。スナップショット ID・冪等・差分停止・再取得手順 | `V3`: 古いタブの JSON が新しい変更を欠くことを実 v0.1 で確認。`G1`: 同一 ID 冪等・別 ID は差分付きで停止・中断で痕跡なし | 対応済み（Chromium・合成データ） | 旧側の変更が続く運用の画面文言と手順の実機確認（2B-1） |
 | Q-02 | [同 5.2](migration-state-machine.md)。R-b は生成と検証のみ | `G2`: 互換 JSON を新規の空の v0.1 領域の復元が受理。旧版の使用中データには未適用 | 対応済み（範囲限定） | R-b 実適用の前提条件は設計のみ。旧版の最小変更案（起動時に `:prev` の版を見て読み取り専用）は報告のみ・別承認 |
-| Q-03 | [approval-and-hash-spec.md 追補](approval-and-hash-spec.md) | 純粋 12 件＋`A1`（時計逆行・二重承認・二重取消・不正参照・再承認・同時承認） | 対応済み | イベントと版の両方を整合的に改ざんする攻撃は検出不能（記録） |
+| Q-03 | [approval-and-hash-spec.md 追補](approval-and-hash-spec.md) | 純粋試験（`tests/pure.test.mjs` の承認関連）＋`A1`（時計逆行・二重承認・二重取消・不正参照・再承認・同時承認） | 対応済み | イベントと版の両方を整合的に改ざんする攻撃は検出不能（記録） |
 | Q-04 | [backup-spec.md 追補](backup-spec.md) | `R1`: 破損 DB 不変・隔離領域は健全・並存 | 対応済み | 破損の種類は本文改変のみ検証（ストア欠落・IDB 自体の破損は未検証） |
 | Q-05 | [transactions.md 追補](transactions.md) | `M1`: 削除後の遅延自動保存拒否・opId 結果確認、`S2`: 不正入力 4 種の拒否と全ストア不変 | 対応済み | — |
 | Q-06 | `run.mjs`: pass/fail/unverified/not_run、例外は fail、容量は QuotaExceededError を区別して記録（`C1`）。待機: 画面操作の試験では短い固定待機（`waitForTimeout`）を使っており、**予定待機と実測待機の区別は記録していない** | `C1` で 12/24/48 MiB の 3 条件と対照群 | 一部対応 | 予定待機と実測待機の記録は未実装。実時間の経過（失効）は未検証（時計は注入） |

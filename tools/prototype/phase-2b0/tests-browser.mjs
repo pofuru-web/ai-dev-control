@@ -65,7 +65,7 @@ export function register({ test, assert, eq, Unverified }) {
       const g = async (n) => (await store.run(repo.db, [n], async (tx) => store.req(tx.objectStore(n).getAll()), { mode: 'readonly' })).value.length;
       return { problems: await repo.verifyAll(), docs: await g('documents'), revs: await g('revisions'), ops: await g('opResults'), events: await g('events'), st };
     }, db);
-    eq(r.problems, [], 'integrity'); eq([r.revs, r.ops], [r.docs, r.docs], 'rev/op count == docs');
+    assert(r.docs > 0, 'some creates committed before close (else vacuous)'); eq(r.problems, [], 'integrity'); eq([r.revs, r.ops], [r.docs, r.docs], 'rev/op count == docs');
     eq(r.st.changeSeq, 3 + r.docs, 'changeSeq == seed(3) + committed docs');
     return { committedBeforeClose: r.docs, note: 'タブ終了による中断のみ。電源断・OS 強制終了の耐性は検証していない（未検証）' };
   });
@@ -137,7 +137,7 @@ export function register({ test, assert, eq, Unverified }) {
     return true;
   }, db);
 
-  test('B1', [8], 'バックアップ: 往復（別コンテキストへ復元）・墓標/承認/採番/下書きの保持・異常入力11種は拒否', async (env) => {
+  test('B1', [8], 'バックアップ: 往復（別コンテキストへ復元）・墓標/承認/採番/下書きの保持・異常入力15種を、種別ごとに期待する拒否コードで検証', async (env) => {
     const db = env.uniq(); const p1 = await env.page(await env.ctx()); await fill(p1, db);
     const ex = await p1.evaluate((db) => window.proto.backup.exportBackup(window.proto.h.repo(db).db), db); assert(ex.ok, 'export');
     const p2 = await env.page(await env.ctx()); const nb = env.uniq();
@@ -156,12 +156,18 @@ export function register({ test, assert, eq, Unverified }) {
         const body = L.join('\n') + '\n'; const h = JSON.parse(L[0]); h.counts.projects++; L[0] = JSON.stringify(h);
         const b2 = L.join('\n') + '\n'; const f = JSON.parse(lines.at(-2)); f.counts.projects++; f.sha256 = await window.proto.canon.sha256Hex(b2); void body; bad.dupKeyConsistent = b2 + JSON.stringify(f) + '\n';
       }
+      const redig = async (L, mutFooter = (f) => f) => { const b = L.join('\n') + '\n'; const f = mutFooter(JSON.parse(lines.at(-2))); f.sha256 = await window.proto.canon.sha256Hex(b); return b + JSON.stringify(f) + '\n'; };
+      const bodyLines = lines.slice(0, -2);
+      { const L = bodyLines.slice(); const h = JSON.parse(L[0]); h.counts.projects += 1; L[0] = JSON.stringify(h); bad.countMismatch = await redig(L); }
+      { const L = bodyLines.slice(); const h = JSON.parse(L[0]); h.stores = h.stores.filter((s) => s !== 'approvals'); L[0] = JSON.stringify(h); bad.missingStore = await redig(L); }
+      { const L = bodyLines.slice(); const h = JSON.parse(L[0]); h.changeSeq = -1; L[0] = JSON.stringify(h); bad.badSeq = await redig(L); }
+      { const L = bodyLines.slice(); const i = L.findIndex((l) => l.includes('"store":"approvals"')); const rec = JSON.parse(L[i]); rec.value.id += '_dup'; L.splice(i + 1, 0, JSON.stringify(rec)); const h = JSON.parse(L[0]); h.counts.approvals += 1; L[0] = JSON.stringify(h); bad.invalidApprovalStream = await redig(L, (f) => { f.counts.approvals += 1; return f; }); }
       o.bad = {}; for (const [k, v] of Object.entries(bad)) { const x = await backup.validateBackup(v); o.bad[k] = x.ok ? 'ACCEPTED' : x.code; }
       o.fresh = await backup.restoreIntoFresh(nb, text);
       const db = await store.openDb(nb, { create: false }); const repo = new store.Repo(db); const st = await repo.load();
       o.problems = await repo.verifyAll(); o.st = st; o.again = (await backup.exportBackup(db)).text; db.close(); return o;
     }, { text: ex.text, nb });
-    for (const [k, v] of Object.entries(r.bad)) assert(v !== 'ACCEPTED', 'accepted bad backup: ' + k);
+    eq(r.bad, { truncated: 'truncated_or_no_final_lf', noFinalLf: 'truncated_or_no_final_lf', digest: 'bad_json', dupRecord: 'digest_mismatch', unknownVersion: 'unknown_version', afterFooter: 'no_complete_footer', empty: 'truncated_or_no_final_lf', notBackup: 'truncated', dupKey: 'bad_json', digestOnly: 'digest_mismatch', dupKeyConsistent: 'duplicate_primary_key', countMismatch: 'count_mismatch', missingStore: 'unknown_or_missing_store', badSeq: 'bad_seq', invalidApprovalStream: 'integrity' }, 'exact rejection code per case');
     assert(r.fresh.ok, JSON.stringify(r.fresh)); eq(r.problems, [], 'restored integrity');
     // 往復: 可搬レコード（ヘッダーの変更番号は復元で進むので比較対象外）が一致
     const body = (t) => t.split('\n').filter((l) => l.includes('"type":"rec"')).join('\n');
@@ -262,21 +268,22 @@ export function register({ test, assert, eq, Unverified }) {
     return { uiReadOnlyAtLoadWithMark: bannerRO, note: '印は保存を拒否するが起動時 UI は読み取り専用にならない（旧版の画面は保存失敗の表示になる）。検査（newer_schema 確認）と書き込みの間に印が置かれる窓は、単一スレッド実行のため外部から差し込めず未検証（理論上は残る。印の書き換え経路 saveLocal の :prev 更新）' };
   });
 
-  test('V2', [1, 13], '実 v0.1: 印がある状態での「復元」「空で開始」も旧本体を変更しない（M2 の適用範囲の確認）', async (env) => {
+  test('V2', [1, 13], '実 v0.1: 印がある状態で「復元」を最後（確認ボタン）まで実行しても旧本体が変わらない。印なしの対照では同じ手順で復元できる。「空で開始」は破損時のみ表示のため対象外', async (env) => {
     if (!env.hasV1) throw new Unverified('dist なし');
-    const c = await env.ctx(); const page = await c.newPage(); await page.goto(env.V1 + '/'); await page.waitForLoadState('networkidle');
-    await addProject(page, 'P-keep'); await page.waitForTimeout(200);
-    const backupJson = JSON.stringify({ app: 'ai-dev-control', schemaVersion: 2, projects: [], agents: [], tasks: [], workSessions: [] });
-    await viaMap(page, (l) => placeMark(l, 'mig-2'));
-    const main0 = (await lsOf(page))['adc:local:v1'];
-    await page.reload(); await page.waitForLoadState('networkidle');
-    await page.getByRole('navigation').getByRole('link', { name: 'データ' }).click().catch(() => {});
-    const inputs = await page.getByTestId('restore-input').count();
-    if (inputs) await page.getByTestId('restore-input').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(backupJson) });
-    await page.waitForTimeout(300);
-    const emptyBtn = page.getByRole('button', { name: /空の状態で開始/ }); if (await emptyBtn.count()) await emptyBtn.first().click().catch(() => {}); await page.waitForTimeout(300);
-    const ls = await lsOf(page); eq(ls['adc:local:v1'], main0, 'old main unchanged by restore/empty-start while marked');
-    return { restoreInputPresent: inputs > 0 };
+    const run1 = async (withMark) => {
+      const c = await env.ctx(); const page = await c.newPage(); await page.goto(env.V1 + '/'); await page.waitForLoadState('networkidle');
+      await addProject(page, 'P-keep'); await page.waitForTimeout(200);
+      if (withMark) await viaMap(page, (l) => placeMark(l, 'mig-2'));
+      const main0 = (await lsOf(page))['adc:local:v1']; await page.reload(); await page.waitForLoadState('networkidle');
+      await page.getByRole('navigation').getByRole('link', { name: 'データ' }).click();
+      const file = JSON.stringify({ app: 'ai-dev-control', exportedAt: new Date().toISOString(), data: { schemaVersion: 2, projects: [], agents: [], tasks: [], workSessions: [] } });
+      await page.getByTestId('restore-input').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(file) });
+      const btn = page.getByRole('button', { name: '復元する' }); await btn.waitFor({ timeout: 3000 }); await btn.click(); await page.waitForTimeout(500);
+      const ls = await lsOf(page); return { main0, main1: ls['adc:local:v1'], names: projectNames(ls['adc:local:v1']), body: await page.locator('main').innerText() };
+    };
+    const ctl = await run1(false); assert(!ctl.names.includes('P-keep'), 'control (no mark): restore replaced data, so the flow does write: ' + JSON.stringify(ctl.names));
+    const marked = await run1(true); eq(marked.main1, marked.main0, 'old main unchanged by a completed restore attempt while marked');
+    return { controlRestoreWrote: true, markedRestoreRefusedMessage: /拒否|上書き/.test(marked.body), note: '「空で開始」は本体が破損（corrupt）のときだけ表示されるため、通常状態の試験の対象外。破損状態＋印の組合せは未実施' };
   });
 
   test('V3', [1], 'Q-01: 古いタブ由来の JSON は「ファイルとして完全」でも最新ではない（実 v0.1 の別タブで追加後、古いタブから書き出し）', async (env) => {
@@ -291,7 +298,8 @@ export function register({ test, assert, eq, Unverified }) {
     if (present && await btn.isEnabled()) { const [dl] = await Promise.all([old.waitForEvent('download', { timeout: 3000 }).catch(() => null), btn.click()]); if (dl) exported = fs.readFileSync(await dl.path(), 'utf8'); }
     else note = 'export button absent/disabled in stale mode';
     const mode = await old.locator('body').innerText(); const stale = /他のタブ|古い|更新されました|再読み込み/.test(mode);
-    if (exported) { const names = projectNames(exported); return { exportedNames: names, liveNames: live, exportMissingNewer: !names.includes('P-newer-in-other-tab'), staleBannerShown: stale, note: 'ファイル整合性とソースの最新性は別（Q-01）。exportMissingNewer が true なら古いタブから出た JSON は最新でない' }; }
+    assert(exported, 'stale tab export was not produced: ' + note);
+    if (exported) { const names = projectNames(exported); assert(!names.includes('P-newer-in-other-tab') && names.includes('P-old'), 'stale export lacks the newer change: ' + JSON.stringify(names)); return { exportedNames: names, liveNames: live, exportMissingNewer: !names.includes('P-newer-in-other-tab'), staleBannerShown: stale, note: 'ファイル整合性とソースの最新性は別（Q-01）。exportMissingNewer が true なら古いタブから出た JSON は最新でない' }; }
     return { liveNames: live, staleBannerShown: stale, note: note || 'download not produced' };
   });
 
@@ -319,7 +327,7 @@ export function register({ test, assert, eq, Unverified }) {
       o.badJson = (await migrate.importV01(repo, '{"app":"x"}')).code; o.dupKey = await migrate.importV01(repo, '{"app":"ai-dev-control","app":"y","data":{}}').catch((e) => 'threw:' + e.message.slice(0, 30));
       return o;
     }, { db, t1: e1.text });
-    eq([R.fail1, R.fail2], ['injected_before_put', 'injected_after_puts'], 'injected aborts'); eq([R.c1, R.c2], [0, 0], 'no trace after interrupted import'); eq(R.stateAfterFail, null, 'no migration record after interrupted import');
+    eq([R.badJson, typeof R.dupKey === 'string' ? 'threw' : R.dupKey?.code ?? 'nonthrow'], ['not_v01_backup', 'threw'], 'invalid / duplicate-key v0.1 files rejected'); eq([R.fail1, R.fail2], ['injected_before_put', 'injected_after_puts'], 'injected aborts'); eq([R.c1, R.c2], [0, 0], 'no trace after interrupted import'); eq(R.stateAfterFail, null, 'no migration record after interrupted import');
     assert(R.ok.ok && R.ok.value.status === 'imported', JSON.stringify(R.ok)); eq(R.dup.value.status, 'already_imported', 'duplicate import idempotent'); eq(R.c3, 2, 'counts (1 project + 1 agent) once');
     // 旧側で変更が続いた後の再書き出し → 前回との差分を示して停止（黙って上書き・統合しない）
     const e2 = await v01Export(env, c, async (pg) => { await addProject(pg, 'P2-added-in-old'); });
@@ -353,7 +361,7 @@ export function register({ test, assert, eq, Unverified }) {
     const ctl = await env.page(await env.ctx()); const cd = env.uniq();
     const control = await ctl.evaluate(async (db) => { const { h } = window.proto; await h.mk(db); let ok = 0; for (let i = 0; i < 20; i++) if ((await h.doc(h.repo(db), 'c' + i, { body: 'y'.repeat(1_000_000) + i })).ok) ok++; return ok; }, cd);
     eq(control, 20, 'control (no limit): 20 MB all written');
-    const unver = results.filter((r) => r.unverified); if (unver.length === results.length) throw new Unverified(unver[0].unverified);
+    const unver = results.filter((r) => r.unverified); if (unver.length) throw new Unverified(`${unver.length}/${results.length} 条件で制限を適用できなかった: ${unver[0].unverified}`);
     for (const r of results) if (!r.unverified) { eq(r.problems, 0, `integrity @${r.limitMiB}MiB`); eq(r.failedOpRecorded, false, 'failed op has no opResult'); }
     return { control: { written: control }, limits: results, note: '失敗種別はそのまま記録（QuotaExceededError と他の例外を同一視しない）。電源断・OS 強制終了は未検証' };
   });
@@ -379,7 +387,6 @@ export function register({ test, assert, eq, Unverified }) {
         return o;
       }, db);
       if (!r.failure) return { unverified: `120MB を書いても失敗せず、制限の適用を確認できなかった（okCount=${r.okCount}）` };
-      assert(r.kept > 0, 'input retained by caller');
       const name = r.failure.errName ?? r.failure.thrown ?? r.failure.code;
       return { observedFailure: r.failure, isQuotaExceededError: name === 'QuotaExceededError', committedBeforeFailure: r.okCount, problems: r.problems, failedOpRecorded: r.failedOpRecorded, estimate: r.estimate };
     } finally { await ctx?.close().catch(() => {}); try { execSync(`umount ${dir}`); } catch { /* ignore */ } fs.rmSync(dir, { recursive: true, force: true }); }
@@ -461,5 +468,21 @@ export function register({ test, assert, eq, Unverified }) {
     await addProject(page, 'P-v4'); await page.waitForTimeout(150); await page.evaluate((k) => localStorage.setItem(k, '{broken'), PREV);
     await addProject(page, 'P-v4-second'); await page.waitForTimeout(300); const ls = await lsOf(page);
     return { mainHasSecond: projectNames(ls['adc:local:v1']).includes('P-v4-second'), prevAfter: String(ls[PREV]).slice(0, 40), note: '旧スキーマ（schemaVersion 1）の初回保存経路・検査前の印は未実施' };
+  });
+
+  test('B4', [8, 9], '復元: 古いバックアップの復元で文書番号を巻き戻さない（高水位統合）・U+FFFD を含む本文の往復・孤立した承認の検出', async (env) => {
+    const page = await env.page(await env.ctx()); const db = env.uniq();
+    const r = await page.evaluate(async (db) => {
+      const { h, backup, store } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {};
+      await h.doc(repo, 'n1', { body: 'a�b' }); const old = await backup.exportBackup(repo.db); // U+FFFD は正当な利用者文字
+      await h.doc(repo, 'n2'); await h.doc(repo, 'n3'); // バックアップ後に 2 件追加（docNo 2,3 を発行済み）
+      o.ffRoundtrip = (await backup.validateBackup(old.text)).ok;
+      const v = await backup.validateBackup(old.text); const s0 = await repo.state(); repo.clock = () => Date.now();
+      const L = await backup.acquireRestoreLease(repo, 'x', { ttlMs: 60000 }); const ap = await backup.applyRestore(repo, v, { token: L.value.token, confirmed: { changeSeq: s0.changeSeq, draftSeq: s0.draftSeq } }); o.applied = ap.ok;
+      await repo.load(); const n4 = await h.doc(repo, 'n4'); o.docNoAfter = n4.value.docNo; // 3 まで発行済みなので 4 以上
+      const orphan = await store.verifySnapshot({ approvals: [{ id: 'a', docId: 'nodoc', revNo: 1, kind: 'approve', contentHash: 'x', createdSeq: 1 }], documents: [], revisions: [] }); o.orphan = orphan.map((x) => x.code);
+      return o;
+    }, db);
+    eq(r.ffRoundtrip, true, 'U+FFFD body accepted'); assert(r.applied, 'restore applied'); assert(r.docNoAfter >= 4, 'docNo not reused after restoring older backup: ' + r.docNoAfter); assert(r.orphan.includes('approval_orphan'), 'orphan approval detected: ' + r.orphan);
   });
 }

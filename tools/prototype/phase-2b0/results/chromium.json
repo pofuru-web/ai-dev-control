@@ -2,9 +2,9 @@
   "phase": "2B-0",
   "browser": "chromium",
   "version": "153.0.8010.12",
-  "generatedAt": "2026-12-06T11:06:44.872Z",
+  "generatedAt": "2026-12-06T11:09:19.994Z",
   "summary": {
-    "pass": 21,
+    "pass": 22,
     "fail": 0,
     "unverified": 0,
     "not_run": 0
@@ -21,7 +21,7 @@
         "vectors": 16,
         "note": "拒否ベクトルの生 JSON（重複キー）は Node 側 pure.test と strict-json で検証。ブラウザでは入力オブジェクト型のみ"
       },
-      "ms": 212
+      "ms": 224
     },
     {
       "id": "S1",
@@ -33,7 +33,7 @@
       "title": "保存: 文書作成・版・リンク・承認の往復と整合性検査",
       "status": "pass",
       "detail": null,
-      "ms": 243
+      "ms": 231
     },
     {
       "id": "S2",
@@ -44,7 +44,7 @@
       "title": "原子性: 明示 abort（リンク先なし）・不正入力の拒否で全ストア不変。同一 opId の再試行は二重作成しない",
       "status": "pass",
       "detail": null,
-      "ms": 216
+      "ms": 223
     },
     {
       "id": "S3",
@@ -55,10 +55,10 @@
       "title": "タブ終了: 作成要求を連打中にページを閉じ、再オープン後に全ストアが整合（完了分は全体で存在、未完了分は痕跡なし）",
       "status": "pass",
       "detail": {
-        "committedBeforeClose": 21,
+        "committedBeforeClose": 11,
         "note": "タブ終了による中断のみ。電源断・OS 強制終了の耐性は検証していない（未検証）"
       },
-      "ms": 542
+      "ms": 614
     },
     {
       "id": "A1",
@@ -68,7 +68,7 @@
       "title": "承認: 二重承認・二重取消・存在しない参照・時計逆行・再承認、改変の検出、2タブの同時承認",
       "status": "pass",
       "detail": null,
-      "ms": 363
+      "ms": 339
     },
     {
       "id": "M1",
@@ -79,14 +79,14 @@
       "title": "複数タブ: managedRevision の競合・古い epoch・遅延下書き保存の拒否・opId 結果確認・完全削除での下書き終了",
       "status": "pass",
       "detail": null,
-      "ms": 384
+      "ms": 324
     },
     {
       "id": "B1",
       "items": [
         8
       ],
-      "title": "バックアップ: 往復（別コンテキストへ復元）・墓標/承認/採番/下書きの保持・異常入力11種は拒否",
+      "title": "バックアップ: 往復（別コンテキストへ復元）・墓標/承認/採番/下書きの保持・異常入力15種を、種別ごとに期待する拒否コードで検証",
       "status": "pass",
       "detail": {
         "rejected": {
@@ -100,10 +100,14 @@
           "notBackup": "truncated",
           "dupKey": "bad_json",
           "digestOnly": "digest_mismatch",
-          "dupKeyConsistent": "duplicate_primary_key"
+          "dupKeyConsistent": "duplicate_primary_key",
+          "countMismatch": "count_mismatch",
+          "missingStore": "unknown_or_missing_store",
+          "badSeq": "bad_seq",
+          "invalidApprovalStream": "integrity"
         }
       },
-      "ms": 455
+      "ms": 437
     },
     {
       "id": "B2",
@@ -115,7 +119,7 @@
       "title": "復元: リース・確認後の他タブ保存・古い epoch・期限切れ・旧所有者の解除・復元中の通常保存拒否",
       "status": "pass",
       "detail": null,
-      "ms": 427
+      "ms": 398
     },
     {
       "id": "R1",
@@ -125,7 +129,7 @@
       "title": "Q-04: 破損 DB は残したまま、正常バックアップを新しい隔離領域へ復元（破損 DB の中身は不変）",
       "status": "pass",
       "detail": null,
-      "ms": 313
+      "ms": 310
     },
     {
       "id": "V1",
@@ -140,7 +144,7 @@
         "uiReadOnlyAtLoadWithMark": false,
         "note": "印は保存を拒否するが起動時 UI は読み取り専用にならない（旧版の画面は保存失敗の表示になる）。検査（newer_schema 確認）と書き込みの間に印が置かれる窓は、単一スレッド実行のため外部から差し込めず未検証（理論上は残る。印の書き換え経路 saveLocal の :prev 更新）"
       },
-      "ms": 3168
+      "ms": 3099
     },
     {
       "id": "V2",
@@ -148,12 +152,14 @@
         1,
         13
       ],
-      "title": "実 v0.1: 印がある状態での「復元」「空で開始」も旧本体を変更しない（M2 の適用範囲の確認）",
+      "title": "実 v0.1: 印がある状態で「復元」を最後（確認ボタン）まで実行しても旧本体が変わらない。印なしの対照では同じ手順で復元できる。「空で開始」は破損時のみ表示のため対象外",
       "status": "pass",
       "detail": {
-        "restoreInputPresent": true
+        "controlRestoreWrote": true,
+        "markedRestoreRefusedMessage": true,
+        "note": "「空で開始」は本体が破損（corrupt）のときだけ表示されるため、通常状態の試験の対象外。破損状態＋印の組合せは未実施"
       },
-      "ms": 2251
+      "ms": 4330
     },
     {
       "id": "V3",
@@ -174,7 +180,7 @@
         "staleBannerShown": true,
         "note": "ファイル整合性とソースの最新性は別（Q-01）。exportMissingNewer が true なら古いタブから出た JSON は最新でない"
       },
-      "ms": 2423
+      "ms": 2430
     },
     {
       "id": "G1",
@@ -193,14 +199,14 @@
         },
         "diff": {
           "added": [
-            "1c960c73-2ac4-4d59-aeb8-eaa3e83bc814"
+            "abe484b1-3e0c-447a-9aa0-8d6479c73dd2"
           ],
           "removed": [],
           "changed": []
         },
         "note": "再移行の三者比較による自動統合は別機能（merge3 は Node の純粋試験のみ。ブラウザ・実データ経由の結合試験は未実施）"
       },
-      "ms": 2720
+      "ms": 2665
     },
     {
       "id": "G2",
@@ -215,7 +221,7 @@
           "PX"
         ]
       },
-      "ms": 3084
+      "ms": 3037
     },
     {
       "id": "C1",
@@ -289,7 +295,7 @@
         ],
         "note": "失敗種別はそのまま記録（QuotaExceededError と他の例外を同一視しない）。電源断・OS 強制終了は未検証"
       },
-      "ms": 6476
+      "ms": 6003
     },
     {
       "id": "L1",
@@ -317,7 +323,7 @@
         "pageCrashed": false,
         "unverifiedParts": "分割読み取り中の食い違い検出・展開/解析中の取り消し・復元（書き込み）側のメモリ予算は未実装・未試験。ブラウザ全体のピークメモリは未採取（ヒープ上限のみ制御）"
       },
-      "ms": 2001
+      "ms": 2006
     },
     {
       "id": "W1",
@@ -336,7 +342,7 @@
         "isWellFormed": true,
         "secure": true
       },
-      "ms": 169
+      "ms": 198
     },
     {
       "id": "F2",
@@ -348,7 +354,7 @@
       "detail": {
         "note": "ブラウザ強制終了を伴う実機の中断は未実施。ここでは例外による中断のみ"
       },
-      "ms": 0
+      "ms": 1
     },
     {
       "id": "B3",
@@ -365,10 +371,10 @@
             "bytes": 7816,
             "valid": true,
             "restored": true,
-            "seedMs": 21,
-            "exportMs": 5,
-            "validateMs": 4,
-            "restoreMs": 20
+            "seedMs": 15,
+            "exportMs": 10,
+            "validateMs": 3,
+            "restoreMs": 17
           },
           {
             "label": "medium",
@@ -376,10 +382,10 @@
             "bytes": 5306653,
             "valid": true,
             "restored": true,
-            "seedMs": 1331,
-            "exportMs": 257,
-            "validateMs": 210,
-            "restoreMs": 475
+            "seedMs": 1049,
+            "exportMs": 197,
+            "validateMs": 265,
+            "restoreMs": 540
           },
           {
             "label": "large",
@@ -387,15 +393,15 @@
             "bytes": 20122573,
             "valid": true,
             "restored": true,
-            "seedMs": 1282,
-            "exportMs": 420,
-            "validateMs": 764,
-            "restoreMs": 1001
+            "seedMs": 1167,
+            "exportMs": 812,
+            "validateMs": 1222,
+            "restoreMs": 1043
           }
         ],
         "note": "bytes は文字列長（UTF-16 単位）。UTF-8 換算ではおよそ 3 倍（本文が日本語）。gzip・ストリーミングは未実装。旧 JSON・別環境の移行退避の取り込みは未実装（#8 全体は未検証）"
       },
-      "ms": 6003
+      "ms": 6588
     },
     {
       "id": "A2",
@@ -405,7 +411,7 @@
       "title": "参照保護: 文書が参照するプロジェクト・タスク・担当者の削除と、存在しない参照を持つ管理データの保存は拒否され、整合性が保たれる",
       "status": "pass",
       "detail": null,
-      "ms": 243
+      "ms": 209
     },
     {
       "id": "V4",
@@ -419,7 +425,18 @@
         "prevAfter": "{\"schemaVersion\":2,\"revision\":1,\"project",
         "note": "旧スキーマ（schemaVersion 1）の初回保存経路・検査前の印は未実施"
       },
-      "ms": 1449
+      "ms": 1421
+    },
+    {
+      "id": "B4",
+      "items": [
+        8,
+        9
+      ],
+      "title": "復元: 古いバックアップの復元で文書番号を巻き戻さない（高水位統合）・U+FFFD を含む本文の往復・孤立した承認の検出",
+      "status": "pass",
+      "detail": null,
+      "ms": 274
     }
   ]
 }

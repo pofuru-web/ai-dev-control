@@ -2,12 +2,12 @@
   "phase": "2B-0",
   "browser": "chromium",
   "version": "153.0.8010.12",
-  "generatedAt": "2026-12-06T11:05:54.134Z",
+  "generatedAt": "2026-12-06T11:08:38.060Z",
   "summary": {
-    "pass": 6,
+    "pass": 0,
     "fail": 1,
     "unverified": 0,
-    "not_run": 14
+    "not_run": 21
   },
   "results": [
     {
@@ -27,9 +27,8 @@
         9
       ],
       "title": "保存: 文書作成・版・リンク・承認の往復と整合性検査",
-      "status": "pass",
-      "detail": null,
-      "ms": 249
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "S2",
@@ -57,9 +56,8 @@
         9
       ],
       "title": "承認: 二重承認・二重取消・存在しない参照・時計逆行・再承認、改変の検出、2タブの同時承認",
-      "status": "pass",
-      "detail": null,
-      "ms": 356
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "M1",
@@ -68,33 +66,17 @@
         12
       ],
       "title": "複数タブ: managedRevision の競合・古い epoch・遅延下書き保存の拒否・opId 結果確認・完全削除での下書き終了",
-      "status": "pass",
-      "detail": null,
-      "ms": 336
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "B1",
       "items": [
         8
       ],
-      "title": "バックアップ: 往復（別コンテキストへ復元）・墓標/承認/採番/下書きの保持・異常入力11種は拒否",
-      "status": "pass",
-      "detail": {
-        "rejected": {
-          "truncated": "truncated_or_no_final_lf",
-          "noFinalLf": "truncated_or_no_final_lf",
-          "digest": "bad_json",
-          "dupRecord": "digest_mismatch",
-          "unknownVersion": "unknown_version",
-          "afterFooter": "no_complete_footer",
-          "empty": "truncated_or_no_final_lf",
-          "notBackup": "truncated",
-          "dupKey": "bad_json",
-          "digestOnly": "digest_mismatch",
-          "dupKeyConsistent": "duplicate_primary_key"
-        }
-      },
-      "ms": 432
+      "title": "バックアップ: 往復（別コンテキストへ復元）・墓標/承認/採番/下書きの保持・異常入力15種を、種別ごとに期待する拒否コードで検証",
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "B2",
@@ -104,9 +86,8 @@
         12
       ],
       "title": "復元: リース・確認後の他タブ保存・古い epoch・期限切れ・旧所有者の解除・復元中の通常保存拒否",
-      "status": "pass",
-      "detail": null,
-      "ms": 407
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "R1",
@@ -134,7 +115,7 @@
         1,
         13
       ],
-      "title": "実 v0.1: 印がある状態での「復元」「空で開始」も旧本体を変更しない（M2 の適用範囲の確認）",
+      "title": "実 v0.1: 印がある状態で「復元」を最後（確認ボタン）まで実行しても旧本体が変わらない。印なしの対照では同じ手順で復元できる。「空で開始」は破損時のみ表示のため対象外",
       "status": "not_run",
       "detail": "filtered"
     },
@@ -208,46 +189,8 @@
         8
       ],
       "title": "バックアップの規模: 小・中(UTF-8 換算 約15MB)・大(同 約60MB)の書き出し・検証・隔離領域への復元の成否と所要時間",
-      "status": "pass",
-      "detail": {
-        "sizes": [
-          {
-            "label": "small",
-            "docs": 5,
-            "bytes": 7816,
-            "valid": true,
-            "restored": true,
-            "seedMs": 21,
-            "exportMs": 5,
-            "validateMs": 2,
-            "restoreMs": 9
-          },
-          {
-            "label": "medium",
-            "docs": 300,
-            "bytes": 5306653,
-            "valid": true,
-            "restored": true,
-            "seedMs": 1311,
-            "exportMs": 226,
-            "validateMs": 216,
-            "restoreMs": 483
-          },
-          {
-            "label": "large",
-            "docs": 120,
-            "bytes": 20122573,
-            "valid": true,
-            "restored": true,
-            "seedMs": 1110,
-            "exportMs": 578,
-            "validateMs": 767,
-            "restoreMs": 953
-          }
-        ],
-        "note": "bytes は文字列長（UTF-16 単位）。UTF-8 換算ではおよそ 3 倍（本文が日本語）。gzip・ストリーミングは未実装。旧 JSON・別環境の移行退避の取り込みは未実装（#8 全体は未検証）"
-      },
-      "ms": 5887
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "A2",
@@ -255,9 +198,8 @@
         9
       ],
       "title": "参照保護: 文書が参照するプロジェクト・タスク・担当者の削除と、存在しない参照を持つ管理データの保存は拒否され、整合性が保たれる",
-      "status": "fail",
-      "detail": "dangling managed references rejected on write: expected [\"project_missing\",\"reference_missing\",0] got [null,null,2]\n    at eq (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/run.mjs:21:85)\n    at Object.fn (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/tests-browser.mjs:455:5)",
-      "ms": 209
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "V4",
@@ -267,6 +209,17 @@
       "title": "実 v0.1: 控え（:prev）が壊れた JSON のとき、通常保存の挙動を記録（印なしの対照）",
       "status": "not_run",
       "detail": "filtered"
+    },
+    {
+      "id": "B4",
+      "items": [
+        8,
+        9
+      ],
+      "title": "復元: 古いバックアップの復元で文書番号を巻き戻さない（高水位統合）・U+FFFD を含む本文の往復・孤立した承認の検出",
+      "status": "fail",
+      "detail": "page.evaluate: TypeError: Cannot read properties of undefined (reading 'docNo')\n    at eval (eval at evaluate (:370:30), <anonymous>:8:67)\n    at async <anonymous>:381:23\n    at eval (eval at evaluate (:370:30), <anonymous>:8:67)\n    at async <anonymous>:381:23",
+      "ms": 250
     }
   ]
 }

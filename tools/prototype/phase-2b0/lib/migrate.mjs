@@ -15,6 +15,9 @@ export async function parseV01(text) {
   if (j?.app !== 'ai-dev-control' || typeof j.data !== 'object' || j.data === null) return { ok: false, code: 'not_v01_backup' };
   for (const k of KINDS) if (!Array.isArray(j.data[k])) return { ok: false, code: 'missing_' + k };
   for (const k of KINDS) { const ids = new Set(); for (const e of j.data[k]) { if (typeof e?.id !== 'string' || !e.id) return { ok: false, code: 'bad_id_' + k }; if (ids.has(e.id)) return { ok: false, code: 'duplicate_id_' + k }; ids.add(e.id); } }
+  const pid = new Set(j.data.projects.map((e) => e.id)), aid = new Set(j.data.agents.map((e) => e.id)), tid = new Set(j.data.tasks.map((e) => e.id));
+  for (const t of j.data.tasks) if (!pid.has(t.projectId)) return { ok: false, code: 'dangling_task_project' };
+  for (const w of j.data.workSessions) if (!pid.has(w.projectId) || !aid.has(w.agentId) || (w.taskId && !tid.has(w.taskId))) return { ok: false, code: 'dangling_worksession_ref' };
   return { ok: true, data: j.data, exportedAt: j.exportedAt ?? null, snapshotId: await sha256Hex(text) };
 }
 
@@ -32,6 +35,8 @@ export async function importV01(repo, text, { hooks = {} } = {}) {
   return run(repo.db, ['meta', ...KINDS], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state'));
     if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');
+    if (!st.writable) return abort('not_writable');
+    if (st.restore) return abort('restore_in_progress');
     const cur = {}; for (const k of KINDS) cur[k] = await req(tx.objectStore(k).getAll());
     if (st.migration) {
       if (st.migration.snapshotId === p.snapshotId) return { status: 'already_imported', snapshotId: p.snapshotId };

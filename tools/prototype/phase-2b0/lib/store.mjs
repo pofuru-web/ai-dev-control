@@ -61,7 +61,7 @@ const leaseLive = (st, now) => !!st.lease && now <= st.lease.expiresAt;
 
 /** 書き込み前の共通検査。null なら通過、文字列なら拒否の理由コード。 */
 export function guard(st, ctx, { draft = false, noEpoch = false, now = Date.now() } = {}) {
-  if (!noEpoch && ctx && st.epoch !== ctx.epoch) return 'stale_epoch';
+  if (!noEpoch && (!ctx || st.epoch !== ctx.epoch)) return 'stale_epoch'; // ctx 未読込（load 前）も拒否
   if (!draft && !st.writable) return 'not_writable';
   if (!draft && st.restore && leaseLive(st, now)) return 'restore_in_progress';
   return null;
@@ -215,8 +215,8 @@ export class Repo {
     });
   }
   async endDraft(sessionId) {
-    return run(this.db, ['meta', 'drafts', 'endedDrafts'], async (tx) => {
-      const st = await getState(tx);
+    return run(this.db, ['meta', 'drafts', 'endedDrafts'], async (tx, abort) => {
+      const st = await getState(tx); const g = guard(st, this.ctx, { draft: true, now: this.clock() }); if (g) return abort(g);
       await req(os(tx, 'drafts').delete(sessionId)); await req(os(tx, 'endedDrafts').put({ id: sessionId }));
       bump(st, { data: false, draft: true }); await putState(tx, st); return true;
     });
@@ -292,6 +292,7 @@ export async function verifySnapshot(all) {
   for (const [k, evs] of byRev) {
     for (const p of foldApprovals(evs).problems) P('approval_' + p.code, p.id);
     const [docId] = k.split('#'); const d = docs.get(docId);
+    if (!d) { for (const a of evs) P('approval_orphan', a.id); continue; }
     if (d && !d.deletedAt) for (const a of evs) if (revHash.get(k) !== a.contentHash) P('approval_hash_mismatch', a.id);
   }
   const maxNo = new Map(); for (const d of docs.values()) maxNo.set(d.projectId, Math.max(maxNo.get(d.projectId) ?? 0, d.docNo));

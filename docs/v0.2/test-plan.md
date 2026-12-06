@@ -3,6 +3,8 @@
 状態: **計画（家主の承認待ち）**。実装・追加テストはまだ作成していません。目標の件数は目安です。
 
 ## 1. 基準と原則
+
+> **Phase 2A-3 の注記**: 既存テストの移行対応表（27 件の e2e、`app.run()` 12 箇所、非同期化の影響、「58 行」の再調査）は **`existing-test-migration.md`** を正とする（58 行は再現できず、直接参照は 18 行）。追加テストには、ハッシュのテストベクトル（`hash-vectors.json`）、Markdown の攻撃 24 件（`tools/verification/markdown-compare/samples.mjs`）、2B-0 の項目（`phase-2b0-plan.md`）を含める。
 | 項目 | 基準 |
 |---|---|
 | 既存の品質基準 | **Vitest 240 件、Playwright 51 件**、TypeScript 型検査、lint、本番ビルド、`npm audit`（本番依存 0 件、critical・high 0 件）、成果物・履歴の秘密情報検査 |

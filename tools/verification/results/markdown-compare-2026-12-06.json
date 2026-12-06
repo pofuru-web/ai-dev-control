@@ -1,0 +1,70 @@
+{
+  "checkedAt": "2026-12-06T08:57:08.394Z",
+  "node": "v22.23.4",
+  "rows": [
+    {
+      "method": "A",
+      "attackCases": 24,
+      "attacksNeutralised": 24,
+      "table": true,
+      "codeBlock": true,
+      "checklist": true,
+      "nested": true,
+      "japanese": true,
+      "singleNewlineBreak": true,
+      "unsupportedShownAsText": true,
+      "bigDocChars": 51240,
+      "renderMsAvg": 23.1
+    },
+    {
+      "method": "C",
+      "attackCases": 24,
+      "attacksNeutralised": 24,
+      "table": false,
+      "codeBlock": false,
+      "checklist": false,
+      "nested": false,
+      "japanese": true,
+      "singleNewlineBreak": false,
+      "unsupportedShownAsText": true,
+      "bigDocChars": 51240,
+      "renderMsAvg": 0.1
+    },
+    {
+      "method": "B_default",
+      "attackCases": 24,
+      "attacksNeutralised": 20,
+      "table": true,
+      "codeBlock": true,
+      "checklist": true,
+      "nested": true,
+      "japanese": true,
+      "singleNewlineBreak": false,
+      "unsupportedShownAsText": true,
+      "bigDocChars": 51240,
+      "renderMsAvg": 357.5
+    },
+    {
+      "method": "B_hardened",
+      "attackCases": 24,
+      "attacksNeutralised": 24,
+      "table": true,
+      "codeBlock": true,
+      "checklist": true,
+      "nested": true,
+      "japanese": true,
+      "singleNewlineBreak": false,
+      "unsupportedShownAsText": true,
+      "bigDocChars": 51240,
+      "renderMsAvg": 423.4
+    }
+  ],
+  "findingsForDefaultConfig": [
+    "B_default: https 以外の href <- [x](//evil.example/path)",
+    "B_default: https 以外の href <- [x](http://insecure.example)",
+    "B_default: 資格情報つき URL <- [x](https://user:pass@evil.example/)",
+    "B_default: img 要素（外部画像）,link 要素,src 属性（外部読み込み） <- ![img](https://evil.example/track.png)"
+  ],
+  "violations": [],
+  "note": "合成サンプルのみ。実行時間はこの環境（Node 上のサーバー描画）での参考値で、ブラウザ描画の性能ではない"
+}

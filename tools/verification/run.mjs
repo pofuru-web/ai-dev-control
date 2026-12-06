@@ -20,6 +20,10 @@ const only = args.only ? String(args.only).split(',') : null; // e.g. --only siz
 const bodies = String(args.bodies || '2000,8000,24000').split(',').map(Number);
 const SKIP_LONG_L = 24000; // L x 24000 chars is ~360M chars of body text: not measured here (theoretical estimate only)
 const out = { startedAt: new Date().toISOString(), node: process.version, args, scenarios: [], special: {} };
+// 検証失敗の集約。1 件でもあれば終了コードを 1 にする（「測れなかった」ことを成功として報告しないため）。
+const failures = [];
+const fail = (msg) => { failures.push(msg); console.error('FAIL:', msg); };
+out.reproduce = `node tools/verification/run.mjs ${process.argv.slice(2).join(' ')}（合成データ・一時プロファイルのみ。環境変数 PW_CHROMIUM_PATH / BENCH_PROFILE_DIR を参照）`;
 
 const server = http.createServer((req, res) => {
   const f = req.url === '/' ? 'bench.html' : req.url.slice(1).split('?')[0];
@@ -74,19 +78,28 @@ try {
     const t0 = Date.now(); const r = await scenario(ctx, key, bc); r.wallSeconds = Math.round((Date.now() - t0) / 100) / 10; out.scenarios.push(r);
     console.log(`done ${key} x ${bc}: ${r.wallSeconds}s ${r.error ? 'ERROR ' + r.error : ''}`);
   }
-  if (!only && !args['skip-special']) {
+  if ((!only || only.includes('special')) && !args['skip-special']) {
     const sp = out.special;
     const p1 = await newPage(ctx);
     sp.probe = await p1.evaluate(() => window.bench.lockProbe());
     sp.localStorageLimit = await p1.evaluate(() => window.bench.lsFillProbe());
-    // IndexedDB quota exhaustion with a forced 40 MiB origin quota (CDP override; Chromium only)
+    // IndexedDB の容量不足。「上限が実際に効いたか」と「原子性」を分けて判定する。
+    // 根拠: CDP の overrideQuotaForOrigin は estimate().quota に反映されない場合があり（2A-2 の実測）、
+    // その状態で QuotaExceededError が出ても原因（上限か実ディスクか）を断定できない。
     try {
       const cdp = await ctx.newCDPSession(p1);
-      await cdp.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: 40 * 1024 * 1024 });
-      sp.idbQuotaExceeded = await p1.evaluate(() => window.bench.idbQuotaFill('quota-test'));
+      const QUOTA = 40 * 1024 * 1024;
+      await cdp.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: QUOTA });
+      const quotaSeen = (await p1.evaluate(() => navigator.storage.estimate())).quota;
+      const limitApplied = Math.abs(quotaSeen - QUOTA) < QUOTA * 0.1;
+      const q = await p1.evaluate(() => window.bench.idbQuotaFill('quota-test'));
       await cdp.send('Storage.overrideQuotaForOrigin', { origin });
       await p1.evaluate(() => window.bench.deleteDb('quota-test'));
-    } catch (e) { sp.idbQuotaExceeded = { measurable: false, reason: String(e.message).slice(0, 200) }; }
+      sp.idbQuotaExceeded = { requestedQuotaBytes: QUOTA, quotaReportedAfterOverride: quotaSeen, limitApplied, ...q,
+        verdict: !q.error ? 'quota not reached (no error)' : limitApplied ? (q.integrity ? 'atomicity OK under verified limit' : 'INTEGRITY BROKEN') : (q.integrity ? 'limit NOT verified; integrity held in this one case' : 'INTEGRITY BROKEN (limit not verified)') };
+      if (q.error && !q.integrity) fail('quota: integrity broken after QuotaExceededError');
+      if (!limitApplied) console.warn('WARN: quota override not reflected in estimate().quota; treat the quota result as unverified');
+    } catch (e) { sp.idbQuotaExceeded = { measurable: false, reason: String(e.message).slice(0, 200) }; fail('quota test could not run: ' + String(e.message).slice(0, 100)); }
     // concurrency: two tabs, same origin
     const pa = await newPage(ctx); const pb = await newPage(ctx); const N = 300;
     await pa.evaluate(() => window.bench.deleteDb('counter')); await pa.evaluate(() => window.bench.lsClear());
@@ -113,23 +126,42 @@ try {
     await pa.close(); await pb.close(); await p1.close();
   }
   if (only?.includes('crash') || (!only && !args['skip-special'])) {
-    // crash during one large transaction: the tab is closed at several delays AFTER the JS thread has handed the
-    // transaction to the browser (window.__bigWriteStarted), i.e. while the commit is in flight. State must be all-or-nothing.
-    const trials = []; const COUNT = 1200;
+    // 4 ストアを 1 トランザクションで書き、コミット中にタブを閉じる。開始シグナル（__bigWriteStarted）を待てなかった
+    // 試行は「無効」とし、成功としては数えない（2A-2 の初版は待機失敗を握りつぶしていた）。
+    // 併せて、完走（commit）と明示 abort の対照を取り、判定器が「full」「nothing」を区別できることを確認する。
+    const COUNT = 1200; const trials = []; const controls = {};
+    const runControl = async (mode, dbn) => {
+      const pc = await newPage(ctx);
+      const r = await pc.evaluate(([n, c, m]) => window.bench.idbBigWrite(n, c, m), [dbn, COUNT, mode]);
+      const st = await pc.evaluate(([n, c]) => window.bench.idbBigState(n, c), [dbn, COUNT]);
+      await pc.evaluate((n) => window.bench.deleteDb(n), dbn); await pc.close();
+      return { txOutcome: r.outcome, state: st.state, counts: st.counts };
+    };
+    controls.commit = await runControl('commit', 'ctl-commit');
+    controls.abort = await runControl('abort', 'ctl-abort');
+    if (controls.commit.txOutcome !== 'complete' || controls.commit.state !== 'full') fail('crash control(commit) did not produce full state');
+    if (controls.abort.txOutcome !== 'abort' || controls.abort.state !== 'nothing') fail('crash control(abort) did not produce empty state');
     const delays = [0, 2, 5, 10, 20, 35, 55, 80, 120, 180, 260, 400, 700, 1100];
     for (let i = 0; i < delays.length; i++) {
       const dbn = 'crash-' + i; const pc = await newPage(ctx);
-      const started = pc.evaluate(([n, c]) => window.bench.idbBigWrite(n, c), [dbn, COUNT]).catch(() => 'closed');
-      await pc.waitForFunction('window.__bigWriteStarted === true', undefined, { polling: 2, timeout: 120000 }).catch(() => {});
-      await sleep(delays[i]);
+      const writing = pc.evaluate(([n, c]) => window.bench.idbBigWrite(n, c, 'crash'), [dbn, COUNT]).catch(() => 'closed');
+      let signalOk = true;
+      await pc.waitForFunction('window.__bigWriteStarted === true', undefined, { polling: 2, timeout: 120000 }).catch(() => { signalOk = false; });
+      if (signalOk) await sleep(delays[i]);
       await pc.close({ runBeforeUnload: false }).catch(() => {});
-      await started;
+      const finished = await writing;
       const pv = await newPage(ctx);
-      const st = await pv.evaluate((n) => window.bench.idbCountState(n), dbn);
-      trials.push({ closedMsAfterCommitStarted: delays[i], docs: st.docs, revs: st.revs, state: st.docs === 0 && st.revs === 0 ? 'nothing committed' : st.docs === COUNT ? 'fully committed' : 'PARTIAL' });
+      const st = await pv.evaluate(([n, c]) => window.bench.idbBigState(n, c), [dbn, COUNT]);
       await pv.evaluate((n) => window.bench.deleteDb(n), dbn); await pv.close();
+      const row = { closedMsAfterCommitStarted: delays[i], startSignalSeen: signalOk, tabFinishedBeforeClose: typeof finished === 'object', counts: st.counts, refsOk: st.refsOk, state: st.state };
+      trials.push(row);
+      if (!signalOk) fail(`crash trial ${i}: start signal not seen (trial invalid)`);
+      if (st.state === 'PARTIAL') fail(`crash trial ${i}: PARTIAL state ${JSON.stringify(st.counts)}`);
     }
-    out.special.crashDuringTransaction = { documentsPerTransaction: COUNT, trials, partialStates: trials.filter((x) => x.state === 'PARTIAL').length, fullyCommitted: trials.filter((x) => x.state === 'fully committed').length, nothingCommitted: trials.filter((x) => x.state === 'nothing committed').length };
+    const valid = trials.filter((x) => x.startSignalSeen);
+    out.special.crashDuringTransaction = { documentsPerTransaction: COUNT, stores: 4, controls, trials, validTrials: valid.length, invalidTrials: trials.length - valid.length,
+      partialStates: trials.filter((x) => x.state === 'PARTIAL').length, fullyCommitted: valid.filter((x) => x.state === 'full').length, nothingCommitted: valid.filter((x) => x.state === 'nothing').length,
+      scope: 'タブ（レンダラー）を閉じる試験のみ。プロセスの強制終了・電源断・OS クラッシュへの耐性は証明しない。' };
   }
 } finally {
   await ctx.close(); server.close();
@@ -161,4 +193,7 @@ out.finishedAt = new Date().toISOString();
 const file = path.resolve(here, String(args.out || `results/run-${out.startedAt.slice(0, 10)}.json`));
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out, null, 2));
+out.failures = failures;
+fs.writeFileSync(file, JSON.stringify(out, null, 2));
 console.log('wrote', file);
+if (failures.length) { console.error(`${failures.length} verification failure(s)`); process.exitCode = 1; }

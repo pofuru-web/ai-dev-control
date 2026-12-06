@@ -1,0 +1,87 @@
+# v0.2 ストア・インデックス・操作別トランザクション一覧（Phase 2A-3）
+
+状態: **設計案（家主の承認待ち。保存方式 D-01 は未承認）**。対象指摘: F-01、F-02、F-04、F-10、F-11、F-13、R-04、R-05。製品コードは未実装。
+IndexedDB は**外部キー制約を持たない**。参照整合性の検査は、**関連する書き込みと同じトランザクション内**で行う。
+
+## 1. ストア構成（確定案）
+| ストア | keyPath | インデックス | 内容 |
+|---|---|---|---|
+| `meta` | `key` | — | 単一行のキー群（2 章）: `epoch`, `managedRevision`, `changeSeq`, `schemaVersion`, `writable`, `migration`, `lease`, `restore` |
+| `projects` `agents` `tasks` `workSessions` | `id` | `projects`: —／`tasks`: `byProject`／`workSessions`: `byTask` `byProject`／`agents`: — | v0.1 の形を維持（`Agent.archivedAt` を追加） |
+| `counters` | `key` | — | **採番の高水位**: `docSeq:<projectId>`。`Project` からは分離（古い `Project` の編集で巻き戻らない） |
+| `documents` | `id` | `byProjectNo`（[projectId, docNo]、unique）, `byTask`, `byProjectType`, `byUpdated` | 本文を持たない文書ヘッダー（`DevDocument`） |
+| `revisions` | `[docId, revNo]` | `byDocCreated`, `byCreatedSeq`（unique） | 改訂版（本文・ハッシュ・Git 情報・`createdSeq`・`opId`）。**追加のみ** |
+| `links` | `id` | `byTarget`（[targetDocId, targetRevNo]）, `bySource`（[docId, revNo]） | 改訂版に属する版固定リンク。**改訂版と同じトランザクションで作成**し、追加のみ |
+| `approvals` | `id` | `byDocRev`（[docId, revNo]）, `byCreatedSeq` | 承認・取り消しイベント。追加のみ |
+| `templates` | `id` | — | 利用者テンプレート（版つき） |
+| `drafts` | `id`（編集セッション ID） | `byDoc` | 下書き（4 章） |
+| `ghSnapshots` | `projectId` | — | v0.1 のスナップショット（取り込み済みの置き換え。キャッシュ） |
+| `events` | `id` | `byCreatedSeq` | **監査記録**（5 章）。本文を含まない |
+| `legacyArchive` | `id` | — | 移行時に退避した旧データの生の文字列（`migration-state-machine.md`） |
+
+## 2. 変更番号・世代・採番（`meta`）
+| キー | 役割 | 加算する時 | 検査する時 |
+|---|---|---|---|
+| `epoch`（世代番号） | **大きな状態の切り替え**を、古いタブから守る（F-01） | 移行の完了、復元、復帰、書き込み停止・再開、スキーマ移行 | **すべての書き込みトランザクション**が、タブの読み込み時の `epoch` と一致を確認。不一致なら拒否し「再読み込み」を促す（正しさの根拠。BroadcastChannel は通知の補助） |
+| `managedRevision` | v0.1 の管理データ（プロジェクト・担当者・タスク・作業時間）の**全体の楽観的排他**（F-02。v0.1 の `LocalData.revision` に対応） | 管理データを書き込むトランザクションごとに +1 | 管理データを書くトランザクションが、タブの `managedRevision` と一致を確認（不一致なら拒否 = 古いタブの上書き防止）。文書の保存では検査しない |
+| `changeSeq`（DB 全体の変更番号） | DB へのすべての書き込みの**通し番号**（R-01: 復元の直前変更の検出。F-10: 作成順の連番） | **すべての**書き込みトランザクションで +1（同じトランザクション内で、`createdSeq` として新規行に刻む） | 通常の保存では検査しない。復元・移行・完全削除・書き出しの整合確認のように「確認した時点から変わっていないこと」が必要な操作だけ検査 |
+| `writable` / `migration` / `lease` / `restore` | 移行・復元の状態と、長時間処理の排他（リース） | 状態遷移ごと | 書き込みトランザクションが `writable === true` を確認（false なら拒否） |
+
+- `epoch` の検査と `managedRevision` の検査は**別物**: 前者は「世代が変わった後の古いタブ」、後者は「同じ世代での管理データの競合」。
+- 文書の改訂版は**文書単位**の楽観的排他（`expectedLatestRevNo`）。文書の保存が互いに衝突しないようにするため、`managedRevision` は使わない。
+
+## 3. 共通の流れと制約
+1. **開始前**（トランザクションの外）: 入力の検証、ハッシュ（`crypto.subtle`）の計算、`opId`（UUID）の生成、下書きの退避。ここで**非同期処理を終える**。
+2. **トランザクション**（`readwrite`、対象ストアだけを列挙）: `meta` を読む → `writable`・`epoch` を検査 → 対象の検査（4 章の各行）→ 書き込み → `changeSeq` を +1 して `meta` を更新。**中では IndexedDB のリクエスト以外を `await` しない**（`crypto.subtle`、`fetch`、`setTimeout`、他のストレージの待機をはさむと自動コミットされて `TransactionInactiveError`）。長い一覧の走査は、同じトランザクション内でカーソルまたは `getAll` のイベント連鎖で行う。
+3. **コミット成功の判定**: **`tx.oncomplete` が呼ばれて初めて「保存済み」**とする（個々のリクエストの `onsuccess` は成功ではない）。UI の「保存しました」・下書きの破棄・画面の更新は `oncomplete` の後。
+4. **abort の処理**: 検査の不一致は自前で `tx.abort()`（理由コードを返す）。`onabort` / `onerror` では、`tx.error.name` で分類: `QuotaExceededError`（容量不足）、`ConstraintError`（一意制約違反＝競合）、`AbortError`、`TransactionInactiveError`（実装の不具合）、`VersionError`/`InvalidStateError`（接続が閉じられた＝再読み込み）。**失敗したトランザクションは何も書かない**ので、旧データの読み戻し・書き戻しはしない（v0.1 の `restoreAfterBadWrite` に相当する処理は不要）。
+5. **結果不明（コミット中のタブ終了など）**: すべての書き込みは `opId` を持ち、再試行の前に「`opId` を持つ行が既にあるか」を調べて、あれば成功として扱う（二重の改訂版を作らない）。
+6. **初期読み込み中**: 画面は `loading` 状態で、**書き込み操作をすべて無効化**する。DB を開く → `meta` の読み取り → `schemaVersion`・`writable`・`migration` の確認 → 全体の読み込み、のすべてが終わるまで入力を受け付けない（エディタだけは、読み込み前でも貼り付けを受けて下書きに保持する）。DB を開けない場合は、読み取り専用の失敗画面（旧データは無傷）。
+7. **`versionchange` / `blocked`**: 他のタブが新しいスキーマで開こうとしたら、このタブは接続を閉じて「再読み込み」を促す。自分が更新するときに他のタブが閉じない場合は `blocked` を表示して待つ（強制しない）。
+8. **保存失敗時の入力保持**: エディタの内容は**常に画面に残し**、同時に下書きに退避（4 章）。保存の失敗・競合・容量不足で、内容を消さない。
+
+## 4. 操作別トランザクション一覧
+略記: E = `epoch` 検査、W = `writable` 検査、M = `managedRevision` 検査（+1）、S = `changeSeq` +1（全操作で必須）、O = `opId` の重複確認。
+
+| 操作 | 書くストア（readwrite） | 検査（同じトランザクション内） | 失敗時 |
+|---|---|---|---|
+| 文書の新規作成（Rev 1） | `documents`, `revisions`, `links`, `counters`, `events` | E W S O。プロジェクト・タスク・担当者の存在と一致（R1・R2）。`counters.docSeq:<projectId>` を読んで +1 し `docNo` に（一意制約 `byProjectNo` で重複を二重に防ぐ）。リンクの対象の存在・種別の組み合わせ・R6（対象の `createdSeq` < 新しい版の `createdSeq`） | 全体を中止。入力・下書きを保持 |
+| 改訂版の保存（Rev N+1） | `documents`, `revisions`, `links`, `events` | E W S O。`expectedLatestRevNo === documents.currentRevisionNo`（不一致なら「新しい版が既にあります」。入力は保持し、差分を見て保存し直す）。`revNo = current + 1`。**事前に計算済みのハッシュ**と本文の整合（長さ・`hashVersion`）。リンクは直前の版から引き継いだ初期値を編集したもの | 同上 |
+| 承認（approve） | `approvals`, `events` | E W S O。対象の改訂版が存在し、**`contentHash` が保存値と一致**（再計算は事前）。有効な承認が既に無い。文書が墓標・アーカイブでない | 同上。「すでに承認済み／版が変わった」を表示 |
+| 承認の取り消し（revoke） | `approvals`, `events` | E W S O。`revokesApprovalId` が同じ改訂版の未取り消しの approve | 同上 |
+| 文書のメタ情報（タイトルの複製・機密フラグ・アーカイブ） | `documents`, `events` | E W S。`documents.version` の一致。**改訂版は変更しない**（タイトルの複製は現行版から再導出） | 同上 |
+| プロジェクト・タスク・担当者・作業時間の追加・編集 | 対応ストア, `events` | E W **M** S。参照（R1・R2・R10）、`Task.projectId` の整合 | 全体を中止。画面は最新を読み直して再入力 |
+| 担当者の削除 | `agents`（アーカイブ化）, `events` | E W M S。作業時間または文書から参照されている場合は削除せず `archivedAt` | 同上 |
+| プロジェクト・タスクの削除 | 対応ストア, `events` | E W M S。**文書から参照されている場合は拒否**（アーカイブを案内）。作業時間・タスクの参照も維持 | 同上 |
+| 文書の完全削除（例外操作） | `documents`（墓標に）, `revisions`, `links`（起点側）, `approvals`（保持）, `drafts`, `events` | E W S + **確認時の `changeSeq` が現在と一致**（確認から変更されたら中止）。承認済み・被参照の文書は既定で拒否。本文・改訂版・起点のリンクを削除し、墓標（`docNo`、種別、最後の `contentHash`、削除した版数）と承認イベントと `events` を残す。`counters` は戻さない（高水位） | 全体を中止 |
+| 下書きの保存・破棄 | `drafts` | E（`writable` は検査しない: 書き込み停止中も入力を守るため）。S は加算しない（下書きは `changeSeq` の対象外） | 失敗しても画面の内容は保持（メモリ）。警告を表示 |
+| テンプレートの追加・変更・削除 | `templates`, `events` | E W S。**既存の文書は変更しない**（文書は作成時の内容を持つ。`templateRef` は由来の記録のみ） | 全体を中止 |
+| GitHub 同期の取り込み | `ghSnapshots` | E W。プロジェクトの存在とリポジトリの一致（v0.1 の遅延結果の破棄規則を維持） | 破棄 |
+| 移行（S5） | 全ストア, `legacyArchive`, `meta` | `migration-state-machine.md` | 何も書かれない |
+| 復元（確認後の置き換え） | 全ストア, `meta` | `backup-spec.md` | 何も書かれない |
+| 整合性検査 | なし（読み取り専用） | 警告のみ。自動修正・自動削除はしない | — |
+
+### 4.1 リース（長時間処理の排他。F-13）
+- 長時間処理（移行・復元・整合性検査・バックアップ書き出し）は、Web Locks（`navigator.locks`）を使う。使えない環境では `meta.lease = { owner, token, expiresAt }`。
+- **期限（既定 30 秒）と更新（10 秒ごとのハートビート）**: 更新に失敗した、または期限が切れた処理は、**自分が失効したとみなして中止**する。
+- **古い処理の拒否**: リースを前提とする書き込みトランザクション（復元・移行の本体）は、**トランザクション内で `meta.lease.token` が自分のものであることを再確認**する。期限切れ後に別のタブが取得していれば、`abort`。
+- リースは**通常の保存を止めない**（通常の保存の正しさは `epoch` による）。
+
+## 5. 下書き（R-04）と監査記録（F-11）
+### 5.1 下書き
+- キーは**編集セッション ID**（エディタを開くたびに UUID）。同じ文書を 2 つのタブで開いても別の下書きになり、互いを上書きしない。
+- 内容: `{ id, docId?, baseRevNo, title, body, links, updatedAt, editorTabId }`。`baseRevNo` は「編集を始めた版」。保存成功の `oncomplete` の後に、その下書きだけを削除。
+- 自動退避: 入力から約 1 秒後（デバウンス）に `drafts` へ書く。書けない場合（容量不足など）は画面の内容を保持して警告。
+- 競合（保存時に `current != baseRevNo`）: 下書きを**削除せず**、「新しい版 N があります。差分を確認して新しい版として保存／下書きのまま残す」を提示。
+- 孤立した下書き（タブを閉じて残ったもの）: 起動時に「未保存の下書き（日時・文書名）」として一覧し、復元・破棄を選ばせる（自動で本文を改訂版にしない）。件数・サイズの上限あり（超えたら古いものから確認を求める。無断で消さない）。
+- **機密**: 下書きは元の文書の機密フラグを引き継ぐ。完全バックアップ（復旧用）には含め、機密除外の書き出し・引き継ぎ書には含めない（`backup-spec.md`）。
+
+### 5.2 採番の高水位と監査記録（F-11）
+- `counters.docSeq:<projectId>` は**減らさない**（削除・復元でも）。復元後は `max(現在値, 取り込んだ文書の最大 docNo + 1)` に整える。
+- `events`: `{ id, createdSeq, createdAt, kind, entityType, entityId, summary }`。`kind` は `doc.create` `doc.revise` `doc.approve` `doc.revoke` `doc.archive` `doc.delete` `entity.delete` `migration.*` `restore.*` など。**本文を含めない**。タイトルは**機密文書では記録しない**（`summary` に ID・番号・種別・版数のみ）。**完全バックアップに含める**。復元すると、復元後の `events` は「バックアップ時点の記録 + 復元の記録」になる（復元前の記録は復元で上書きされるため、復元直前の完全バックアップの取得を必須にしている）。
+
+## 6. 参照整合性の規則（R1〜R10 の確定案）
+`document-data-model.md` 4.2 を正とする。2A-3 での変更: R3 は墓標を除外、R6 は時計でなく `createdSeq`、R7 は `revokesApprovalId` の参照関係で判定、`links` は改訂版と同時作成（追加のみ）、文書単位の循環は禁止しない。循環探索（履歴画面・引き継ぎ書の依存の辿り）は、**訪問済み集合と深さ・件数の上限**を持つ（文書単位では修正ループで循環し得るため）。
+
+## 7. 非同期化の影響（F-04・13 章の整理は `existing-test-migration.md`）
+`AppState.run()` の 12 呼び出しはすべて同期（localStorage）→ 非同期（IndexedDB）に変わる。同期の `run()` を前提にした箇所の影響（連続操作の順序保証、`await` 前の状態参照、二重クリックの重複実行）の整理は `existing-test-migration.md` 3 章。リポジトリ層は**書き込みキュー**（タブ内で 1 件ずつ直列実行）を持ち、タブ内の操作順を保つ。

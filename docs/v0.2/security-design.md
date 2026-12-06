@@ -12,6 +12,8 @@
 | 公開 Function | 認証なしでの呼び出し（v0.1 で受容済みのリスク） | v0.2 では変更しない（許可リスト・GET のみ・読み取り専用を維持） |
 
 ## 2. Markdown の描画方式（D-11）
+
+> **Phase 2A-3 の注記**: 比較を実測つきでやり直した結果、**推奨を B（`react-markdown`+`remark-gfm` の強化設定）に変更**した（依存追加は家主の承認が必要。代替は自作）。条件・数値・未確認は **`markdown-comparison.md`** を正とし、本章 2.1・2.2 の推奨（A）は 2A-2 時点の記録。2.3 の仕様（https のみ、画像なし、許可リスト）は、B の強化設定の要件としてそのまま使う。**F-24**: リンクの `href` には解析後の `URL.href` を使う（生の文字列は使わない）。
 ### 2.1 比較
 依存の数・脆弱性は、2026-12-06 に、リポジトリ外の作業領域で `npm install --package-lock-only --ignore-scripts`（インストールのスクリプトを実行しない）の解決結果を数えた**実測**。`npm audit` はその時点の結果。
 
@@ -56,6 +58,7 @@ Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
 Cross-Origin-Opener-Policy: same-origin
 ```
 - `connect-src 'self'` は、GitHub 同期の Function（同一オリジンの `/api/github-snapshot`）を許可し、**ブラウザから外部への直接通信を禁止**する。`img-src` が `'self' data:` のため、万一画像要素が生成されても外部画像は読み込まれない（二重の防御）。
+- **F-14（未解決）**: Playwright の E2E は `vite preview`（`playwright.config.ts`）で動き、`netlify.toml` のヘッダーは**適用されない**。「CSP 違反が出ない」の検証は、(a) preview サーバーに同じヘッダーを付ける設定をテスト専用に用意する、または (b) Netlify のプレビュー環境で確認する、のどちらかを 2B-2a の前に決める（Netlify 設定の変更は承認事項）。`font-src` は、ビルドで小さなフォントが `data:` に埋め込まれる場合に不足し得るため、ビルド成果物で確認する。
 - **要検証**: ビルド成果物（Vite）・Tailwind の CSS・React が、この CSP で動作すること（インラインスクリプト・インラインのスタイル属性がないこと）。`netlify.toml` のヘッダーが、Function の CDN キャッシュ（Phase 1F）に影響しないこと。**どちらも本工程では未検証**（2B-2 の E2E で確認）。CSP の追加は `netlify.toml`（リポジトリ内の設定ファイル）の変更であり、Netlify のサイト設定の変更ではない。
 - v0.1 から持ち越した Low（CSP 未設定）の解消にあたる。
 

@@ -30,3 +30,15 @@ node tools/verification/run.mjs --scenarios S,M --bodies 2000,8000 --skip-specia
 | `page-lib.mjs` | ブラウザ側の測定ライブラリ（合成データ生成、IndexedDB・localStorage の操作） |
 | `bench.html` | 上記を読み込むページ |
 | `results/*.json` | 実行結果（`sandbox-2026-12-06.json`: 全規模・特殊検証、`sizes-crash-2026-12-06.json`: 実ディスク容量・クラッシュ試験） |
+
+## Phase 2A-3 での追加・改善
+| ファイル・変更 | 内容 |
+|---|---|
+| `run.mjs`（改善） | 開始シグナル未確認の試行は無効＝失敗、4 ストアの整合性、commit/abort の対照試験、`failures` を終了コードに反映、容量上限の適用確認（`limitApplied`）と原子性の分離、`reproduce` の記録。`--only special,crash` で特殊試験のみ実行 |
+| `page-lib.mjs`（改善） | `idbBigWrite(name, count, mode)`（`commit`/`abort`/`crash`）、`idbBigState`（全ストアの件数・参照整合性） |
+| `hash-vectors.mjs` | 承認ハッシュの正準化の参照実装と 14 件のテストベクトル（`--write` / `--check docs/v0.2/hash-vectors.json`） |
+| `markdown-compare/` | Markdown 表示方式 A/B/C の比較ハーネスと、自作レンダラーの試作（`limited-md.mjs`）。B を測るには、**リポジトリ外**で `npm install --ignore-scripts react react-dom react-markdown remark-gfm` の後に実行（リポジトリの依存は変更しない） |
+| `results/special-crash-2026-12-06-rerun.json`、`results/markdown-compare-2026-12-06.json` | 2A-3 の実行結果（2A-2 の結果ファイルは変更していない） |
+
+- Chromium の場所が既定と違う環境では `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium` を指定する。
+- タブを閉じる試験は**電源断・強制終了への耐性の証明ではない**。

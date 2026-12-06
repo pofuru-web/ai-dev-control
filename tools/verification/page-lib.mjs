@@ -323,19 +323,66 @@ export async function lsCounterWorker(n) {
 export const lsCounterRead = () => Number(localStorage.getItem('counter') || '0');
 
 // big atomic write used by the crash test
-export async function idbBigWrite(name, count) {
-  const db = await new Promise((res, rej) => { const r = indexedDB.open(name, 1); r.onupgradeneeded = () => { r.result.createObjectStore('documents', { keyPath: 'id' }); r.result.createObjectStore('revisions', { keyPath: ['docId', 'revNo'] }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-  const tx = db.transaction(['documents', 'revisions'], 'readwrite');
-  let i = 0;
-  for (const d of genDocs({ projects: 2, docs: count, bodyChars: 8000, seed: 11 })) { tx.objectStore('documents').put(d.header); for (const r of d.revisions) tx.objectStore('revisions').put(r); i++; }
-  window.__bigWriteStarted = true;
-  await new Promise((res) => { tx.oncomplete = res; tx.onabort = res; tx.onerror = res; });
-  db.close(); return i;
+// ---- 原子性試験（Phase 2A-3 で改訂）
+// 設計意図: 「文書件数だけ」で成否を決めると、他のストアだけが欠けた部分書き込みを見逃す。
+// そのため 4 ストア（documents / revisions / links / approvals）を 1 トランザクションで書き、
+// 期待件数を genDocs の決定的な出力から事前に数える。状態は「4 ストアすべてが 0」か「すべて期待件数」の
+// どちらかだけを正常とし、それ以外（PARTIAL）を失敗とする。
+// 制約: タブを閉じる試験はレンダラーの終了のみを再現する。プロセスの強制終了・電源断への耐性の証明にはならない。
+const BIG_STORES = ['documents', 'revisions', 'links', 'approvals'];
+function bigPlan(count) {
+  const plan = { docs: 0, revs: 0, links: 0, approvals: 0, items: [] };
+  for (const d of genDocs({ projects: 2, docs: count, bodyChars: 8000, seed: 11 })) {
+    plan.docs++; plan.revs += d.revisions.length; plan.links += d.revisions.length; plan.approvals += 1; plan.items.push(d);
+  }
+  return plan;
 }
-export async function idbCountState(name) {
-  const db = await new Promise((res, rej) => { const r = indexedDB.open(name); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-  if (!db.objectStoreNames.contains('documents')) { db.close(); return { docs: 0, revs: 0, stores: false }; }
-  const docs = await req(db.transaction('documents').objectStore('documents').count()); const revs = await req(db.transaction('revisions').objectStore('revisions').count()); db.close(); return { docs, revs, stores: true };
+function openBigDb(name, create) {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(name, create ? 1 : undefined);
+    r.onupgradeneeded = () => {
+      if (!create) return;
+      r.result.createObjectStore('documents', { keyPath: 'id' });
+      r.result.createObjectStore('revisions', { keyPath: ['docId', 'revNo'] });
+      r.result.createObjectStore('links', { keyPath: 'id' });
+      r.result.createObjectStore('approvals', { keyPath: 'id' });
+    };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+function putBig(tx, d) {
+  tx.objectStore('documents').put(d.header);
+  for (const r of d.revisions) { tx.objectStore('revisions').put(r); tx.objectStore('links').put({ id: d.header.id + ':' + r.revNo, src: d.header.id, revNo: r.revNo }); }
+  tx.objectStore('approvals').put({ id: d.header.id + ':appr', docId: d.header.id, revNo: d.header.currentRevisionNo });
+}
+/** mode: 'commit'（完走）| 'abort'（明示 abort）| 'crash'（呼び出し側がタブを閉じる）。終了種別を oncomplete / onabort で区別して返す。 */
+export async function idbBigWrite(name, count, mode = 'crash') {
+  const plan = bigPlan(count);
+  const db = await openBigDb(name, true);
+  const tx = db.transaction(BIG_STORES, 'readwrite');
+  let outcome = 'pending';
+  const done = new Promise((res) => { tx.oncomplete = () => { outcome = 'complete'; res(); }; tx.onabort = () => { outcome = 'abort'; res(); }; });
+  for (const d of plan.items) putBig(tx, d);
+  window.__bigWriteStarted = true;
+  if (mode === 'abort') tx.abort();
+  await done; db.close();
+  return { outcome, expected: { docs: plan.docs, revs: plan.revs, links: plan.links, approvals: plan.approvals } };
+}
+/** 全対象ストアの件数と参照整合性（revisions / approvals の docId が documents に存在）を返す。 */
+export async function idbBigState(name, count) {
+  const exp = bigPlan(count); const db = await openBigDb(name, false);
+  const cnt = {}; for (const s of BIG_STORES) { if (!db.objectStoreNames.contains(s)) { cnt[s] = 0; continue; } cnt[s] = await req(db.transaction(s).objectStore(s).count()); }
+  let refsOk = true;
+  if (cnt.documents > 0) {
+    const ids = new Set(await req(db.transaction('documents').objectStore('documents').getAllKeys()));
+    const revs = await req(db.transaction('revisions').objectStore('revisions').getAll());
+    const apprs = await req(db.transaction('approvals').objectStore('approvals').getAll());
+    refsOk = revs.every((r) => ids.has(r.docId)) && apprs.every((a) => ids.has(a.docId));
+  }
+  db.close();
+  const want = { documents: exp.docs, revisions: exp.revs, links: exp.links, approvals: exp.approvals };
+  const allZero = BIG_STORES.every((s) => cnt[s] === 0); const allFull = BIG_STORES.every((s) => cnt[s] === want[s]);
+  return { counts: cnt, expected: want, refsOk, state: allZero ? 'nothing' : allFull && refsOk ? 'full' : 'PARTIAL' };
 }
 export async function lockProbe() {
   const out = { webLocks: !!navigator.locks, broadcastChannel: typeof BroadcastChannel === 'function', persist: null, storageEstimate: null };
@@ -350,5 +397,5 @@ export function bcSend(chan, n) { const bc = new BroadcastChannel(chan); const s
 export const bcRead = () => window.__bc;
 export async function env() { return { ua: navigator.userAgent, cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory ?? null, secure: window.isSecureContext, subtle: !!crypto.subtle, compression: typeof CompressionStream === 'function' }; }
 
-window.bench = { mulberry32, makeBody, genDocs, openDb, deleteDb, loadIdb, opsIdb, opsEmbedded, backup, restore, shaBench, lsLoad, lsOps, lsFillProbe, lsClear, idbQuotaFill, idbCounterWorker, idbCounterRead, lsCounterWorker, lsCounterRead, idbBigWrite, idbCountState, lockProbe, lockHold, bcListen, bcSend, bcRead, env, median };
+window.bench = { mulberry32, makeBody, genDocs, openDb, deleteDb, loadIdb, opsIdb, opsEmbedded, backup, restore, shaBench, lsLoad, lsOps, lsFillProbe, lsClear, idbQuotaFill, idbCounterWorker, idbCounterRead, lsCounterWorker, lsCounterRead, idbBigWrite, idbBigState, lockProbe, lockHold, bcListen, bcSend, bcRead, env, median };
 window.__benchReady = true;

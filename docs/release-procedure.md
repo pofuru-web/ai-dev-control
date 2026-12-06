@@ -2,6 +2,8 @@
 
 **これは手順案であり、実行していません。** mainへのマージ、PR 作成、タグ作成、GitHub Release 作成、Netlify 設定の変更は、すべて家主の承認が必要です。まだ正式リリース済みではありません。
 
+**P0-2 時点の状況**: 家主が最終承認 7 項目を承認しました（docs/release-checklist.md の H 節。承認原文あり）。リリース用 PR（base `main`、head `feature/v0.1-release-candidate`、タイトル「Release v0.1.0 — AI Dev Control」）を P0-2 で作成しました。**まだマージしておらず、自動マージも有効にしていません。** マージは、開発管理のレビューと家主の追加承認を待ちます。タグ・GitHub Release・Netlify 本番ブランチの変更も未実施で、**正式リリース済みではありません**。
+
 **P0-1 時点の状況**: CDN キャッシュは本番で機能することを家主が確認し（docs/netlify-cache-verification.md 0 章）、再実装・撤回は不要と判断済みです。Phase 1F の最終動作確認 7 項目も家主が承認済みです。**main は初期コミット（802c221）のまま、PR・タグ・Release はありません。** 残りの作業は docs/release-checklist.md の F 節を参照してください。
 
 ## 0. 前提と重要な注意
@@ -18,7 +20,7 @@
 4. 最終アプリ版のバックアップをダウンロード。
 
 ## 2. main への統合手順案
-1. PR を作成（ベース `main`、比較 `feature/phase1f-final-polish`）。全フェーズの履歴を1つの PR で取り込む。
+1. PR を作成（ベース `main`、比較 `feature/v0.1-release-candidate`。P0-2 で作成済み）。全フェーズの履歴を1つの PR で取り込む。
 2. 統合方法: **マージコミット（Create a merge commit）を推奨**。各フェーズのコミット（家主が実環境で検証した `9e225b0` `81129ec` `f596c5a` `0824ec9` など）が履歴に残るため。スカッシュにすると履歴が1つにまとまり読みやすいが、検証済みの SHA が main の履歴に残らない。
 3. PR 上で Netlify のデプロイプレビューが成功することを確認してからマージ。
 4. マージ後、`main` の最新コミットを記録する。
@@ -28,7 +30,7 @@
 # 参考（家主の承認後。GitHub の画面で行っても同じ）
 git fetch origin
 git checkout main && git pull --ff-only
-git merge --no-ff origin/feature/phase1f-final-polish -m "Merge AI Dev Control v0.1"
+git merge --no-ff origin/feature/v0.1-release-candidate -m "Merge AI Dev Control v0.1"
 git push origin main
 ```
 

@@ -10,8 +10,8 @@ import process from 'node:process';
 import console from 'node:console';
 
 export const HASH_VERSION = 1;
-const GIT_KEYS = ['baseCommit', 'branch', 'headCommit', 'prNumber', 'prUrl', 'repo']; // 固定のキー集合。未設定は省略せず null
-const LINK_KINDS = new Set(['derived_from', 'reviews', 'requests_fix', 'responds_to', 'accepts', 'supersedes', 'related']);
+const GIT_KEYS = ['baseCommit', 'branch', 'headCommit', 'issueNumber', 'prNumber', 'prUrl', 'repo']; // 固定のキー集合。未設定は省略せず null
+const LINK_KINDS = new Set(['responds_to', 'reviews', 'requests_fix', 'accepts', 'supersedes', 'related']); // document-data-model.md 4.3 と同じ集合
 
 /** 不変条件: 入力時点で整形式 Unicode のみ（孤立サロゲートは保存前に拒否する。TextEncoder は U+FFFD に置換して衝突するため）。 */
 function assertWellFormed(s, what) {
@@ -46,7 +46,10 @@ export function revisionPayload(r) {
   const links = (r.links ?? []).map((l) => {
     if (!LINK_KINDS.has(l.kind)) throw new Error('link kind');
     return { kind: l.kind, targetDocId: l.targetDocId, targetRevNo: l.targetRevNo };
-  }).sort((a, b) => cmpCodePoint(a.kind, b.kind) || cmpCodePoint(a.targetDocId, b.targetDocId) || a.targetRevNo - b.targetRevNo);
+  });
+  // 重複リンク（kind・対象が同じ）は保存前に拒否する（並べ替え後の同一性を曖昧にしないため）
+  if (new Set(links.map((l) => `${l.kind}|${l.targetDocId}|${l.targetRevNo}`)).size !== links.length) throw new Error('duplicate links');
+  links.sort((a, b) => cmpCodePoint(a.kind, b.kind) || cmpCodePoint(a.targetDocId, b.targetDocId) || a.targetRevNo - b.targetRevNo);
   return {
     hashVersion: HASH_VERSION, docId: r.docId, docType: r.docType, revNo: r.revNo, projectId: r.projectId, taskId: r.taskId ?? null,
     authorAgentId: r.authorAgentId ?? null, title: checkTitle(r.title), body: normalizeBody(r.body), git: gitFixed, links,
@@ -67,8 +70,8 @@ export const vectors = [
   { name: 'nfd-decomposed-differs-from-nfc', rev: { ...base, body: '\u30AB\u3099' } },
   { name: 'git-partial-null-filled', rev: { ...base, git: { repo: 'o/r', prNumber: 12 } } },
   { name: 'git-key-order-independent', rev: { ...base, git: { prNumber: 12, repo: 'o/r' } } },
-  { name: 'links-sorted', rev: { ...base, links: [{ kind: 'reviews', targetDocId: 'doc_0003', targetRevNo: 2 }, { kind: 'derived_from', targetDocId: 'doc_0002', targetRevNo: 1 }] } },
-  { name: 'links-reordered-same-hash', rev: { ...base, links: [{ kind: 'derived_from', targetDocId: 'doc_0002', targetRevNo: 1 }, { kind: 'reviews', targetDocId: 'doc_0003', targetRevNo: 2 }] } },
+  { name: 'links-sorted', rev: { ...base, links: [{ kind: 'reviews', targetDocId: 'doc_0003', targetRevNo: 2 }, { kind: 'related', targetDocId: 'doc_0002', targetRevNo: 1 }] } },
+  { name: 'links-reordered-same-hash', rev: { ...base, links: [{ kind: 'related', targetDocId: 'doc_0002', targetRevNo: 1 }, { kind: 'reviews', targetDocId: 'doc_0003', targetRevNo: 2 }] } },
   { name: 'bom-stripped', rev: { ...base, body: '\uFEFF本文です。' } },
   { name: 'review-outcome', rev: { ...base, docType: 'review', reviewOutcome: 'conditional' } },
   { name: 'escape-chars', rev: { ...base, body: 'quote " backslash \\ tab\t ctrl\u0001 line-sep  end' } },
@@ -84,7 +87,7 @@ if (process.argv[1] && process.argv[1].endsWith('hash-vectors.mjs')) {
   if (byName['bom-stripped'] !== byName['ja-basic']) problems.push('BOM の除去が効いていない');
   if (byName['review-outcome'] === byName['ja-basic']) problems.push('reviewOutcome がハッシュに反映されていない');
   if (byName['nfc-composed'] === byName['nfd-decomposed-differs-from-nfc']) problems.push('NFC と NFD が同一（Unicode 正規化をしない仕様と矛盾）');
-  for (const bad of [{ ...base, body: 'a\ud800b' }, { ...base, title: 'a\nb' }, { ...base, revNo: 1.5 }]) { try { hashOf(bad); problems.push('拒否されるべき入力が通った'); } catch { /* 期待どおり拒否 */ } }
+  for (const bad of [{ ...base, body: 'a\ud800b' }, { ...base, title: 'a\nb' }, { ...base, revNo: 1.5 }, { ...base, links: [{ kind: 'related', targetDocId: 'd', targetRevNo: 1 }, { kind: 'related', targetDocId: 'd', targetRevNo: 1 }] }, { ...base, links: [{ kind: 'derived_from', targetDocId: 'd', targetRevNo: 1 }] }]) { try { hashOf(bad); problems.push('拒否されるべき入力が通った'); } catch { /* 期待どおり拒否 */ } }
   const args = process.argv.slice(2);
   if (args[0] === '--write') fs.writeFileSync(args[1], JSON.stringify({ hashVersion: HASH_VERSION, note: 'tools/verification/hash-vectors.mjs が生成。Python（hashlib）でも canonical の SHA-256 が一致することを確認する', vectors: result }, null, 2) + '\n');
   if (args[0] === '--check') {

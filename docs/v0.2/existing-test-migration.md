@@ -6,11 +6,11 @@
 ## 1. 「約 58 行」と「18 行」の差の調査（実測。2026-12-06、`tests/e2e`）
 | 区分（e2e のみ） | 行数／件数 | 抽出条件 |
 |---|---|---|
-| **localStorage を直接参照する行** | **18** | `grep -n localStorage tests/e2e/*.ts`（app 4、hardening 9、helpers 3、phase1f 1、release-fixes 1、smoke 0）。Codex の「18 行」と一致 |
+| **localStorage を直接参照する行** | **18** | `grep -n localStorage tests/e2e/*.ts`（app 4、hardening 9、helpers 3、phase1f 1、release-fixes 1、smoke 0）。（Codex の原票は未取得のため、一致の確認はできていない。指示書の記述に「18 行」とある） |
 | `adc:` キーを含む行 | 35 | `grep -n 'adc:'`。直接参照と重なる。両条件の和集合は 37 行 |
 | 間接ヘルパー | `seedOnce(` 呼び出し 17、`snapshotKeys` 12、`stored(` 20 | `tests/e2e/helpers.ts`、`release-fixes.spec.ts` のヘルパー経由 |
 | 障害注入・保存内容の検査 | 10 | `setItem|__failSave|Storage.prototype` を含む行 |
-| 保存を参照する e2e のテスト | **27／46 件**（`playwright test --list` は 51 件。`test(` の行は 46 で、差の 5 件はループ等で生成されるテストと**推定**。個別には未確認） | `test(` ブロック内で上記のいずれかに該当 |
+| 保存を参照する e2e のテスト | **27／46 件**（`playwright test --list` は 51 件。`test(` の行は 46 で、差の 5 件は `release-fixes.spec.ts` の 6 ケースのパラメータ化ループで生成される（46 + 5 = 51。独立レビューが確認）。保存依存の「27」は `test(` ブロック数で、ループを展開した実際のテスト数は 32 件） | `test(` ブロック内で上記のいずれかに該当 |
 
 - 2A-2 の「58 行」は、**今回の抽出条件では再現できなかった**。直接参照 18 + 間接（seedOnce 17 + snapshotKeys 12 + …）のような**重複を含む合算**だった可能性があるが、**原因は特定できていない**。今後は上の 4 区分を分けて数える（58 を根拠にした見積もりは使わない）。
 - 影響の大きさは、行数ではなく「**テスト 27 件が保存の方式に依存する**」で見る。
@@ -26,7 +26,7 @@
 | 複数タブ（`hardening.spec.ts`） | `storage` イベント／リビジョンの競合 | `epoch`・`managedRevision` の検査に置き換え（`transactions.md`）。**「古いタブは保存できない」「再読み込みで復帰」の検査を維持**し、`storage` イベント非依存の経路（BroadcastChannel なしでも拒否される）を追加 |
 
 ## 3. `app.run()` の 12 箇所と、それ以外の非同期の影響（調査）
-`src/pages` の `app.run(`: Agents 3、Tasks 4（作成・更新、状態変更、承認、削除）、Projects 2、Sessions 3 の計 **12 箇所**（`grep` で確認。Codex の確認と一致）。
+`src/pages` の `app.run(`: Agents 3、Tasks 4（作成・更新、状態変更、承認、削除）、Projects 2、Sessions 3 の計 **12 箇所**（`grep` で確認。指示書の記述と同じ数）。
 
 | 項目 | 現状（同期） | 非同期化の影響と対策 |
 |---|---|---|

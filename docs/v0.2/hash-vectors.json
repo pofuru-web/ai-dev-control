@@ -39,23 +39,23 @@
     },
     {
       "name": "git-partial-null-filled",
-      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":{\"baseCommit\":null,\"branch\":null,\"headCommit\":null,\"prNumber\":12,\"prUrl\":null,\"repo\":\"o/r\"},\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
-      "sha256": "f42098116875fd2a4cf25a603d12d5ae565c09c468e6a1cdead3612fecf37b01"
+      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":{\"baseCommit\":null,\"branch\":null,\"headCommit\":null,\"issueNumber\":null,\"prNumber\":12,\"prUrl\":null,\"repo\":\"o/r\"},\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
+      "sha256": "6a1a664c16144cc3c76921085701fb19a682ea9541b0b867e16bcbed3fd4642d"
     },
     {
       "name": "git-key-order-independent",
-      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":{\"baseCommit\":null,\"branch\":null,\"headCommit\":null,\"prNumber\":12,\"prUrl\":null,\"repo\":\"o/r\"},\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
-      "sha256": "f42098116875fd2a4cf25a603d12d5ae565c09c468e6a1cdead3612fecf37b01"
+      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":{\"baseCommit\":null,\"branch\":null,\"headCommit\":null,\"issueNumber\":null,\"prNumber\":12,\"prUrl\":null,\"repo\":\"o/r\"},\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
+      "sha256": "6a1a664c16144cc3c76921085701fb19a682ea9541b0b867e16bcbed3fd4642d"
     },
     {
       "name": "links-sorted",
-      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[{\"kind\":\"derived_from\",\"targetDocId\":\"doc_0002\",\"targetRevNo\":1},{\"kind\":\"reviews\",\"targetDocId\":\"doc_0003\",\"targetRevNo\":2}],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
-      "sha256": "0c6facf7b85394a2f1c04c9363f96a7697a21ff08755bc2db2c0f7610d3f7670"
+      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[{\"kind\":\"related\",\"targetDocId\":\"doc_0002\",\"targetRevNo\":1},{\"kind\":\"reviews\",\"targetDocId\":\"doc_0003\",\"targetRevNo\":2}],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
+      "sha256": "990c93ea08d9505ae32ced9855601489669e764e24ca1070b1a6b3cbc481a526"
     },
     {
       "name": "links-reordered-same-hash",
-      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[{\"kind\":\"derived_from\",\"targetDocId\":\"doc_0002\",\"targetRevNo\":1},{\"kind\":\"reviews\",\"targetDocId\":\"doc_0003\",\"targetRevNo\":2}],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
-      "sha256": "0c6facf7b85394a2f1c04c9363f96a7697a21ff08755bc2db2c0f7610d3f7670"
+      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[{\"kind\":\"related\",\"targetDocId\":\"doc_0002\",\"targetRevNo\":1},{\"kind\":\"reviews\",\"targetDocId\":\"doc_0003\",\"targetRevNo\":2}],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
+      "sha256": "990c93ea08d9505ae32ced9855601489669e764e24ca1070b1a6b3cbc481a526"
     },
     {
       "name": "bom-stripped",

@@ -58,11 +58,11 @@ interface DevDocument {                 // store: documents（本文を持たな
   tombstone?: { type: DocType; lastTitle: string; deletedRevisionCount: number };
 }
 
-interface GitInfo {                     // 申告値（人が記録、または抽出候補を人が確認して確定）
+interface GitInfo {                     // 申告値（人が記録、または抽出候補を人が確認して確定）。承認の対象に含まれる（approval-and-hash-spec.md 3 章）
   repo?: string;                        // 'owner/name'（既存の検証規則）
   branch?: string;
-  startHead?: string; endHead?: string; // 7〜40 桁の 16 進
-  issueNumber?: number; prNumber?: number;
+  baseCommit?: string; headCommit?: string; // 7〜40 桁の 16 進（2A-2 の startHead / endHead と同じ意味）
+  issueNumber?: number; prNumber?: number; prUrl?: string;
 }
 
 interface DocRevision {                 // store: revisions（追加のみ）
@@ -72,8 +72,10 @@ interface DocRevision {                 // store: revisions（追加のみ）
   git?: GitInfo;
   reviewOutcome?: 'approved' | 'changes_requested' | 'rejected' | 'info';   // type==='review' のとき
   acceptanceResult?: 'passed' | 'failed' | 'partial';                        // type==='acceptance' のとき
-  contentHash: string;                  // SHA-256（16 進 64 桁）。4.1 参照
+  contentHash: string; hashVersion: number;   // SHA-256（16 進 64 桁）。approval-and-hash-spec.md 4 章
   createdAt: ISODate;
+  createdSeq: number;                   // 作成連番（meta.changeSeq）。順序は時計でなくこれで決める（R6）
+  opId: string;                         // 保存操作の ID（再試行時の二重作成防止）
   note?: string;                        // 改訂メモ
   basedOnRevNo?: number;                // どの版を基に編集したか（競合時の分岐や「過去版から復元」で記録）
   restoredFromRevNo?: number;           // 「過去版から復元」で作った版のとき
@@ -81,22 +83,22 @@ interface DocRevision {                 // store: revisions（追加のみ）
 }
 
 type LinkKind = 'responds_to' | 'reviews' | 'requests_fix' | 'accepts' | 'supersedes' | 'related';
-interface DocLink {                     // store: links（追加のみ）
+interface DocLink {                     // store: links（追加のみ。起点の改訂版と同じトランザクションで作成。後から追加しない）
   id: Id;
-  fromDocId: Id; fromRevNo: number;     // 起点: どの改訂版が参照しているか
-  toDocId: Id;   toRevNo: number;       // 対象: 参照先の改訂版を固定（すべての kind で必須）
+  docId: Id; revNo: number;             // 起点: どの改訂版が参照しているか
+  targetDocId: Id; targetRevNo: number; // 対象: 参照先の改訂版を固定（すべての kind で必須）
   kind: LinkKind;
-  createdAt: ISODate;
+  createdSeq: number;
 }
 
 interface DocApprovalEvent {            // store: approvals（追加のみ。履歴そのもの）
-  id: Id;                               // 時刻順に並べ替え可能な ID
+  id: Id;
   docId: Id; revNo: number;
-  action: 'approve' | 'revoke';
-  contentHash: string;                  // その時点の改訂版のハッシュ（承認対象の固定）
-  at: ISODate;
-  note?: string;
-  revokesApprovalId?: Id;               // action==='revoke' のとき、取り消す承認
+  kind: 'approve' | 'revoke';
+  contentHash: string; hashVersion: number;   // その時点の改訂版のハッシュ（承認対象の固定）
+  createdSeq: number; createdAt: ISODate;
+  byLabel?: string; note?: string;
+  revokesApprovalId?: Id;               // kind==='revoke' のとき、取り消す承認（同じ改訂版の未取り消しの approve）
 }
 
 interface UserTemplate {                // store: templates（標準テンプレートはコード内。ここには利用者独自のみ）
@@ -108,9 +110,9 @@ interface UserTemplate {                // store: templates（標準テンプレ
   createdAt: ISODate; updatedAt: ISODate; archivedAt?: ISODate;
 }
 
-interface Draft {                       // store: drafts（版ではない）
-  key: string;                          // docId、または新規作成の 'new:<uuid>'
-  baseRevNo?: number; title: string; body: string; git?: GitInfo; updatedAt: ISODate;
+interface Draft {                       // store: drafts（版ではない。編集セッションごと。transactions.md 5.1）
+  id: string;                           // 編集セッション ID（エディタを開くたびの UUID）
+  docId?: Id; baseRevNo?: number; title: string; body: string; git?: GitInfo; links?: unknown[]; updatedAt: ISODate; editorTabId: string;
 }
 ```
 `links` を「改訂版の起点」から張るため、報告書の改訂 2 は「指示書の改訂 2 に基づく」と、**時点を固定して**記録できる。後から指示書の改訂 3 が作られても、報告書側のリンクは動かない。
@@ -133,7 +135,7 @@ interface Draft {                       // store: drafts（版ではない）
 | R3 | `revisions` は `[docId, 1..currentRevisionNo]` が欠番なく存在する。`currentRevisionNo` は最大の `revNo` |
 | R4 | `links` の `from`/`to` の `[docId, revNo]` が存在する（`to` の文書が墓標の場合のみ、対象の改訂版がなくてもよい） |
 | R5 | リンクの種別ごとの組み合わせ（表 4.3）を満たす |
-| R6 | リンクの対象の改訂版は、起点の改訂版**より前に作成**されている（改訂版単位では循環しない）。「より前」は時計（`createdAt`）ではなく、**単調増加の作成連番（`meta` の `seq`）で判定**する（時計のずれ・同一ミリ秒で正当な作成や復元を拒否しないため）。承認状態の畳み込みも時刻ではなく `revokesApprovalId` の参照関係と連番で決める。R3（欠番なし）は墓標を除外して判定する（R7 と同じ） |
+| R6 | リンクの対象の改訂版は、起点の改訂版**より前に作成**されている（改訂版単位では循環しない）。「より前」は時計（`createdAt`）ではなく、**単調増加の作成連番（`meta.changeSeq` を刻んだ `createdSeq`）で判定**する（時計のずれ・同一ミリ秒で正当な作成や復元を拒否しないため）。承認状態の畳み込みも時刻ではなく `revokesApprovalId` の参照関係と連番で決める。R3（欠番なし）は墓標を除外して判定する（R7 と同じ） |
 | R7 | `approvals` の `[docId, revNo]` が存在し、`contentHash` が当該改訂版と一致（墓標の文書は除く）。`revoke` は同じ改訂版の未取り消しの `approve` を指す |
 | R8 | `(projectId, docNo)` は一意 |
 | R9 | `drafts` の `baseRevNo` は存在する版（または欠落）。孤立した下書きは警告のみ |

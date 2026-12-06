@@ -8,13 +8,13 @@
 | **① 復旧用完全バックアップ**（`.adcbackup`、NDJSON v3） | データを失ったときの完全な復旧 | 全ストア（下書き・監査記録・採番・承認履歴・テンプレート・GitHub キャッシュ（任意）を含む） | **含む**（既定）。ファイル名・先頭の表示で「機密を含み得る」と明示 | はい（本書 5〜6 章） |
 | ② 機密除外の書き出し（`.adcexport`） | 共有・相談用 | 機密フラグのある文書の**本文・タイトル・リンク先の名称を除外**（ID・番号・種別・版数・承認の有無のみ）。下書きを含めない | 除外 | **いいえ**（復元不可と明記。復旧には使わせない） |
 | ③ 引き継ぎ用 Markdown | 次の担当（AI・人）への引き継ぎ | `detailed-design.md` 6 章の決定的な組み立て。機密は既定で除外 | 既定で除外 | いいえ |
-| ④ 旧版互換の管理データ書き出し（v0.1 形式の JSON） | v0.1 に戻す・v0.1 で開く | プロジェクト・担当者・タスク・作業時間のみ（**文書を含まない**） | — | v0.1 で復元可。v0.2 では**文書が無い領域**にだけ取り込める（5.3 章） |
+| ④ 旧版互換の管理データ書き出し（v0.1 形式の JSON） | v0.1 に戻す・v0.1 で開く | プロジェクト・担当者・タスク・作業時間のみ（**文書を含まない**） | — | v0.1 で復元可。v0.2 では**文書が無い領域**にだけ取り込める（5.2 章。文書を保持する取り込みは 5.3 章で未設計） |
 
 画面の文言・ファイル拡張子・注意書きは家主の承認事項（ui-design）。
 
 ## 2. 完全バックアップ（①）の形式
 - **NDJSON（1 行 1 レコード）**、UTF-8。先頭行 `header`、末尾行 `footer`。
-- `header`: `{ type:'header', format:'adc-backup', formatVersion:3, appVersion, schemaVersion:3, createdAt, epoch, changeSeq, managedRevision, stores:[…], compression:'none'|'gzip', hashVersion:1, containsSensitive:true|false }`。
+- `header`: `{ type:'header', format:'adc-backup', formatVersion:3, appVersion, schemaVersion:3, createdAt, epoch, changeSeq, draftSeq, managedRevision, stores:[…], compression:'none'|'gzip', hashVersion:1, containsSensitive:true|false }`。
 - 本体: `{ type:'record', store:'documents', key:…, value:{…} }` を**ストアの固定順**（`meta`（restore 用の一部のみ）, `projects`, `agents`, `tasks`, `workSessions`, `counters`, `documents`, `revisions`, `links`, `approvals`, `templates`, `drafts`, `events`, `ghSnapshots`, `legacyArchive`）に並べる。ストアごとに**キー順**。
 - `footer`: `{ type:'footer', counts:{ <store>: n }, digest:'sha256:<全体ダイジェスト>', digestScope:'header 行と全 record 行の改行区切りのバイト列', recordCount, complete:true }`。**末尾に `footer` が無い・`complete` が無いファイルは切り詰められているので拒否**。
 - **全体ダイジェスト**: header 行と全 record 行（改行 `\n` を含む）を連結した UTF-8 バイト列の SHA-256。これとは別に、各改訂版の `contentHash` を検査（3.2 章）。
@@ -43,14 +43,14 @@
 
 ## 4. 復元（置き換え）の手順と、並行する保存の保護（R-01）
 置き換えの復元は、**現在の状態を退避してから**行う。確認から実行までの間に別タブが保存した内容を**失わせない**。
-1. **復元前の完全バックアップの書き出し**（必須。現在の DB 全体）。その header の `changeSeq` を `confirmedSeq` として保持（**退避・確認に使った DB 全体の変更番号**）。
+1. **復元前の完全バックアップの書き出し**（必須。現在の DB 全体）。その header の `changeSeq` と `draftSeq` を `confirmedSeq`・`confirmedDraftSeq` として保持（**退避・確認に使った DB 全体の変更番号**。`header` にも両方を記録する）。
 2. ステージング検査（3 章）。結果と「現在のデータが置き換わること」を利用者に表示し、明示の確認を得る。
 3. **メモリ上にすべてのレコードを用意**（トランザクションを開く前に完了）。
-4. リースを取得（Web Locks `adc-restore`／`meta.lease`、10 秒ごとに更新）。`meta.restore = { token, startedAt }`。
+4. 共通ロック `adc-exclusive` と `meta.lease` を取得（10 秒ごとに更新）。`meta.restore = { token, startedAt }` を書く（**`writable` は変えない**。復元中は `meta.restore` の存在で他タブの書き込みを拒否する。S-07）。
 5. **1 つの `readwrite` トランザクション**（全ストア）で:
-   a. `meta.epoch` がタブの値と一致、`meta.writable === true`、リースの `token` が自分のもの（F-13）。
-   b. **`meta.changeSeq === confirmedSeq`** を確認。**不一致なら `abort`**（退避・確認の後に、別タブで保存された）→ 復元を中止し、「その間に変更がありました。もう一度退避と確認をしてください」を表示。**その保存は失われない**（復元は何も書いていない）。
-   c. 全ストアを clear → 全レコードを put → `meta` を更新（`epoch + 1`、`changeSeq` = `max(confirmedSeq, ファイルの changeSeq) + 1`、`managedRevision` を更新、`restore` を空に）。`counters` は `max(現在, ファイル)`。
+   a. `meta.epoch` がタブの値と一致、`meta.writable === true`、`meta.lease.token` と `meta.restore.token` が自分のもの（F-13）。
+   b. **`meta.changeSeq === confirmedSeq` かつ `meta.draftSeq === confirmedDraftSeq`** を確認（リース・`meta.restore` の書き込みはどちらも加算しない）。**不一致なら `abort`**（退避・確認の後に、別タブでデータまたは**下書き**が保存された。下書きは復元で置き換わるため、黙って消さない）→ 復元を中止し、「その間に変更がありました。もう一度退避と確認をしてください」を表示。**その保存は失われない**（復元は何も書いていない）。
+   c. 全ストアを clear → 全レコードを put → `meta` を更新（`epoch + 1`、`changeSeq` = `max(confirmedSeq, ファイルの changeSeq) + 1`、`draftSeq` も同様、`managedRevision` を更新、`restore` を空に）。`counters` は `max(現在, ファイル)`。
    d. コミット（`oncomplete`）。
 6. 読み戻して件数・ダイジェストを検査。他のタブは `epoch` の不一致で書き込めず、再読み込みを求められる（BroadcastChannel の通知は補助）。
 - **区別**: `changeSeq` の照合は「**確認から復元までの間の変更**」の検出。`epoch` の加算は「**復元の後に、古い状態のタブが書き込むこと**」の防止。目的が別で、どちらか一方では足りない。

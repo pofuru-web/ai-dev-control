@@ -1,0 +1,380 @@
+{
+  "startedAt": "2026-12-06T08:03:11.715Z",
+  "node": "v22.23.5",
+  "args": {
+    "scenarios": "S,M",
+    "bodies": "8000"
+  },
+  "scenarios": [
+    {
+      "scenario": "S",
+      "projects": 3,
+      "docs": 100,
+      "bodyChars": 8000,
+      "idb": {
+        "load": {
+          "writeMs": 121,
+          "docs": 100,
+          "revs": 293,
+          "bodyChars": 2371596
+        },
+        "ops": {
+          "listMs": 0.9,
+          "listByProjectMs": 0.5,
+          "bodyGetMedianMs": 0.2,
+          "bodyGetP95Ms": 0.4,
+          "historyMedianMs": 0.8,
+          "historyP95Ms": 1.6,
+          "titleSearchMs": 0.2,
+          "titleHits": 1,
+          "search_rareMs": 11.7,
+          "search_rareFetchMs": 9.4,
+          "search_rareHits": 2,
+          "search_commonMs": 13.2,
+          "search_commonFetchMs": 11.1,
+          "search_commonHits": 100,
+          "docCount": 100
+        }
+      },
+      "backup": {
+        "readMs": 134.8,
+        "stringifyMs": 30.9,
+        "blobMs": 42.4,
+        "gzipMs": 43.9,
+        "ndjsonMs": 55.8,
+        "jsonChars": 2605628,
+        "jsonUtf8Bytes": 5955556,
+        "gzipBytes": 210318,
+        "ndjsonBytes": 5961808,
+        "totalMs": 208.1
+      },
+      "restoreSingleTxn": {
+        "parseMs": 12.6,
+        "validateMs": 0.6,
+        "writeMs": 53.3,
+        "refsOk": true,
+        "counts": {
+          "docs": 100,
+          "revs": 293
+        },
+        "expected": {
+          "docs": 100,
+          "revs": 293
+        }
+      },
+      "restoreChunked": {
+        "parseMs": 3.5,
+        "validateMs": 0.3,
+        "writeMs": 51.6,
+        "refsOk": true,
+        "counts": {
+          "docs": 100,
+          "revs": 293
+        },
+        "expected": {
+          "docs": 100,
+          "revs": 293
+        }
+      },
+      "sha256": {
+        "singleMedianMs": 0.1,
+        "latest": {
+          "ms": 9.5,
+          "bytes": 1970216,
+          "n": 100
+        },
+        "all": {
+          "ms": 29.3,
+          "bytes": 5720752,
+          "n": 293
+        },
+        "mbPerSecLatest": 197.78
+      },
+      "embeddedLayout": {
+        "writeMs": 46.7,
+        "listEmbeddedMs": 29.4
+      },
+      "localStorage": {
+        "load": {
+          "writeMs": 53.1,
+          "docs": 100,
+          "revs": 293,
+          "bodyChars": 2371596,
+          "failed": null,
+          "indexChars": 84221
+        },
+        "ops": {
+          "listMs": 0.1,
+          "bodyGetMedianMs": 0,
+          "bodyGetP95Ms": 0.1,
+          "searchCommonMs": 4.2,
+          "searchHits": 100
+        }
+      },
+      "wallSeconds": 1.2
+    },
+    {
+      "scenario": "M",
+      "projects": 10,
+      "docs": 1000,
+      "bodyChars": 8000,
+      "idb": {
+        "load": {
+          "writeMs": 602.4,
+          "docs": 1000,
+          "revs": 3018,
+          "bodyChars": 24474950
+        },
+        "ops": {
+          "listMs": 8.7,
+          "listByProjectMs": 1.2,
+          "bodyGetMedianMs": 0.2,
+          "bodyGetP95Ms": 0.3,
+          "historyMedianMs": 0.5,
+          "historyP95Ms": 0.8,
+          "titleSearchMs": 0.5,
+          "titleHits": 17,
+          "search_rareMs": 117.5,
+          "search_rareFetchMs": 70.7,
+          "search_rareHits": 15,
+          "search_commonMs": 63.4,
+          "search_commonFetchMs": 38.9,
+          "search_commonHits": 1000,
+          "docCount": 1000
+        }
+      },
+      "backup": {
+        "readMs": 480.6,
+        "stringifyMs": 263.5,
+        "blobMs": 476.5,
+        "gzipMs": 377.7,
+        "ndjsonMs": 421.6,
+        "jsonChars": 26869388,
+        "jsonUtf8Bytes": 61667598,
+        "gzipBytes": 2113947,
+        "ndjsonBytes": 61731850,
+        "totalMs": 1220.6
+      },
+      "restoreSingleTxn": {
+        "parseMs": 106.5,
+        "validateMs": 2.5,
+        "writeMs": 784.8,
+        "refsOk": true,
+        "counts": {
+          "docs": 1000,
+          "revs": 3018
+        },
+        "expected": {
+          "docs": 1000,
+          "revs": 3018
+        }
+      },
+      "restoreChunked": {
+        "parseMs": 61.4,
+        "validateMs": 2.1,
+        "writeMs": 643.6,
+        "refsOk": true,
+        "counts": {
+          "docs": 1000,
+          "revs": 3018
+        },
+        "expected": {
+          "docs": 1000,
+          "revs": 3018
+        }
+      },
+      "sha256": {
+        "singleMedianMs": 0.1,
+        "latest": {
+          "ms": 51.3,
+          "bytes": 19782293,
+          "n": 1000
+        },
+        "all": {
+          "ms": 160.8,
+          "bytes": 59265088,
+          "n": 3018
+        },
+        "mbPerSecLatest": 367.76
+      },
+      "embeddedLayout": {
+        "writeMs": 226.9,
+        "listEmbeddedMs": 146.1
+      },
+      "localStorage": {
+        "load": {
+          "writeMs": 72.8,
+          "docs": 194,
+          "revs": 596,
+          "bodyChars": 4830430,
+          "failed": {
+            "name": "QuotaExceededError",
+            "atDocs": 194,
+            "atRevs": 596,
+            "atBodyChars": 4830430
+          },
+          "indexChars": 166286
+        },
+        "ops": null
+      },
+      "wallSeconds": 6
+    }
+  ],
+  "special": {
+    "probe": {
+      "webLocks": true,
+      "broadcastChannel": true,
+      "persist": false,
+      "storageEstimate": {
+        "quota": 10754275682,
+        "usage": 16857442,
+        "usageDetails": {
+          "indexedDB": 16857442
+        }
+      },
+      "persisted": false
+    },
+    "localStorageLimit": {
+      "errorName": "QuotaExceededError",
+      "approxCharsPerValueBeforeFail": 5240000
+    },
+    "idbQuotaExceeded": {
+      "error": {
+        "name": "QuotaExceededError",
+        "message": "",
+        "batchDocs": 20
+      },
+      "committedDocsReported": 11080,
+      "docsAfter": 11080,
+      "revsAfter": 32760,
+      "integrity": true,
+      "estimate": {
+        "quota": 11070454814,
+        "usage": 333036574,
+        "usageDetails": {
+          "indexedDB": 333036574
+        }
+      }
+    },
+    "twoTabCounter": {
+      "incrementsPerTab": 300,
+      "expected": 600,
+      "indexedDbTransactionResult": 600,
+      "localStorageReadModifyWriteResult": 301,
+      "lostUpdatesIndexedDb": 0,
+      "lostUpdatesLocalStorage": 299
+    },
+    "webLocks": {
+      "secondTabWaitedMs": 331.4000000000233,
+      "note": "second tab waits until the first releases (about 400 ms hold)"
+    },
+    "broadcastChannel": {
+      "sent": 20,
+      "received": 20,
+      "latencyMsMedian": 1,
+      "latencyMsMax": 1.1
+    },
+    "crashDuringTransaction": {
+      "documentsPerTransaction": 1200,
+      "trials": [
+        {
+          "closedMsAfterCommitStarted": 0,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 2,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 5,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 10,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 20,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 35,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 55,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 80,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 120,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 180,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 260,
+          "docs": 1200,
+          "revs": 3610,
+          "state": "fully committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 400,
+          "docs": 1200,
+          "revs": 3610,
+          "state": "fully committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 700,
+          "docs": 1200,
+          "revs": 3610,
+          "state": "fully committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 1100,
+          "docs": 1200,
+          "revs": 3610,
+          "state": "fully committed"
+        }
+      ],
+      "partialStates": 0,
+      "fullyCommitted": 4,
+      "nothingCommitted": 10
+    }
+  },
+  "env": {
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+    "cores": 5,
+    "mem": 32,
+    "secure": true,
+    "subtle": true,
+    "compression": true
+  },
+  "browser": "156.0.8078.79",
+  "finishedAt": "2026-12-06T08:04:18.929Z"
+}

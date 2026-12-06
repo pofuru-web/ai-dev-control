@@ -188,8 +188,10 @@ export async function opsEmbedded(db) {
 }
 
 export async function readAll(db) {
-  const docs = await req(db.transaction('documents').objectStore('documents').getAll());
-  const revisions = await req(db.transaction('revisions').objectStore('revisions').getAll());
+  const tx = db.transaction(['documents', 'revisions']);
+  const [docs, revisions] = await Promise.all([
+    req(tx.objectStore('documents').getAll()), req(tx.objectStore('revisions').getAll()),
+  ]);
   return { docs, revisions };
 }
 
@@ -228,8 +230,14 @@ export async function restore(db, mode) {
     for (let i = 0; i < revisions.length; i += 200) { tx = db.transaction('revisions', 'readwrite'); for (const r of revisions.slice(i, i + 200)) tx.objectStore('revisions').put(r); await txDone(tx); }
   }
   const writeMs = t() - c;
-  const counts = { docs: await req(db.transaction('documents').objectStore('documents').count()), revs: await req(db.transaction('revisions').objectStore('revisions').count()) };
-  return { parseMs, validateMs, writeMs, refsOk: ok, counts, expected: { docs: documents.length, revs: revisions.length } };
+  const stored = await readAll(db);
+  const counts = { docs: stored.docs.length, revs: stored.revisions.length };
+  // 元の JSON も IndexedDB のキー順で採取しているため、同じ位置の値を比較できる。
+  const sameRows = (actual, expected) => actual.length === expected.length &&
+    actual.every((row, i) => JSON.stringify(row) === JSON.stringify(expected[i]));
+  return { parseMs, validateMs, writeMs, refsOk: ok && validateRefs(stored.docs, stored.revisions),
+    valuesOk: sameRows(stored.docs, documents) && sameRows(stored.revisions, revisions),
+    counts, expected: { docs: documents.length, revs: revisions.length } };
 }
 
 export async function shaBench(db) {
@@ -289,10 +297,21 @@ export async function idbQuotaFill(name, batchDocs = 20) {
   } catch (e) { err = { name: e.name, message: String(e.message).slice(0, 120) }; }
   const docsAfter = await req(db.transaction('documents').objectStore('documents').count());
   const revsAfter = await req(db.transaction('revisions').objectStore('revisions').count());
-  // integrity: every stored doc has its current revision, no orphan revisions
   const { docs, revisions } = await readAll(db);
-  const keys = new Set(revisions.map((r) => r.docId + ':' + r.revNo)); const ids = new Set(docs.map((d) => d.id));
-  const integrity = docs.every((d) => keys.has(d.id + ':' + d.currentRevisionNo)) && revisions.every((r) => ids.has(r.docId));
+  const byId = new Map(docs.map((d) => [d.id, d]));
+  const byRevision = new Map(revisions.map((r) => [JSON.stringify([r.docId, r.revNo]), r]));
+  let expectedRevisions = 0;
+  let valuesOk = true;
+  let checked = 0;
+  for (const expected of genDocs({ ...params, docs: log.committedDocs })) {
+    checked++;
+    valuesOk &&= JSON.stringify(byId.get(expected.header.id)) === JSON.stringify(expected.header);
+    for (const r of expected.revisions) {
+      expectedRevisions++;
+      valuesOk &&= JSON.stringify(byRevision.get(JSON.stringify([r.docId, r.revNo]))) === JSON.stringify(r);
+    }
+  }
+  const integrity = checked === docsAfter && expectedRevisions === revsAfter && valuesOk && validateRefs(docs, revisions);
   db.close();
   return { error: err, committedDocsReported: log.committedDocs, docsAfter, revsAfter, integrity, estimate: await navigator.storage.estimate() };
 }
@@ -333,7 +352,7 @@ const BIG_STORES = ['documents', 'revisions', 'links', 'approvals'];
 function bigPlan(count) {
   const plan = { docs: 0, revs: 0, links: 0, approvals: 0, items: [] };
   for (const d of genDocs({ projects: 2, docs: count, bodyChars: 8000, seed: 11 })) {
-    plan.docs++; plan.revs += d.revisions.length; plan.links += d.revisions.length; plan.approvals += 1; plan.items.push(d);
+    plan.docs++; plan.revs += d.revisions.length; plan.links += d.revisions.length - 1; plan.approvals += 1; plan.items.push(d);
   }
   return plan;
 }
@@ -350,10 +369,21 @@ function openBigDb(name, create) {
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
+function bigRows(d) {
+  return {
+    documents: [d.header],
+    revisions: d.revisions,
+    // 先行版だけを参照し、始点・終点の版番号も応答で検査する。
+    links: d.revisions.slice(1).map((r) => ({
+      id: d.header.id + ':' + r.revNo, docId: r.docId, revNo: r.revNo,
+      targetDocId: r.docId, targetRevNo: r.revNo - 1,
+    })),
+    approvals: [{ id: d.header.id + ':appr', docId: d.header.id, revNo: d.header.currentRevisionNo }],
+  };
+}
 function putBig(tx, d) {
-  tx.objectStore('documents').put(d.header);
-  for (const r of d.revisions) { tx.objectStore('revisions').put(r); tx.objectStore('links').put({ id: d.header.id + ':' + r.revNo, src: d.header.id, revNo: r.revNo }); }
-  tx.objectStore('approvals').put({ id: d.header.id + ':appr', docId: d.header.id, revNo: d.header.currentRevisionNo });
+  const rows = bigRows(d);
+  for (const store of BIG_STORES) for (const row of rows[store]) tx.objectStore(store).add(row);
 }
 /** mode: 'commit'（完走）| 'abort'（明示 abort）| 'crash'（呼び出し側がタブを閉じる）。終了種別を oncomplete / onabort で区別して返す。 */
 export async function idbBigWrite(name, count, mode = 'crash') {
@@ -368,21 +398,42 @@ export async function idbBigWrite(name, count, mode = 'crash') {
   await done; db.close();
   return { outcome, expected: { docs: plan.docs, revs: plan.revs, links: plan.links, approvals: plan.approvals } };
 }
-/** 全対象ストアの件数と参照整合性（revisions / approvals の docId が documents に存在）を返す。 */
+/** 4ストアの単一スナップショットを、主キー・値・参照のすべてで照合する。 */
 export async function idbBigState(name, count) {
-  const exp = bigPlan(count); const db = await openBigDb(name, false);
-  const cnt = {}; for (const s of BIG_STORES) { if (!db.objectStoreNames.contains(s)) { cnt[s] = 0; continue; } cnt[s] = await req(db.transaction(s).objectStore(s).count()); }
-  let refsOk = true;
-  if (cnt.documents > 0) {
-    const ids = new Set(await req(db.transaction('documents').objectStore('documents').getAllKeys()));
-    const revs = await req(db.transaction('revisions').objectStore('revisions').getAll());
-    const apprs = await req(db.transaction('approvals').objectStore('approvals').getAll());
-    refsOk = revs.every((r) => ids.has(r.docId)) && apprs.every((a) => ids.has(a.docId));
+  const plan = bigPlan(count);
+  const db = await openBigDb(name, false);
+  try {
+    const names = BIG_STORES.filter((name) => db.objectStoreNames.contains(name));
+    const tx = names.length ? db.transaction(names) : null;
+    const reads = names.map((name) => req(tx.objectStore(name).getAll()));
+    const rows = await Promise.all(reads);
+    const data = Object.fromEntries(BIG_STORES.map((name) => [name, rows[names.indexOf(name)] ?? []]));
+    const expected = Object.fromEntries(BIG_STORES.map((name) => [name, new Map()]));
+    const revKey = (r) => JSON.stringify([r.docId, r.revNo]);
+    const key = (name, row) => name === 'revisions' ? revKey(row) : row.id;
+    for (const item of plan.items) {
+      const fixture = bigRows(item);
+      for (const name of BIG_STORES) for (const row of fixture[name]) {
+        expected[name].set(key(name, row), JSON.stringify(row));
+      }
+    }
+    const counts = Object.fromEntries(BIG_STORES.map((name) => [name, data[name].length]));
+    const want = Object.fromEntries(BIG_STORES.map((name) => [name, expected[name].size]));
+    const ids = new Set(data.documents.map((doc) => doc.id));
+    const revs = new Set(data.revisions.map(revKey));
+    const refsOk = data.revisions.every((rev) => ids.has(rev.docId)) &&
+      data.documents.every((doc) => revs.has(revKey({ docId: doc.id, revNo: doc.currentRevisionNo }))) &&
+      data.approvals.every((row) => revs.has(revKey(row))) &&
+      data.links.every((row) => revs.has(revKey(row)) &&
+        revs.has(revKey({ docId: row.targetDocId, revNo: row.targetRevNo })) && row.targetRevNo < row.revNo);
+    const valuesOk = BIG_STORES.every((name) => counts[name] === want[name] &&
+      data[name].every((row) => expected[name].get(key(name, row)) === JSON.stringify(row)));
+    const allZero = BIG_STORES.every((name) => counts[name] === 0);
+    return { counts, expected: want, refsOk, valuesOk: allZero || valuesOk,
+      state: allZero ? 'nothing' : valuesOk && refsOk ? 'full' : 'PARTIAL' };
+  } finally {
+    db.close();
   }
-  db.close();
-  const want = { documents: exp.docs, revisions: exp.revs, links: exp.links, approvals: exp.approvals };
-  const allZero = BIG_STORES.every((s) => cnt[s] === 0); const allFull = BIG_STORES.every((s) => cnt[s] === want[s]);
-  return { counts: cnt, expected: want, refsOk, state: allZero ? 'nothing' : allFull && refsOk ? 'full' : 'PARTIAL' };
 }
 export async function lockProbe() {
   const out = { webLocks: !!navigator.locks, broadcastChannel: typeof BroadcastChannel === 'function', persist: null, storageEstimate: null };
@@ -391,7 +442,18 @@ export async function lockProbe() {
   try { out.storageEstimate = await navigator.storage.estimate(); } catch (e) { out.storageEstimate = String(e); }
   return out;
 }
-export async function lockHold(name, ms) { const t0 = t(); let acquiredAt = null; await navigator.locks.request(name, async () => { acquiredAt = t() - t0; await new Promise((r) => setTimeout(r, ms)); }); return { waitedMs: acquiredAt }; }
+export async function lockHold(name, ms) {
+  const startedAt = t();
+  let acquiredAt;
+  let releasedAt;
+  await navigator.locks.request(name, async () => {
+    acquiredAt = performance.timeOrigin + t();
+    window.__lockAcquired = true;
+    await new Promise((r) => setTimeout(r, ms));
+    releasedAt = performance.timeOrigin + t();
+  });
+  return { waitedMs: acquiredAt - performance.timeOrigin - startedAt, requestedAt: performance.timeOrigin + startedAt, acquiredAt, releasedAt };
+}
 export function bcListen(chan) { window.__bc = []; const bc = new BroadcastChannel(chan); bc.onmessage = (e) => window.__bc.push({ at: performance.timeOrigin + performance.now(), m: e.data }); return true; }
 export function bcSend(chan, n) { const bc = new BroadcastChannel(chan); const sentAt = []; for (let i = 0; i < n; i++) { sentAt.push(performance.timeOrigin + performance.now()); bc.postMessage({ i }); } return sentAt; }
 export const bcRead = () => window.__bc;

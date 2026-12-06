@@ -1,0 +1,341 @@
+{
+  "startedAt": "2026-12-06T10:08:12.716Z",
+  "node": "v22.23.5",
+  "args": {
+    "only": "special,crash"
+  },
+  "scenarios": [],
+  "special": {
+    "probe": {
+      "webLocks": true,
+      "broadcastChannel": true,
+      "persist": false,
+      "storageEstimate": {
+        "quota": 10737418240,
+        "usage": 0,
+        "usageDetails": {}
+      },
+      "persisted": false
+    },
+    "localStorageLimit": {
+      "errorName": "QuotaExceededError",
+      "approxCharsPerValueBeforeFail": 5240000
+    },
+    "idbQuotaExceeded": {
+      "requestedQuotaBytes": 41943040,
+      "quotaBefore": 10737418240,
+      "quotaReportedAfterOverride": 10737418240,
+      "limitApplied": false,
+      "error": {
+        "name": "QuotaExceededError",
+        "message": "",
+        "batchDocs": 20
+      },
+      "committedDocsReported": 1040,
+      "docsAfter": 1040,
+      "revsAfter": 3065,
+      "integrity": true,
+      "estimate": {
+        "quota": 10777896530,
+        "usage": 40478290,
+        "usageDetails": {
+          "indexedDB": 40478290
+        }
+      },
+      "status": "unverified"
+    },
+    "twoTabCounter": {
+      "incrementsPerTab": 300,
+      "expected": 600,
+      "indexedDbTransactionResult": 600,
+      "localStorageReadModifyWriteResult": 423,
+      "lostUpdatesIndexedDb": 0,
+      "lostUpdatesLocalStorage": 177
+    },
+    "webLocks": {
+      "secondTabWaitedMs": 389.90004882775247,
+      "status": "passed"
+    },
+    "broadcastChannel": {
+      "sent": 20,
+      "received": 20,
+      "latencyMsMedian": 2.6,
+      "latencyMsMax": 2.7
+    },
+    "crashDuringTransaction": {
+      "documentsPerTransaction": 1200,
+      "stores": 4,
+      "controls": {
+        "commit": {
+          "txOutcome": "complete",
+          "state": "full",
+          "counts": {
+            "documents": 1200,
+            "revisions": 3610,
+            "links": 2410,
+            "approvals": 1200
+          }
+        },
+        "abort": {
+          "txOutcome": "abort",
+          "state": "nothing",
+          "counts": {
+            "documents": 0,
+            "revisions": 0,
+            "links": 0,
+            "approvals": 0
+          }
+        }
+      },
+      "trials": [
+        {
+          "closedMsAfterCommitStarted": 0,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 18,
+          "tabOutcome": "closed",
+          "counts": {
+            "documents": 0,
+            "revisions": 0,
+            "links": 0,
+            "approvals": 0
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "nothing"
+        },
+        {
+          "closedMsAfterCommitStarted": 2,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 18,
+          "tabOutcome": "closed",
+          "counts": {
+            "documents": 0,
+            "revisions": 0,
+            "links": 0,
+            "approvals": 0
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "nothing"
+        },
+        {
+          "closedMsAfterCommitStarted": 5,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 17,
+          "tabOutcome": "closed",
+          "counts": {
+            "documents": 0,
+            "revisions": 0,
+            "links": 0,
+            "approvals": 0
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "nothing"
+        },
+        {
+          "closedMsAfterCommitStarted": 10,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 13,
+          "tabOutcome": "closed",
+          "counts": {
+            "documents": 0,
+            "revisions": 0,
+            "links": 0,
+            "approvals": 0
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "nothing"
+        },
+        {
+          "closedMsAfterCommitStarted": 20,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 23,
+          "tabOutcome": "closed",
+          "counts": {
+            "documents": 0,
+            "revisions": 0,
+            "links": 0,
+            "approvals": 0
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "nothing"
+        },
+        {
+          "closedMsAfterCommitStarted": 35,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 17,
+          "tabOutcome": "closed",
+          "counts": {
+            "documents": 0,
+            "revisions": 0,
+            "links": 0,
+            "approvals": 0
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "nothing"
+        },
+        {
+          "closedMsAfterCommitStarted": 55,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 13,
+          "tabOutcome": "closed",
+          "counts": {
+            "documents": 0,
+            "revisions": 0,
+            "links": 0,
+            "approvals": 0
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "nothing"
+        },
+        {
+          "closedMsAfterCommitStarted": 80,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 22,
+          "tabOutcome": "closed",
+          "counts": {
+            "documents": 0,
+            "revisions": 0,
+            "links": 0,
+            "approvals": 0
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "nothing"
+        },
+        {
+          "closedMsAfterCommitStarted": 120,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 17,
+          "tabOutcome": "closed",
+          "counts": {
+            "documents": 0,
+            "revisions": 0,
+            "links": 0,
+            "approvals": 0
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "nothing"
+        },
+        {
+          "closedMsAfterCommitStarted": 180,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 14,
+          "tabOutcome": "closed",
+          "counts": {
+            "documents": 0,
+            "revisions": 0,
+            "links": 0,
+            "approvals": 0
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "nothing"
+        },
+        {
+          "closedMsAfterCommitStarted": 260,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 20,
+          "tabOutcome": "closed",
+          "counts": {
+            "documents": 0,
+            "revisions": 0,
+            "links": 0,
+            "approvals": 0
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "nothing"
+        },
+        {
+          "closedMsAfterCommitStarted": 400,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 18,
+          "tabOutcome": "closed",
+          "counts": {
+            "documents": 0,
+            "revisions": 0,
+            "links": 0,
+            "approvals": 0
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "nothing"
+        },
+        {
+          "closedMsAfterCommitStarted": 700,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 13,
+          "tabOutcome": "complete",
+          "counts": {
+            "documents": 1200,
+            "revisions": 3610,
+            "links": 2410,
+            "approvals": 1200
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "full"
+        },
+        {
+          "closedMsAfterCommitStarted": 1100,
+          "startSignalSeen": true,
+          "closed": true,
+          "closeDurationMs": 16,
+          "tabOutcome": "complete",
+          "counts": {
+            "documents": 1200,
+            "revisions": 3610,
+            "links": 2410,
+            "approvals": 1200
+          },
+          "refsOk": true,
+          "valuesOk": true,
+          "state": "full"
+        }
+      ],
+      "validTrials": 14,
+      "invalidTrials": 0,
+      "partialStates": 0,
+      "fullyCommitted": 2,
+      "nothingCommitted": 12,
+      "scope": "タブ（レンダラー）を閉じる試験のみ。プロセスの強制終了・電源断・OS クラッシュへの耐性は証明しない。"
+    }
+  },
+  "reproduce": "node tools/verification/run.mjs --only special,crash --out <temporary-report>",
+  "env": {
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+    "cores": 5,
+    "mem": 32,
+    "secure": true,
+    "subtle": true,
+    "compression": true
+  },
+  "browser": "156.0.8078.79",
+  "status": "unverified",
+  "executed": 2,
+  "unverified": [
+    "quota: limit or QuotaExceededError not confirmed"
+  ],
+  "finishedAt": "2026-12-06T10:08:45.112Z",
+  "failures": []
+}

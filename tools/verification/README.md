@@ -43,3 +43,8 @@ node tools/verification/run.mjs --scenarios S,M --bodies 2000,8000 --skip-specia
 
 - Chromium の場所が既定と違う環境では `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium` を指定する。
 - タブを閉じる試験は**電源断・強制終了への耐性の証明ではない**。
+
+## 2A-4 の終了状態
+
+`BENCH_PROFILE_DIR` を指定した場合も、その下の新しい作業プロファイルだけを使用する。
+終了コードは 0 が実行済み全件合格、1 が失敗または無効な指定・0件、2 が失敗なしで未検証項目あり。`--only` は `sizes,special,crash` の組み合わせ。`special` 内の容量試験は上限の反映と `QuotaExceededError` の両方を確認できなければ未検証。タブ閉鎖試験は開始検知、タブ終了、4ストアの値・参照、明示 commit／abort の対照を記録する。

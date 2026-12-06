@@ -6,14 +6,14 @@
 ## 1. 「約 58 行」と「18 行」の差の調査（実測。2026-12-06、`tests/e2e`）
 | 区分（e2e のみ） | 行数／件数 | 抽出条件 |
 |---|---|---|
-| **localStorage を直接参照する行** | **18** | `grep -n localStorage tests/e2e/*.ts`（app 4、hardening 9、helpers 3、phase1f 1、release-fixes 1、smoke 0）。（Codex の原票は未取得のため、一致の確認はできていない。指示書の記述に「18 行」とある） |
+| **localStorage を直接参照する行** | **18** | `grep -n localStorage tests/e2e/*.ts`（app 4、hardening 9、helpers 3、phase1f 1、release-fixes 1、smoke 0）。（Codex の独立レビューと一致） |
 | `adc:` キーを含む行 | 35 | `grep -n 'adc:'`。直接参照と重なる。両条件の和集合は 37 行 |
 | 間接ヘルパー | `seedOnce(` 呼び出し 17、`snapshotKeys` 12、`stored(` 20 | `tests/e2e/helpers.ts`、`release-fixes.spec.ts` のヘルパー経由 |
 | 障害注入・保存内容の検査 | 10 | `setItem|__failSave|Storage.prototype` を含む行 |
 | 保存を参照する e2e のテスト | **27／46 件**（`playwright test --list` は 51 件。`test(` の行は 46 で、差の 5 件は `release-fixes.spec.ts` の 6 ケースのパラメータ化ループで生成される（46 + 5 = 51。独立レビューが確認）。保存依存の「27」は `test(` ブロック数で、ループを展開した実際のテスト数は 32 件） | `test(` ブロック内で上記のいずれかに該当 |
 
 - 2A-2 の「58 行」は、**今回の抽出条件では再現できなかった**。直接参照 18 + 間接（seedOnce 17 + snapshotKeys 12 + …）のような**重複を含む合算**だった可能性があるが、**原因は特定できていない**。今後は上の 4 区分を分けて数える（58 を根拠にした見積もりは使わない）。
-- 影響の大きさは、行数ではなく「**テスト 27 件が保存の方式に依存する**」で見る。
+- 影響の大きさは、行数ではなく「**27 ブロック（展開後32件）が保存方式に依存する**」で見る。
 
 ## 2. 区分ごとの移行方針（アサーション単位は 4 章）
 | 区分 | 現状 | v0.2（IndexedDB）での扱い |
@@ -39,7 +39,7 @@
 | `crypto.randomUUID()`・ID 生成 | 同期 | 変更なし |
 | 書き込み可否の試験（`AppState.tsx` の `window.localStorage.setItem(t,'1')`） | localStorage の利用可否を判定 | IndexedDB の `open` と、v0.2 の `meta.writable` の確認に置き換え。旧データの移行元としての localStorage の利用可否も別に確認 |
 
-## 4. 既存アサーションの対応表（保存に依存する 27 件の e2e）
+## 4. 既存アサーションの対応表（保存に依存する 27 ブロック（展開後32件））
 区分: A=直接参照のヘルパー置換、B=シード維持（移行入力）、C=障害注入の置換、D=複数タブの検査の置換、E=スナップショットのヘルパー置換、F=変更なし（保存方式に依存しない部分のみ）。「維持する検査」は、**弱めずにそのまま残す**内容。
 
 | 既存テスト（spec: 概要） | 区分 | 維持する検査 |

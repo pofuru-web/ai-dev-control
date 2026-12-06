@@ -1,76 +1,508 @@
 {
   "hashVersion": 1,
-  "note": "tools/verification/hash-vectors.mjs が生成。Python（hashlib）でも canonical の SHA-256 が一致することを確認する",
   "vectors": [
     {
       "name": "ja-basic",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": null,
+        "links": []
+      },
       "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
       "sha256": "a25b7139f6425a64710d28e333076b2d7a70a1e17ee846c055284598efdfa6a2"
     },
     {
       "name": "en-basic",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "Instruction",
+        "body": "Hello, world.",
+        "git": null,
+        "links": []
+      },
       "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"Hello, world.\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"Instruction\"}",
       "sha256": "ef207b0d3ac18a2365d7f49e7a896bc73bdffd4441f0b97afecaff53b9348955"
     },
     {
       "name": "mixed-ja-en-emoji",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "Report A-F",
+        "body": "# 結果\nPass ✅ 𠮷野家 😀\n",
+        "git": null,
+        "links": []
+      },
       "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"# 結果\\nPass ✅ 𠮷野家 😀\\n\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"Report A-F\"}",
       "sha256": "e219b29c32a82e95b355535bd5bbb14c6c69d28c4a621f2f9f78db562f590561"
     },
     {
       "name": "crlf-cr-normalized-to-lf",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "一行目\r\n二行目\r三行目\n",
+        "git": null,
+        "links": []
+      },
       "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"一行目\\n二行目\\n三行目\\n\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
       "sha256": "ecc67c03cf7bdd6bd1e016b2046ef449f682d9e626c0f2d8af92b5c5beafe876"
     },
     {
       "name": "same-as-crlf-but-lf",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "一行目\n二行目\n三行目\n",
+        "git": null,
+        "links": []
+      },
       "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"一行目\\n二行目\\n三行目\\n\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
       "sha256": "ecc67c03cf7bdd6bd1e016b2046ef449f682d9e626c0f2d8af92b5c5beafe876"
     },
     {
       "name": "nfc-composed",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "ガ",
+        "git": null,
+        "links": []
+      },
       "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"ガ\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
       "sha256": "b839784cffa9020da7a291dc19a8ff83e9d4c3649f706443bb72c4c79dce598a"
     },
     {
       "name": "nfd-decomposed-differs-from-nfc",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "ガ",
+        "git": null,
+        "links": []
+      },
       "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"ガ\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
       "sha256": "afbcd9700cd465d3dfa982dbd4ec30af34828bd8f2130f7fe97950b6fdd4ffc0"
     },
     {
       "name": "git-partial-null-filled",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": {
+          "repo": "o/r",
+          "prNumber": 12
+        },
+        "links": []
+      },
       "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":{\"baseCommit\":null,\"branch\":null,\"headCommit\":null,\"issueNumber\":null,\"prNumber\":12,\"prUrl\":null,\"repo\":\"o/r\"},\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
       "sha256": "6a1a664c16144cc3c76921085701fb19a682ea9541b0b867e16bcbed3fd4642d"
     },
     {
       "name": "git-key-order-independent",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": {
+          "prNumber": 12,
+          "repo": "o/r"
+        },
+        "links": []
+      },
       "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":{\"baseCommit\":null,\"branch\":null,\"headCommit\":null,\"issueNumber\":null,\"prNumber\":12,\"prUrl\":null,\"repo\":\"o/r\"},\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
       "sha256": "6a1a664c16144cc3c76921085701fb19a682ea9541b0b867e16bcbed3fd4642d"
     },
     {
       "name": "links-sorted",
-      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[{\"kind\":\"related\",\"targetDocId\":\"doc_0002\",\"targetRevNo\":1},{\"kind\":\"reviews\",\"targetDocId\":\"doc_0003\",\"targetRevNo\":2}],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
-      "sha256": "990c93ea08d9505ae32ced9855601489669e764e24ca1070b1a6b3cbc481a526"
+      "input": {
+        "docId": "doc_0001",
+        "docType": "review",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": null,
+        "links": [
+          {
+            "kind": "reviews",
+            "targetDocId": "doc_0003",
+            "targetRevNo": 2
+          },
+          {
+            "kind": "related",
+            "targetDocId": "doc_0002",
+            "targetRevNo": 1
+          }
+        ]
+      },
+      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"review\",\"git\":null,\"hashVersion\":1,\"links\":[{\"kind\":\"related\",\"targetDocId\":\"doc_0002\",\"targetRevNo\":1},{\"kind\":\"reviews\",\"targetDocId\":\"doc_0003\",\"targetRevNo\":2}],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
+      "sha256": "db231e3fb8d6b6b9d6e267d31f91de8d7aaaf4ea69d9732ef4c3928527a94753"
     },
     {
       "name": "links-reordered-same-hash",
-      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[{\"kind\":\"related\",\"targetDocId\":\"doc_0002\",\"targetRevNo\":1},{\"kind\":\"reviews\",\"targetDocId\":\"doc_0003\",\"targetRevNo\":2}],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
-      "sha256": "990c93ea08d9505ae32ced9855601489669e764e24ca1070b1a6b3cbc481a526"
+      "input": {
+        "docId": "doc_0001",
+        "docType": "review",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": null,
+        "links": [
+          {
+            "kind": "related",
+            "targetDocId": "doc_0002",
+            "targetRevNo": 1
+          },
+          {
+            "kind": "reviews",
+            "targetDocId": "doc_0003",
+            "targetRevNo": 2
+          }
+        ]
+      },
+      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"review\",\"git\":null,\"hashVersion\":1,\"links\":[{\"kind\":\"related\",\"targetDocId\":\"doc_0002\",\"targetRevNo\":1},{\"kind\":\"reviews\",\"targetDocId\":\"doc_0003\",\"targetRevNo\":2}],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
+      "sha256": "db231e3fb8d6b6b9d6e267d31f91de8d7aaaf4ea69d9732ef4c3928527a94753"
     },
     {
       "name": "bom-stripped",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "﻿本文です。",
+        "git": null,
+        "links": []
+      },
+      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
+      "sha256": "a25b7139f6425a64710d28e333076b2d7a70a1e17ee846c055284598efdfa6a2"
+    },
+    {
+      "name": "multiple-bom",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "﻿﻿本文です。",
+        "git": null,
+        "links": []
+      },
+      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
+      "sha256": "a25b7139f6425a64710d28e333076b2d7a70a1e17ee846c055284598efdfa6a2"
+    },
+    {
+      "name": "optional-id-omitted",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": null,
+        "links": []
+      },
       "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
       "sha256": "a25b7139f6425a64710d28e333076b2d7a70a1e17ee846c055284598efdfa6a2"
     },
     {
       "name": "review-outcome",
-      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"review\",\"git\":null,\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":\"conditional\",\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
-      "sha256": "886c662b31c897b4805ad8c775d20edd141ce5cae2b63da9879dfeaba8e57bf2"
+      "input": {
+        "docId": "doc_0001",
+        "docType": "review",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": null,
+        "links": [],
+        "reviewOutcome": "changes_requested"
+      },
+      "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"本文です。\",\"docId\":\"doc_0001\",\"docType\":\"review\",\"git\":null,\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":\"changes_requested\",\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
+      "sha256": "639edb220034849d777e4fed4b10dc3797ba6b40466cff654bfc4ea1ba33b59c"
     },
     {
       "name": "escape-chars",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "quote \" backslash \\ tab\t ctrl\u0001 line-sep  end",
+        "git": null,
+        "links": []
+      },
       "canonical": "{\"acceptanceResult\":null,\"authorAgentId\":null,\"body\":\"quote \\\" backslash \\\\ tab\\t ctrl\\u0001 line-sep  end\",\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"git\":null,\"hashVersion\":1,\"links\":[],\"projectId\":\"prj_a\",\"revNo\":1,\"reviewOutcome\":null,\"taskId\":\"tsk_1\",\"title\":\"開発指示書\"}",
       "sha256": "3c1e9f5e91687572d6e8161f1c336f3d718995d1776e73c1976144f6dd000130"
+    }
+  ],
+  "rejected": [
+    {
+      "name": "isolated-surrogate",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "a\ud800b",
+        "git": null,
+        "links": []
+      },
+      "expected": "reject"
+    },
+    {
+      "name": "title-unicode-linebreak",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "a b",
+        "body": "本文です。",
+        "git": null,
+        "links": []
+      },
+      "expected": "reject"
+    },
+    {
+      "name": "title-newline",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "a\nb",
+        "body": "本文です。",
+        "git": null,
+        "links": []
+      },
+      "expected": "reject"
+    },
+    {
+      "name": "unsafe-integer",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 9007199254740992,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": null,
+        "links": []
+      },
+      "expected": "reject"
+    },
+    {
+      "name": "fraction",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1.5,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": null,
+        "links": []
+      },
+      "expected": "reject"
+    },
+    {
+      "name": "zero-revision",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 0,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": null,
+        "links": []
+      },
+      "expected": "reject"
+    },
+    {
+      "name": "negative-zero-source",
+      "rawJson": "{\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"revNo\":-0,\"projectId\":\"prj_a\",\"taskId\":\"tsk_1\",\"authorAgentId\":null,\"title\":\"開発指示書\",\"body\":\"本文です。\",\"git\":null,\"links\":[]}",
+      "expected": "reject"
+    },
+    {
+      "name": "unknown-field",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": null,
+        "links": [],
+        "unknown": true
+      },
+      "expected": "reject"
+    },
+    {
+      "name": "wrong-outcome",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": null,
+        "links": [],
+        "reviewOutcome": "approved"
+      },
+      "expected": "reject"
+    },
+    {
+      "name": "conditional-outcome",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "review",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": null,
+        "links": [],
+        "reviewOutcome": "conditional"
+      },
+      "expected": "reject"
+    },
+    {
+      "name": "duplicate-link",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": null,
+        "links": [
+          {
+            "kind": "related",
+            "targetDocId": "d",
+            "targetRevNo": 1
+          },
+          {
+            "kind": "related",
+            "targetDocId": "d",
+            "targetRevNo": 1
+          }
+        ]
+      },
+      "expected": "reject"
+    },
+    {
+      "name": "explicit-undefined",
+      "operation": "set taskId to undefined",
+      "input": {
+        "docId": "doc_0001",
+        "docType": "instruction",
+        "revNo": 1,
+        "projectId": "prj_a",
+        "taskId": "tsk_1",
+        "authorAgentId": null,
+        "title": "開発指示書",
+        "body": "本文です。",
+        "git": null,
+        "links": []
+      },
+      "expected": "reject"
+    },
+    {
+      "name": "duplicate-json-key",
+      "rawJson": "{\"docId\":\"doc_0001\",\"docType\":\"instruction\",\"revNo\":1,\"rev\\u004eo\":2,\"projectId\":\"prj_a\",\"taskId\":\"tsk_1\",\"authorAgentId\":null,\"title\":\"開発指示書\",\"body\":\"本文です。\",\"git\":null,\"links\":[]}",
+      "expected": "reject"
     }
   ]
 }

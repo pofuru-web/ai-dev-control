@@ -1,0 +1,120 @@
+{
+  "startedAt": "2026-12-06T08:05:10.632Z",
+  "node": "v22.23.5",
+  "args": {
+    "scenarios": "L",
+    "bodies": "8000",
+    "skip-special": true
+  },
+  "scenarios": [
+    {
+      "scenario": "L",
+      "projects": 30,
+      "docs": 5000,
+      "bodyChars": 8000,
+      "idb": {
+        "load": {
+          "writeMs": 3884.3,
+          "docs": 5000,
+          "revs": 15076,
+          "bodyChars": 122273734
+        },
+        "ops": {
+          "listMs": 55.9,
+          "listByProjectMs": 2.7,
+          "bodyGetMedianMs": 0.2,
+          "bodyGetP95Ms": 0.3,
+          "historyMedianMs": 0.6,
+          "historyP95Ms": 1.1,
+          "titleSearchMs": 3.1,
+          "titleHits": 55,
+          "search_rareMs": 535.7,
+          "search_rareFetchMs": 422.3,
+          "search_rareHits": 54,
+          "search_commonMs": 488.3,
+          "search_commonFetchMs": 343.2,
+          "search_commonHits": 4998,
+          "docCount": 5000
+        }
+      },
+      "backup": {
+        "readMs": 1891.5,
+        "stringifyMs": 1694.5,
+        "blobMs": 2179.8,
+        "gzipMs": 2071.6,
+        "ndjsonMs": 1337.6,
+        "jsonChars": 134250241,
+        "jsonUtf8Bytes": 308595853,
+        "gzipBytes": 10543799,
+        "ndjsonBytes": 308917033,
+        "totalMs": 5765.8
+      },
+      "restoreSingleTxn": {
+        "parseMs": 418.5,
+        "validateMs": 12,
+        "writeMs": 5457.7,
+        "refsOk": true,
+        "counts": {
+          "docs": 5000,
+          "revs": 15076
+        },
+        "expected": {
+          "docs": 5000,
+          "revs": 15076
+        }
+      },
+      "restoreChunked": {
+        "parseMs": 356.9,
+        "validateMs": 18.9,
+        "writeMs": 6012.9,
+        "refsOk": true,
+        "counts": {
+          "docs": 5000,
+          "revs": 15076
+        },
+        "expected": {
+          "docs": 5000,
+          "revs": 15076
+        }
+      },
+      "sha256": {
+        "singleMedianMs": 0.1,
+        "latest": {
+          "ms": 467.6,
+          "bytes": 99182743,
+          "n": 5000
+        },
+        "all": null,
+        "mbPerSecLatest": 202.28
+      },
+      "localStorage": {
+        "load": {
+          "writeMs": 101.6,
+          "docs": 194,
+          "revs": 596,
+          "bodyChars": 4830430,
+          "failed": {
+            "name": "QuotaExceededError",
+            "atDocs": 194,
+            "atRevs": 596,
+            "atBodyChars": 4830430
+          },
+          "indexChars": 166078
+        },
+        "ops": null
+      },
+      "wallSeconds": 29.4
+    }
+  ],
+  "special": {},
+  "env": {
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+    "cores": 5,
+    "mem": 32,
+    "secure": true,
+    "subtle": true,
+    "compression": true
+  },
+  "browser": "156.0.8078.79",
+  "finishedAt": "2026-12-06T08:05:41.086Z"
+}

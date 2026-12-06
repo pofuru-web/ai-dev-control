@@ -15,5 +15,26 @@ for v in d['vectors']:
     again = json.dumps(json.loads(v['canonical']), sort_keys=True, separators=(',', ':'), ensure_ascii=False)
     if again != v['canonical']:
         bad.append(v['name'] + ': canonical')
+def reject_duplicates(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError('duplicate JSON key')
+        obj[key] = value
+    return obj
+
+
+lexical = [v for v in d['rejected'] if v['name'] == 'duplicate-json-key']
+if len(lexical) != 1:
+    bad.append('duplicate-json-key: fixture count')
+for v in lexical:
+    try:
+        json.loads(v['rawJson'], object_pairs_hook=reject_duplicates)
+    except ValueError as exc:
+        if str(exc) != 'duplicate JSON key':
+            bad.append(v['name'] + ': unexpected rejection reason')
+    else:
+        bad.append(v['name'] + ': duplicate key accepted')
+
 print(len(d['vectors']), 'vectors;', 'mismatches:', bad)
 sys.exit(1 if bad else 0)

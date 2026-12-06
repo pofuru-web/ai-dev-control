@@ -4,7 +4,7 @@
 
 ## 1. 基準と原則
 
-> **Phase 2A-3 の注記**: 既存テストの移行対応表（27 件の e2e、`app.run()` 12 箇所、非同期化の影響、「58 行」の再調査）は **`existing-test-migration.md`** を正とする（58 行は再現できず、直接参照は 18 行）。追加テストには、ハッシュのテストベクトル（`hash-vectors.json`）、Markdown の攻撃 24 件（`tools/verification/markdown-compare/samples.mjs`）、2B-0 の項目（`phase-2b0-plan.md`）を含める。
+> **Phase 2A-3 の注記**: 既存テストの移行対応表（27ブロック（展開後32件）の E2E、`app.run()` 12 箇所、非同期化の影響、「58 行」の再調査）は **`existing-test-migration.md`** を正とする（58 行は再現できず、直接参照は 18 行）。追加テストには、ハッシュのテストベクトル（`hash-vectors.json`）、Markdown の攻撃 24 件（`tools/verification/markdown-compare/samples.mjs`）、2B-0 の項目（`phase-2b0-plan.md`）を含める。
 | 項目 | 基準 |
 |---|---|
 | 既存の品質基準 | **Vitest 240 件、Playwright 51 件**、TypeScript 型検査、lint、本番ビルド、`npm audit`（本番依存 0 件、critical・high 0 件）、成果物・履歴の秘密情報検査 |
@@ -20,7 +20,7 @@
 - ただし、GitHub 同期のクライアント（`client.ts`）がスナップショットを保存する先が変わる場合、`sync-race.test.ts` と `function.test.ts` のクライアント側のテストは、保存先を差し替え可能なインターフェースにして、既存のテストの入力（`MemKV`）を使い続けられるようにする。インターフェース化に伴う修正が必要なら、本書に追記して理由を記録する。
 
 ### 2.2 変わるもの（実測）
-E2E の 5 ファイルすべてが localStorage を直接読み書きしている（行数は `grep` による実測）:
+次表は2A-2当時の集計であり、現行の集計には `existing-test-migration.md` を使用する。
 | ファイル | localStorage 関連の行 | 主な用途 |
 |---|---:|---|
 | `tests/e2e/release-fixes.spec.ts` | 35 | 保存データの検証（`stored(page)` など）、キャッシュ破棄・確認画面のキャンセル後の無変更の検証、破損データ・新しいスキーマのシード |

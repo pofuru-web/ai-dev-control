@@ -26,7 +26,7 @@ v0.1 のエンティティ（`Project` `Agent` `Task` `WorkSession`）は既存�
 ```ts
 // ---- 既存エンティティへの追加（すべて任意または既定値あり。既存データは移行で補う）
 interface Project   { /* 既存 */
-  docSeq: number;                       // 文書番号の次の値。初期 1。移行時に 1
+  archivedAt?: ISODate;                 // 履歴参照を残して通常の候補から除外
   handoverProfile?: {                   // 引き継ぎ書の元になる、利用者が書く文章（任意。未設定なら引き継ぎ書の該当節は空欄でプレビュー時に編集）
     environment?: string;               // 開発環境（Markdown）
     constraints?: string;               // 禁止事項・重要な制約（Markdown）
@@ -45,7 +45,7 @@ interface DevDocument {                 // store: documents（本文を持たな
   taskId?: Id;                          // 任意。存在すれば Task.projectId === projectId
   docNo: number;                        // プロジェクト内の連番（1..）。作成時に原子的に採番。不変・再利用しない
   type: DocType;
-  title: string;                        // 現行版のタイトルの複製（一覧用）。真の値は revisions
+  title?: string;                       // 現行版からの投影。墓標には保存しない
   status: DocStatus;                    // 削除は別（tombstone）
   currentRevisionNo: number;            // 最新の改訂版番号（= 改訂版の最大値）
   authorAgentId?: Id;                   // 作成者/担当エージェント。存在すること。Agent は作業時間と同様に削除不可（参照中）
@@ -55,7 +55,7 @@ interface DevDocument {                 // store: documents（本文を持たな
   createdAt: ISODate; updatedAt: ISODate;
   archivedAt?: ISODate;
   deletedAt?: ISODate;                  // 完全削除後の墓標（tombstone）。本文・改訂版は消えるが ID・番号・承認履歴は残る
-  tombstone?: { type: DocType; lastTitle: string; deletedRevisionCount: number };
+  tombstone?: { revisions: { revNo: number; hashVersion: number; contentHash: string; createdSeq: number; projectId: Id; taskId: Id | null; authorAgentId: Id | null }[] };
 }
 
 interface GitInfo {                     // 申告値（人が記録、または抽出候補を人が確認して確定）。承認の対象に含まれる（approval-and-hash-spec.md 3 章）
@@ -65,21 +65,22 @@ interface GitInfo {                     // 申告値（人が記録、または�
   issueNumber?: number; prNumber?: number; prUrl?: string;
 }
 
-interface DocRevision {                 // store: revisions（追加のみ）
-  docId: Id; revNo: number;             // 主キー [docId, revNo]。revNo は 1 から連続
-  title: string;
-  body: string;                         // Markdown。保存時に改行を LF に正規化済み
-  git?: GitInfo;
-  reviewOutcome?: 'approved' | 'changes_requested' | 'rejected' | 'info';   // type==='review' のとき
-  acceptanceResult?: 'passed' | 'failed' | 'partial';                        // type==='acceptance' のとき
-  contentHash: string; hashVersion: number;   // SHA-256（16 進 64 桁）。approval-and-hash-spec.md 4 章
-  createdAt: ISODate;
-  createdSeq: number;                   // 作成連番（meta.changeSeq）。順序は時計でなくこれで決める（R6）
-  opId: string;                         // 保存操作の ID（再試行時の二重作成防止）
-  note?: string;                        // 改訂メモ
-  basedOnRevNo?: number;                // どの版を基に編集したか（競合時の分岐や「過去版から復元」で記録）
-  restoredFromRevNo?: number;           // 「過去版から復元」で作った版のとき
-  sizeChars: number;
+interface RevisionPayloadV1 {
+  hashVersion: 1;
+  docId: Id; docType: DocType; revNo: number;
+  projectId: Id; taskId: Id | null; authorAgentId: Id | null;
+  title: string; body: string;
+  git: { [K in keyof GitInfo]-?: NonNullable<GitInfo[K]> | null } | null;
+  links: { kind: LinkKind; targetDocId: Id; targetRevNo: number }[];
+  reviewOutcome: 'approved' | 'changes_requested' | 'rejected' | 'info' | null;
+  acceptanceResult: 'passed' | 'failed' | 'partial' | null;
+}
+interface DocRevision {
+  docId: Id; revNo: number;             // 主キー。payload の ID・版番号と一致
+  payload: RevisionPayloadV1;          // 承認の正本。作成後は変更不可
+  contentHash: string;
+  createdSeq: number; createdAt: ISODate;
+  note?: string; basedOnRevNo?: number; restoredFromRevNo?: number;
 }
 
 type LinkKind = 'responds_to' | 'reviews' | 'requests_fix' | 'accepts' | 'supersedes' | 'related';
@@ -119,24 +120,20 @@ interface Draft {                       // store: drafts（版ではない。編
 
 ## 4. 不変条件と検証規則
 
-> **Phase 2A-3 の注記**: 4.1（ハッシュ）は **`approval-and-hash-spec.md` が正**（対象項目の拡大、孤立サロゲートの拒否、テストベクトル）。`Project.docSeq` は **`counters` ストアへ分離**する案（`transactions.md` 1・5.2 章）に変更（`Project` の型の `docSeq` は旧設計）。`links` は**改訂版と同時に作成**し、後から追加しない（4.3 の「リンクの追加」は新しい改訂版の作成として行う）。
-### 4.1 ハッシュ（D-07）
-- 対象: 改訂版の**内容フィールド** `{ v:1, title, body, git, reviewOutcome, acceptanceResult }`（ID・番号・日時は含めない）。
-- 正規化: 本文は保存前に改行を `\n` に統一（CRLF・CR → LF）、先頭の BOM を除去、**それ以外は変更しない**（空白・Unicode 正規化は行わない）。未設定の値は `null`、キーは辞書順、空白なしの JSON 文字列にする。
-- 文字コード: UTF-8。計算: SHA-256、16 進小文字 64 桁。
-- 計算のタイミング: ① 保存時（書き込みトランザクションを開く**前**に非同期で計算して改訂版に含める）、② 承認時（改訂版を読み直して再計算し、保存値と不一致なら承認を拒否）、③ バックアップ書き出し時・復元時（各改訂版を検証）、④ 整合性検査の実行時。
-- 限界: ブラウザ内のデータは利用者自身が書き換えられるため、**改ざん防止ではなく、破損・転送ミスの検出と承認対象の固定**が目的。`crypto.subtle` が使えない環境（HTTPS でも localhost でもない）では、依存を増やさない小さな JavaScript 実装にフォールバックする案を 2B-1 で評価する。
+### 4.1 ハッシュと保存型（D-07）
+
+[承認対象と正準化](approval-and-hash-spec.md) を正本とする。ハッシュは永続化した正準 payload から計算する。一覧の現行版投影や可変の機密・アーカイブ状態は payload に含めない。
 
 ### 4.2 参照整合性（IndexedDB には外部キーがないため、リポジトリ層が同じトランザクション内で検査）
 | 規則 | 内容 |
 |---|---|
-| R1 | `documents.projectId` は存在する Project。`taskId` があれば存在する Task で、`Task.projectId` と一致 |
-| R2 | `authorAgentId` があれば存在する Agent |
+| R1 | 文書投影と全履歴版・墓標の `projectId` は存在する Project。`taskId` があれば存在する Task で、`Task.projectId` と一致 |
+| R2 | 文書投影と全履歴版・墓標の `authorAgentId` があれば存在する Agent |
 | R3 | `revisions` は `[docId, 1..currentRevisionNo]` が欠番なく存在する。`currentRevisionNo` は最大の `revNo` |
-| R4 | `links` の `from`/`to` の `[docId, revNo]` が存在する（`to` の文書が墓標の場合のみ、対象の改訂版がなくてもよい） |
+| R4 | `links` の `from`/`to` の `[docId, revNo]` が存在する（対象が墓標の場合は墓標の版情報に一致すること） |
 | R5 | リンクの種別ごとの組み合わせ（表 4.3）を満たす |
 | R6 | リンクの対象の改訂版は、起点の改訂版**より前に作成**されている（改訂版単位では循環しない）。「より前」は時計（`createdAt`）ではなく、**単調増加の作成連番（`meta.changeSeq` を刻んだ `createdSeq`）で判定**する（時計のずれ・同一ミリ秒で正当な作成や復元を拒否しないため）。承認状態の畳み込みも時刻ではなく `revokesApprovalId` の参照関係と連番で決める。R3（欠番なし）は墓標を除外して判定する（R7 と同じ） |
-| R7 | `approvals` の `[docId, revNo]` が存在し、`contentHash` が当該改訂版と一致（墓標の文書は除く）。`revoke` は同じ改訂版の未取り消しの `approve` を指す |
+| R7 | `approvals` の `[docId, revNo]` が存在し、`contentHash` が当該改訂版と一致（墓標では版のハッシュ・順序記録に照合）。`revoke` は同じ改訂版の未取り消しの `approve` を指す |
 | R8 | `(projectId, docNo)` は一意 |
 | R9 | `drafts` の `baseRevNo` は存在する版（または欠落）。孤立した下書きは警告のみ |
 | R10 | 既存の v0.1 の規則（Task/WorkSession の参照、承認と完了の整合、重複 ID の拒否）を維持 |
@@ -158,7 +155,7 @@ interface Draft {                       // store: drafts（版ではない。編
 - **版固定の例外**: 「常に最新を指す」リンクは作らない（画面上の「最新版を開く」は、リンクではなく操作）。
 
 ### 4.4 文書番号（D-13）
-`documents` 作成と同じトランザクション内で `projects.docSeq` を読み出し・加算して `docNo` を割り当てる。トランザクションが直列化されるため、複数タブでも重複しない。削除・アーカイブしても番号は再利用しない。表示は「指示書 #12」のように種別名と番号を使う。
+`documents` 作成と同じトランザクションで `counters.docSeq:<projectId>` の現在値を割り当て、次値を保存する。トランザクションが直列化されるため、複数タブでも重複しない。削除・アーカイブしても番号は再利用しない。表示は「指示書 #12」のように種別名と番号を使う。
 
 ## 5. 文書の状態と派生状態
 - 保存される状態: `status`（`active` / `archived`）、`deletedAt`（墓標）。
@@ -173,6 +170,6 @@ interface Draft {                       // store: drafts（版ではない。編
 - 文書データを外部へ送信するコードは作らない（検証方法は `security-design.md`）。バックアップファイルは機密を含み得るため、画面に注意書きを表示する。
 
 ## 7. v0.1 データとの関係（概要。詳細は `migration-backup-design.md`）
-- v0.1 のエンティティの ID・項目は変更しない。新しい項目（`Project.docSeq`、`Agent.archivedAt`）は移行で既定値を補う。
+- v0.1 のエンティティの ID・項目は変更しない。アーカイブ項目と独立した採番カウンタは移行で既定値を補う。
 - タスク承認（`Task.ownerApproved`・`approvedAt`）、作業時間、GitHub 同期情報の扱いは v0.1 と同じ。**文書承認とタスク承認は自動連動しない**。
 - GitHub 同期情報（観測値）と文書の `GitInfo`（申告値）は別の保存領域・別の表示。相互に書き換えない（照合表示は 2D で任意提供）。

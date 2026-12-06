@@ -22,7 +22,7 @@
 | [docs/release-checklist.md](docs/release-checklist.md) | リリース前の確認事項 |
 | [docs/review-v0.1.md](docs/review-v0.1.md) | 全体レビュー・セキュリティレビュー結果と対応状況 |
 | [docs/function-protection-options.md](docs/function-protection-options.md) / [docs/netlify-cache-verification.md](docs/netlify-cache-verification.md) | 公開 Function の保護策の調査、CDN キャッシュの実環境確認手順、Netlify 管理画面での確認事項 |
-| [docs/release-procedure.md](docs/release-procedure.md) | main への統合・タグ・本番ブランチ・ロールバックの手順案（未実行） |
+| [docs/release-procedure.md](docs/release-procedure.md) | v0.1.0 の実施記録と統合・タグ・ロールバックの参考手順 |
 | [docs/v0.2/detailed-design.md](docs/v0.2/detailed-design.md) | v0.2 の詳細設計（設計案。承認待ち。実装は未着手） |
 | [docs/architecture.md](docs/architecture.md) / [data-model.md](docs/data-model.md) / [github-integration.md](docs/github-integration.md) / [mvp-scope.md](docs/mvp-scope.md) / [test-plan.md](docs/test-plan.md) | 設計・データモデル・GitHub 連携・範囲・テスト計画 |
 

@@ -1,0 +1,195 @@
+{
+  "startedAt": "2026-12-06T07:28:15.364Z",
+  "node": "v22.23.4",
+  "args": {
+    "only": "sizes,crash",
+    "out": "results/sizes-crash-2026-12-06.json"
+  },
+  "scenarios": [],
+  "special": {
+    "crashDuringTransaction": {
+      "documentsPerTransaction": 1200,
+      "trials": [
+        {
+          "closedMsAfterCommitStarted": 0,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 2,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 5,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 10,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 20,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 35,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 55,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 80,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 120,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 180,
+          "docs": 1200,
+          "revs": 3610,
+          "state": "fully committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 260,
+          "docs": 1200,
+          "revs": 3610,
+          "state": "fully committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 400,
+          "docs": 1200,
+          "revs": 3610,
+          "state": "fully committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 700,
+          "docs": 1200,
+          "revs": 3610,
+          "state": "fully committed"
+        },
+        {
+          "closedMsAfterCommitStarted": 1100,
+          "docs": 1200,
+          "revs": 3610,
+          "state": "fully committed"
+        }
+      ],
+      "partialStates": 0,
+      "fullyCommitted": 5,
+      "nothingCommitted": 9
+    }
+  },
+  "env": {
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.0.0 Safari/537.36",
+    "cores": 4,
+    "mem": 16,
+    "secure": true,
+    "subtle": true,
+    "compression": true
+  },
+  "browser": "153.0.8010.12",
+  "sizes": [
+    {
+      "scenario": "S",
+      "projects": 3,
+      "docs": 100,
+      "bodyChars": 2000,
+      "revisions": 293,
+      "bodyCharsTotal": 618128,
+      "estimateUsageBytes": 1636694,
+      "onDiskIndexedDbBytes": 1636694
+    },
+    {
+      "scenario": "S",
+      "projects": 3,
+      "docs": 100,
+      "bodyChars": 8000,
+      "revisions": 293,
+      "bodyCharsTotal": 2371596,
+      "estimateUsageBytes": 2194981,
+      "onDiskIndexedDbBytes": 2194981
+    },
+    {
+      "scenario": "S",
+      "projects": 3,
+      "docs": 100,
+      "bodyChars": 24000,
+      "revisions": 293,
+      "bodyCharsTotal": 7063415,
+      "estimateUsageBytes": 4483488,
+      "onDiskIndexedDbBytes": 4483488
+    },
+    {
+      "scenario": "M",
+      "projects": 10,
+      "docs": 1000,
+      "bodyChars": 2000,
+      "revisions": 3018,
+      "bodyCharsTotal": 6369057,
+      "estimateUsageBytes": 8756935,
+      "onDiskIndexedDbBytes": 8756935
+    },
+    {
+      "scenario": "M",
+      "projects": 10,
+      "docs": 1000,
+      "bodyChars": 8000,
+      "revisions": 3018,
+      "bodyCharsTotal": 24474950,
+      "estimateUsageBytes": 17426160,
+      "onDiskIndexedDbBytes": 17426160
+    },
+    {
+      "scenario": "M",
+      "projects": 10,
+      "docs": 1000,
+      "bodyChars": 24000,
+      "revisions": 3018,
+      "bodyCharsTotal": 72782304,
+      "estimateUsageBytes": 32450207,
+      "onDiskIndexedDbBytes": 32450207
+    },
+    {
+      "scenario": "L",
+      "projects": 30,
+      "docs": 5000,
+      "bodyChars": 2000,
+      "revisions": 15076,
+      "bodyCharsTotal": 31800796,
+      "estimateUsageBytes": 41202200,
+      "onDiskIndexedDbBytes": 41202200
+    },
+    {
+      "scenario": "L",
+      "projects": 30,
+      "docs": 5000,
+      "bodyChars": 8000,
+      "revisions": 15076,
+      "bodyCharsTotal": 122273734,
+      "estimateUsageBytes": 74331233,
+      "onDiskIndexedDbBytes": 74331233
+    }
+  ],
+  "finishedAt": "2026-12-06T07:29:06.870Z"
+}

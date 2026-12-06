@@ -1,0 +1,994 @@
+{
+  "startedAt": "2026-12-06T07:24:04.869Z",
+  "node": "v22.23.4",
+  "args": {
+    "out": "results/sandbox-2026-12-06.json"
+  },
+  "scenarios": [
+    {
+      "scenario": "S",
+      "projects": 3,
+      "docs": 100,
+      "bodyChars": 2000,
+      "idb": {
+        "load": {
+          "writeMs": 46.1,
+          "docs": 100,
+          "revs": 293,
+          "bodyChars": 618128
+        },
+        "ops": {
+          "listMs": 0.9,
+          "listByProjectMs": 0.7,
+          "bodyGetMedianMs": 0.2,
+          "bodyGetP95Ms": 0.3,
+          "historyMedianMs": 0.2,
+          "historyP95Ms": 0.4,
+          "titleSearchMs": 0.1,
+          "titleHits": 1,
+          "search_rareMs": 6.7,
+          "search_rareFetchMs": 6,
+          "search_rareHits": 2,
+          "search_commonMs": 4.9,
+          "search_commonFetchMs": 4,
+          "search_commonHits": 92,
+          "docCount": 100
+        }
+      },
+      "backup": {
+        "readMs": 14.4,
+        "stringifyMs": 3.3,
+        "blobMs": 8.9,
+        "gzipMs": 15.7,
+        "ndjsonMs": 8.7,
+        "jsonChars": 798649,
+        "jsonUtf8Bytes": 1678237,
+        "gzipBytes": 93398,
+        "ndjsonBytes": 1684489,
+        "totalMs": 26.6
+      },
+      "restoreSingleTxn": {
+        "parseMs": 3.2,
+        "validateMs": 0.5,
+        "writeMs": 29.3,
+        "refsOk": true,
+        "counts": {
+          "docs": 100,
+          "revs": 293
+        },
+        "expected": {
+          "docs": 100,
+          "revs": 293
+        }
+      },
+      "restoreChunked": {
+        "parseMs": 2.6,
+        "validateMs": 0.3,
+        "writeMs": 39.1,
+        "refsOk": true,
+        "counts": {
+          "docs": 100,
+          "revs": 293
+        },
+        "expected": {
+          "docs": 100,
+          "revs": 293
+        }
+      },
+      "sha256": {
+        "singleMedianMs": 0,
+        "latest": {
+          "ms": 1.7,
+          "bytes": 526860,
+          "n": 100
+        },
+        "all": {
+          "ms": 4.3,
+          "bytes": 1496944,
+          "n": 293
+        },
+        "mbPerSecLatest": 295.56
+      },
+      "embeddedLayout": {
+        "writeMs": 22,
+        "listEmbeddedMs": 9.5
+      },
+      "localStorage": {
+        "load": {
+          "writeMs": 15.5,
+          "docs": 100,
+          "revs": 293,
+          "bodyChars": 618128,
+          "failed": null,
+          "indexChars": 84221
+        },
+        "ops": {
+          "listMs": 0.2,
+          "bodyGetMedianMs": 0,
+          "bodyGetP95Ms": 0.1,
+          "searchCommonMs": 1.9,
+          "searchHits": 92
+        }
+      },
+      "wallSeconds": 2
+    },
+    {
+      "scenario": "S",
+      "projects": 3,
+      "docs": 100,
+      "bodyChars": 8000,
+      "idb": {
+        "load": {
+          "writeMs": 85.5,
+          "docs": 100,
+          "revs": 293,
+          "bodyChars": 2371596
+        },
+        "ops": {
+          "listMs": 1.3,
+          "listByProjectMs": 0.9,
+          "bodyGetMedianMs": 0.2,
+          "bodyGetP95Ms": 0.5,
+          "historyMedianMs": 0.4,
+          "historyP95Ms": 0.8,
+          "titleSearchMs": 0,
+          "titleHits": 1,
+          "search_rareMs": 7.8,
+          "search_rareFetchMs": 5.2,
+          "search_rareHits": 2,
+          "search_commonMs": 12.4,
+          "search_commonFetchMs": 4.1,
+          "search_commonHits": 100,
+          "docCount": 100
+        }
+      },
+      "backup": {
+        "readMs": 47.3,
+        "stringifyMs": 11.6,
+        "blobMs": 21,
+        "gzipMs": 39.5,
+        "ndjsonMs": 21.1,
+        "jsonChars": 2605628,
+        "jsonUtf8Bytes": 5955556,
+        "gzipBytes": 203727,
+        "ndjsonBytes": 5961808,
+        "totalMs": 79.9
+      },
+      "restoreSingleTxn": {
+        "parseMs": 11.1,
+        "validateMs": 0.3,
+        "writeMs": 60.9,
+        "refsOk": true,
+        "counts": {
+          "docs": 100,
+          "revs": 293
+        },
+        "expected": {
+          "docs": 100,
+          "revs": 293
+        }
+      },
+      "restoreChunked": {
+        "parseMs": 4.1,
+        "validateMs": 0.1,
+        "writeMs": 66.4,
+        "refsOk": true,
+        "counts": {
+          "docs": 100,
+          "revs": 293
+        },
+        "expected": {
+          "docs": 100,
+          "revs": 293
+        }
+      },
+      "sha256": {
+        "singleMedianMs": 0.1,
+        "latest": {
+          "ms": 6.1,
+          "bytes": 1970216,
+          "n": 100
+        },
+        "all": {
+          "ms": 17.7,
+          "bytes": 5720752,
+          "n": 293
+        },
+        "mbPerSecLatest": 308.02
+      },
+      "embeddedLayout": {
+        "writeMs": 35.2,
+        "listEmbeddedMs": 19
+      },
+      "localStorage": {
+        "load": {
+          "writeMs": 33.6,
+          "docs": 100,
+          "revs": 293,
+          "bodyChars": 2371596,
+          "failed": null,
+          "indexChars": 84221
+        },
+        "ops": {
+          "listMs": 0.1,
+          "bodyGetMedianMs": 0,
+          "bodyGetP95Ms": 0.1,
+          "searchCommonMs": 4.8,
+          "searchHits": 100
+        }
+      },
+      "wallSeconds": 2.3
+    },
+    {
+      "scenario": "S",
+      "projects": 3,
+      "docs": 100,
+      "bodyChars": 24000,
+      "idb": {
+        "load": {
+          "writeMs": 132.4,
+          "docs": 100,
+          "revs": 293,
+          "bodyChars": 7063415
+        },
+        "ops": {
+          "listMs": 1.8,
+          "listByProjectMs": 1.3,
+          "bodyGetMedianMs": 0.4,
+          "bodyGetP95Ms": 0.9,
+          "historyMedianMs": 1.1,
+          "historyP95Ms": 2.4,
+          "titleSearchMs": 0.1,
+          "titleHits": 1,
+          "search_rareMs": 23.8,
+          "search_rareFetchMs": 9.5,
+          "search_rareHits": 2,
+          "search_commonMs": 17.2,
+          "search_commonFetchMs": 8.5,
+          "search_commonHits": 100,
+          "docCount": 100
+        }
+      },
+      "backup": {
+        "readMs": 108.6,
+        "stringifyMs": 40.8,
+        "blobMs": 80.3,
+        "gzipMs": 118.1,
+        "ndjsonMs": 65.9,
+        "jsonChars": 7441204,
+        "jsonUtf8Bytes": 17416368,
+        "gzipBytes": 1068438,
+        "ndjsonBytes": 17422620,
+        "totalMs": 229.7
+      },
+      "restoreSingleTxn": {
+        "parseMs": 14,
+        "validateMs": 0.6,
+        "writeMs": 105,
+        "refsOk": true,
+        "counts": {
+          "docs": 100,
+          "revs": 293
+        },
+        "expected": {
+          "docs": 100,
+          "revs": 293
+        }
+      },
+      "restoreChunked": {
+        "parseMs": 15.4,
+        "validateMs": 0.3,
+        "writeMs": 115.6,
+        "refsOk": true,
+        "counts": {
+          "docs": 100,
+          "revs": 293
+        },
+        "expected": {
+          "docs": 100,
+          "revs": 293
+        }
+      },
+      "sha256": {
+        "singleMedianMs": 0.1,
+        "latest": {
+          "ms": 12.5,
+          "bytes": 5844737,
+          "n": 100
+        },
+        "all": {
+          "ms": 37.2,
+          "bytes": 17037807,
+          "n": 293
+        },
+        "mbPerSecLatest": 445.92
+      },
+      "embeddedLayout": {
+        "writeMs": 73.1,
+        "listEmbeddedMs": 28.1
+      },
+      "localStorage": {
+        "load": {
+          "writeMs": 77,
+          "docs": 71,
+          "revs": 207,
+          "bodyChars": 4989674,
+          "failed": {
+            "name": "QuotaExceededError",
+            "atDocs": 71,
+            "atRevs": 207,
+            "atBodyChars": 4989674
+          },
+          "indexChars": 59833
+        },
+        "ops": null
+      },
+      "wallSeconds": 3.1
+    },
+    {
+      "scenario": "M",
+      "projects": 10,
+      "docs": 1000,
+      "bodyChars": 2000,
+      "idb": {
+        "load": {
+          "writeMs": 360.5,
+          "docs": 1000,
+          "revs": 3018,
+          "bodyChars": 6369057
+        },
+        "ops": {
+          "listMs": 11.1,
+          "listByProjectMs": 1.9,
+          "bodyGetMedianMs": 0.3,
+          "bodyGetP95Ms": 0.4,
+          "historyMedianMs": 0.3,
+          "historyP95Ms": 0.6,
+          "titleSearchMs": 0.4,
+          "titleHits": 17,
+          "search_rareMs": 44.3,
+          "search_rareFetchMs": 35.5,
+          "search_rareHits": 14,
+          "search_commonMs": 40.7,
+          "search_commonFetchMs": 28.6,
+          "search_commonHits": 904,
+          "docCount": 1000
+        }
+      },
+      "backup": {
+        "readMs": 97.9,
+        "stringifyMs": 23.8,
+        "blobMs": 53.3,
+        "gzipMs": 97.8,
+        "ndjsonMs": 73.3,
+        "jsonChars": 8211555,
+        "jsonUtf8Bytes": 17476301,
+        "gzipBytes": 916048,
+        "ndjsonBytes": 17540553,
+        "totalMs": 175
+      },
+      "restoreSingleTxn": {
+        "parseMs": 21,
+        "validateMs": 2.1,
+        "writeMs": 432.7,
+        "refsOk": true,
+        "counts": {
+          "docs": 1000,
+          "revs": 3018
+        },
+        "expected": {
+          "docs": 1000,
+          "revs": 3018
+        }
+      },
+      "restoreChunked": {
+        "parseMs": 13.8,
+        "validateMs": 2.1,
+        "writeMs": 466.7,
+        "refsOk": true,
+        "counts": {
+          "docs": 1000,
+          "revs": 3018
+        },
+        "expected": {
+          "docs": 1000,
+          "revs": 3018
+        }
+      },
+      "sha256": {
+        "singleMedianMs": 0,
+        "latest": {
+          "ms": 13.8,
+          "bytes": 5328648,
+          "n": 1000
+        },
+        "all": {
+          "ms": 42.8,
+          "bytes": 15625731,
+          "n": 3018
+        },
+        "mbPerSecLatest": 368.25
+      },
+      "embeddedLayout": {
+        "writeMs": 158.2,
+        "listEmbeddedMs": 113
+      },
+      "localStorage": {
+        "load": {
+          "writeMs": 88.7,
+          "docs": 657,
+          "revs": 2006,
+          "bodyChars": 4237510,
+          "failed": {
+            "name": "QuotaExceededError",
+            "atDocs": 657,
+            "atRevs": 2006,
+            "atBodyChars": 4237510
+          },
+          "indexChars": 562679
+        },
+        "ops": null
+      },
+      "wallSeconds": 4.3
+    },
+    {
+      "scenario": "M",
+      "projects": 10,
+      "docs": 1000,
+      "bodyChars": 8000,
+      "idb": {
+        "load": {
+          "writeMs": 577.4,
+          "docs": 1000,
+          "revs": 3018,
+          "bodyChars": 24474950
+        },
+        "ops": {
+          "listMs": 9.8,
+          "listByProjectMs": 1.7,
+          "bodyGetMedianMs": 0.2,
+          "bodyGetP95Ms": 0.5,
+          "historyMedianMs": 0.6,
+          "historyP95Ms": 1,
+          "titleSearchMs": 0.4,
+          "titleHits": 17,
+          "search_rareMs": 83.8,
+          "search_rareFetchMs": 48.5,
+          "search_rareHits": 15,
+          "search_commonMs": 83.8,
+          "search_commonFetchMs": 56.9,
+          "search_commonHits": 1000,
+          "docCount": 1000
+        }
+      },
+      "backup": {
+        "readMs": 301.6,
+        "stringifyMs": 111.4,
+        "blobMs": 229.1,
+        "gzipMs": 416.7,
+        "ndjsonMs": 187.1,
+        "jsonChars": 26869388,
+        "jsonUtf8Bytes": 61667598,
+        "gzipBytes": 2045360,
+        "ndjsonBytes": 61731850,
+        "totalMs": 642.1
+      },
+      "restoreSingleTxn": {
+        "parseMs": 106.3,
+        "validateMs": 3.3,
+        "writeMs": 1027.5,
+        "refsOk": true,
+        "counts": {
+          "docs": 1000,
+          "revs": 3018
+        },
+        "expected": {
+          "docs": 1000,
+          "revs": 3018
+        }
+      },
+      "restoreChunked": {
+        "parseMs": 65.4,
+        "validateMs": 2.1,
+        "writeMs": 1095.4,
+        "refsOk": true,
+        "counts": {
+          "docs": 1000,
+          "revs": 3018
+        },
+        "expected": {
+          "docs": 1000,
+          "revs": 3018
+        }
+      },
+      "sha256": {
+        "singleMedianMs": 0.1,
+        "latest": {
+          "ms": 53.6,
+          "bytes": 19782293,
+          "n": 1000
+        },
+        "all": {
+          "ms": 155.6,
+          "bytes": 59265088,
+          "n": 3018
+        },
+        "mbPerSecLatest": 351.98
+      },
+      "embeddedLayout": {
+        "writeMs": 296.5,
+        "listEmbeddedMs": 199
+      },
+      "localStorage": {
+        "load": {
+          "writeMs": 50.9,
+          "docs": 194,
+          "revs": 596,
+          "bodyChars": 4830430,
+          "failed": {
+            "name": "QuotaExceededError",
+            "atDocs": 194,
+            "atRevs": 596,
+            "atBodyChars": 4830430
+          },
+          "indexChars": 166286
+        },
+        "ops": null
+      },
+      "wallSeconds": 7.8
+    },
+    {
+      "scenario": "M",
+      "projects": 10,
+      "docs": 1000,
+      "bodyChars": 24000,
+      "idb": {
+        "load": {
+          "writeMs": 1375.2,
+          "docs": 1000,
+          "revs": 3018,
+          "bodyChars": 72782304
+        },
+        "ops": {
+          "listMs": 12.6,
+          "listByProjectMs": 2,
+          "bodyGetMedianMs": 0.3,
+          "bodyGetP95Ms": 0.4,
+          "historyMedianMs": 1.2,
+          "historyP95Ms": 3,
+          "titleSearchMs": 0.2,
+          "titleHits": 17,
+          "search_rareMs": 223.7,
+          "search_rareFetchMs": 136.3,
+          "search_rareHits": 15,
+          "search_commonMs": 193.2,
+          "search_commonFetchMs": 109.9,
+          "search_commonHits": 1000,
+          "docCount": 1000
+        }
+      },
+      "backup": {
+        "readMs": 1028.8,
+        "stringifyMs": 305.1,
+        "blobMs": 733.7,
+        "gzipMs": 1180,
+        "ndjsonMs": 599,
+        "jsonChars": 76652031,
+        "jsonUtf8Bytes": 179761413,
+        "gzipBytes": 10911023,
+        "ndjsonBytes": 179825665,
+        "totalMs": 2067.6
+      },
+      "restoreSingleTxn": {
+        "parseMs": 235.7,
+        "validateMs": 2.6,
+        "writeMs": 3056.2,
+        "refsOk": true,
+        "counts": {
+          "docs": 1000,
+          "revs": 3018
+        },
+        "expected": {
+          "docs": 1000,
+          "revs": 3018
+        }
+      },
+      "restoreChunked": {
+        "parseMs": 231.9,
+        "validateMs": 3.1,
+        "writeMs": 2616.2,
+        "refsOk": true,
+        "counts": {
+          "docs": 1000,
+          "revs": 3018
+        },
+        "expected": {
+          "docs": 1000,
+          "revs": 3018
+        }
+      },
+      "sha256": {
+        "singleMedianMs": 0.2,
+        "latest": {
+          "ms": 168.4,
+          "bytes": 58420731,
+          "n": 1000
+        },
+        "all": {
+          "ms": 550.7,
+          "bytes": 175883614,
+          "n": 3018
+        },
+        "mbPerSecLatest": 330.85
+      },
+      "embeddedLayout": {
+        "writeMs": 714.5,
+        "listEmbeddedMs": 370.2
+      },
+      "localStorage": {
+        "load": {
+          "writeMs": 52.3,
+          "docs": 71,
+          "revs": 207,
+          "bodyChars": 4989674,
+          "failed": {
+            "name": "QuotaExceededError",
+            "atDocs": 71,
+            "atRevs": 207,
+            "atBodyChars": 4989674
+          },
+          "indexChars": 59745
+        },
+        "ops": null
+      },
+      "wallSeconds": 17.7
+    },
+    {
+      "scenario": "L",
+      "projects": 30,
+      "docs": 5000,
+      "bodyChars": 2000,
+      "idb": {
+        "load": {
+          "writeMs": 1876.6,
+          "docs": 5000,
+          "revs": 15076,
+          "bodyChars": 31800796
+        },
+        "ops": {
+          "listMs": 54.5,
+          "listByProjectMs": 2.4,
+          "bodyGetMedianMs": 0.2,
+          "bodyGetP95Ms": 0.5,
+          "historyMedianMs": 0.2,
+          "historyP95Ms": 0.4,
+          "titleSearchMs": 1.1,
+          "titleHits": 55,
+          "search_rareMs": 227.9,
+          "search_rareFetchMs": 189.3,
+          "search_rareHits": 53,
+          "search_commonMs": 228.2,
+          "search_commonFetchMs": 189.1,
+          "search_commonHits": 4489,
+          "docCount": 5000
+        }
+      },
+      "backup": {
+        "readMs": 476.5,
+        "stringifyMs": 126.1,
+        "blobMs": 341.8,
+        "gzipMs": 537.4,
+        "ndjsonMs": 294.8,
+        "jsonChars": 41021483,
+        "jsonUtf8Bytes": 87212847,
+        "gzipBytes": 4590406,
+        "ndjsonBytes": 87534027,
+        "totalMs": 944.4
+      },
+      "restoreSingleTxn": {
+        "parseMs": 134.2,
+        "validateMs": 12.1,
+        "writeMs": 3066,
+        "refsOk": true,
+        "counts": {
+          "docs": 5000,
+          "revs": 15076
+        },
+        "expected": {
+          "docs": 5000,
+          "revs": 15076
+        }
+      },
+      "restoreChunked": {
+        "parseMs": 109.2,
+        "validateMs": 10.4,
+        "writeMs": 3234.4,
+        "refsOk": true,
+        "counts": {
+          "docs": 5000,
+          "revs": 15076
+        },
+        "expected": {
+          "docs": 5000,
+          "revs": 15076
+        }
+      },
+      "sha256": {
+        "singleMedianMs": 0,
+        "latest": {
+          "ms": 101.7,
+          "bytes": 26657098,
+          "n": 5000
+        },
+        "all": null,
+        "mbPerSecLatest": 249.97
+      },
+      "localStorage": {
+        "load": {
+          "writeMs": 119.3,
+          "docs": 657,
+          "revs": 2007,
+          "bodyChars": 4239510,
+          "failed": {
+            "name": "QuotaExceededError",
+            "atDocs": 657,
+            "atRevs": 2007,
+            "atBodyChars": 4239510
+          },
+          "indexChars": 562319
+        },
+        "ops": null
+      },
+      "wallSeconds": 14
+    },
+    {
+      "scenario": "L",
+      "projects": 30,
+      "docs": 5000,
+      "bodyChars": 8000,
+      "idb": {
+        "load": {
+          "writeMs": 4071.9,
+          "docs": 5000,
+          "revs": 15076,
+          "bodyChars": 122273734
+        },
+        "ops": {
+          "listMs": 72.7,
+          "listByProjectMs": 2.4,
+          "bodyGetMedianMs": 0.2,
+          "bodyGetP95Ms": 0.3,
+          "historyMedianMs": 0.6,
+          "historyP95Ms": 0.9,
+          "titleSearchMs": 0.8,
+          "titleHits": 55,
+          "search_rareMs": 390.1,
+          "search_rareFetchMs": 247.3,
+          "search_rareHits": 54,
+          "search_commonMs": 376.8,
+          "search_commonFetchMs": 262.4,
+          "search_commonHits": 4998,
+          "docCount": 5000
+        }
+      },
+      "backup": {
+        "readMs": 1501.4,
+        "stringifyMs": 527.5,
+        "blobMs": 1291.6,
+        "gzipMs": 1707.6,
+        "ndjsonMs": 1128.8,
+        "jsonChars": 134250241,
+        "jsonUtf8Bytes": 308595853,
+        "gzipBytes": 10201382,
+        "ndjsonBytes": 308917033,
+        "totalMs": 3320.5
+      },
+      "restoreSingleTxn": {
+        "parseMs": 542.2,
+        "validateMs": 13,
+        "writeMs": 7251.5,
+        "refsOk": true,
+        "counts": {
+          "docs": 5000,
+          "revs": 15076
+        },
+        "expected": {
+          "docs": 5000,
+          "revs": 15076
+        }
+      },
+      "restoreChunked": {
+        "parseMs": 383.2,
+        "validateMs": 11.8,
+        "writeMs": 7604.9,
+        "refsOk": true,
+        "counts": {
+          "docs": 5000,
+          "revs": 15076
+        },
+        "expected": {
+          "docs": 5000,
+          "revs": 15076
+        }
+      },
+      "sha256": {
+        "singleMedianMs": 0.1,
+        "latest": {
+          "ms": 302.4,
+          "bytes": 99182743,
+          "n": 5000
+        },
+        "all": null,
+        "mbPerSecLatest": 312.79
+      },
+      "localStorage": {
+        "load": {
+          "writeMs": 63.8,
+          "docs": 194,
+          "revs": 596,
+          "bodyChars": 4830430,
+          "failed": {
+            "name": "QuotaExceededError",
+            "atDocs": 194,
+            "atRevs": 596,
+            "atBodyChars": 4830430
+          },
+          "indexChars": 166078
+        },
+        "ops": null
+      },
+      "wallSeconds": 31.5
+    },
+    {
+      "scenario": "L",
+      "projects": 30,
+      "docs": 5000,
+      "bodyChars": 24000,
+      "skipped": "not measured (memory/time); theoretical estimate only"
+    }
+  ],
+  "special": {
+    "probe": {
+      "webLocks": true,
+      "broadcastChannel": true,
+      "persist": true,
+      "storageEstimate": {
+        "quota": 10854422109,
+        "usage": 117003869,
+        "usageDetails": {
+          "indexedDB": 117003869
+        }
+      },
+      "persisted": false
+    },
+    "localStorageLimit": {
+      "errorName": "QuotaExceededError",
+      "approxCharsPerValueBeforeFail": 5240000
+    },
+    "idbQuotaExceeded": {
+      "error": {
+        "name": "QuotaExceededError",
+        "message": "",
+        "batchDocs": 20
+      },
+      "committedDocsReported": 5900,
+      "docsAfter": 5900,
+      "revsAfter": 17531,
+      "integrity": true,
+      "estimate": {
+        "quota": 10976284530,
+        "usage": 238866290,
+        "usageDetails": {
+          "indexedDB": 238866290
+        }
+      }
+    },
+    "twoTabCounter": {
+      "incrementsPerTab": 300,
+      "expected": 600,
+      "indexedDbTransactionResult": 600,
+      "localStorageReadModifyWriteResult": 376,
+      "lostUpdatesIndexedDb": 0,
+      "lostUpdatesLocalStorage": 224
+    },
+    "webLocks": {
+      "secondTabWaitedMs": 320.6000000000349,
+      "note": "second tab waits until the first releases (about 400 ms hold)"
+    },
+    "broadcastChannel": {
+      "sent": 20,
+      "received": 20,
+      "latencyMsMedian": 1.2,
+      "latencyMsMax": 1.4
+    },
+    "crashDuringTransaction": {
+      "documentsPerTransaction": 1500,
+      "trials": [
+        {
+          "closedAfterMs": 15,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedAfterMs": 40,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedAfterMs": 65,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedAfterMs": 90,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedAfterMs": 115,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedAfterMs": 140,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedAfterMs": 165,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedAfterMs": 190,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedAfterMs": 215,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedAfterMs": 240,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedAfterMs": 265,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        },
+        {
+          "closedAfterMs": 290,
+          "docs": 0,
+          "revs": 0,
+          "state": "nothing committed"
+        }
+      ],
+      "partialStates": 0
+    }
+  },
+  "env": {
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.0.0 Safari/537.36",
+    "cores": 4,
+    "mem": 16,
+    "secure": true,
+    "subtle": true,
+    "compression": true
+  },
+  "browser": "153.0.8010.12",
+  "finishedAt": "2026-12-06T07:26:03.811Z",
+  "note": "storageUsageBytes was removed: the estimate() delta was unreliable in this run (stale usage from previously deleted databases). On-disk sizes are in sizes-crash-2026-12-06.json."
+}

@@ -1,8 +1,8 @@
-# AI Dev Control v0.1
+# AI Dev Control
 
 複数プロジェクトの開発状況を、**AI（Claude Code Web / Codex Cloud など）を担当者として**管理する Web アプリです。最終承認者は人間（家主）で、AI は開発・レビュー担当です。
 
-> 状態: v0.1 は**正式リリース準備中（未リリース）**です。Phase 1F の最終動作確認は家主が承認済みですが、main へのマージ、リリースタグ、GitHub Release は行われていません。残作業は docs/release-checklist.md の F 節を参照してください。
+> 状態: **v0.1.0 は 2026-12-06 に正式リリース済み**です（注釈付きタグ `v0.1.0`、[GitHub Release](https://github.com/pofuru-web/ai-dev-control/releases/tag/v0.1.0)）。リリース実績と確認区分は [CHANGELOG.md](CHANGELOG.md) を参照してください。v0.2 は設計中です（[docs/v0.2/](docs/v0.2/detailed-design.md)。実装は未着手）。
 
 ## 概要
 
@@ -23,6 +23,7 @@
 | [docs/review-v0.1.md](docs/review-v0.1.md) | 全体レビュー・セキュリティレビュー結果と対応状況 |
 | [docs/function-protection-options.md](docs/function-protection-options.md) / [docs/netlify-cache-verification.md](docs/netlify-cache-verification.md) | 公開 Function の保護策の調査、CDN キャッシュの実環境確認手順、Netlify 管理画面での確認事項 |
 | [docs/release-procedure.md](docs/release-procedure.md) | main への統合・タグ・本番ブランチ・ロールバックの手順案（未実行） |
+| [docs/v0.2/detailed-design.md](docs/v0.2/detailed-design.md) | v0.2 の詳細設計（設計案。承認待ち。実装は未着手） |
 | [docs/architecture.md](docs/architecture.md) / [data-model.md](docs/data-model.md) / [github-integration.md](docs/github-integration.md) / [mvp-scope.md](docs/mvp-scope.md) / [test-plan.md](docs/test-plan.md) | 設計・データモデル・GitHub 連携・範囲・テスト計画 |
 
 ## 開発・起動

@@ -77,7 +77,7 @@
 - L-9 日をまたぐ開始・終了の記録は開始日に全量計上。期間判定はブラウザの時間帯で、時間帯の違う環境へ復元すると期間がずれ得る。
 - L-10 移行前の控え（`adc:premigration:v1`）と `:prev` が localStorage に残り続け、削除する画面がない（容量を消費）。
 - L-11 Netlify の Node バージョン未固定（`engines`/`.nvmrc` なし）。家主のデプロイは成功している。
-- L-12 `npm audit`: Phase 1D〜1F 時点は moderate 7 件。**P0-1 の再実行で critical 1 件（開発用 `cross-spawn` 7.0.6、Windows 限定）が加わり 8 件**（本番依存 0 件）。docs/release-checklist.md A 節参照。
+- L-12 `npm audit`: Phase 1D〜1F 時点は moderate 7 件。P0-1 の再実行で critical 1 件（開発用 `cross-spawn` 7.0.6、Windows 限定）が加わり 8 件になったが、**P0-1A で `cross-spawn` を 7.1.2 に更新して解消し 7 件（moderate のみ）**。本番依存は 0 件。詳細は docs/release-checklist.md A 節。
 
 ## 設計書と実装の不一致
 - 修正済み（文書のみ）: architecture.md の `Cache-Control`（実装は `no-store`）、ETag/304（未実装）と「PR 詳細取得」の記述、github-integration.md の「ETag」要約、data-model.md の Phase 0 型スケッチ（旧仕様である旨の注記）、mvp-scope.md（Phase 0 計画のまま陳腐化）。

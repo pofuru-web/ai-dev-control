@@ -14,10 +14,14 @@
 - [x] 追加テストが修正を検出すること — M-1/M-2/M-3/M-5 の各修正を一時的に無効化すると該当テストが失敗することを確認（その後元に戻し 219/219）
 - [x] ビルド成果物の秘密情報検査 — `dist` に `ghp_` / `github_pat_` / `gho_` / `GITHUB_TOKEN` / `Authorization` / `Bearer` なし。`api.github.com` の文字列もなし（ブラウザは GitHub を直接呼ばない）
 - [x] 履歴全体の秘密情報検査 — トークン・秘密鍵のパターン 0 件。追跡されている `.env*` は `.env.example`（トークン空欄）のみ
-- [x] `npm audit`（P0-1 で再実行）— **8 件（moderate 7・critical 1）。`--omit=dev` は 0 件**。依存変更なし・`npm audit fix` 未実行。
-  - 新規の **critical 1 件**: `cross-spawn` 7.0.6（`eslint` 10.15.0 の推移的依存・開発用）。Windows でバッチファイル等を起動する場合のコマンド/引数インジェクション（GHSA-ghv9-86vm-4v8m ほか 2 件。修正は 7.1.1 以降）。Linux のこの環境では該当せず、本番バンドル・Netlify Function には含まれない（`--omit=dev` は 0 件、dist の検査も該当なし）。前回（Phase 1F）の実行では 7 件だったため、**アドバイザリの更新による新規の指摘**（推測。依存は変えていない）。
-  - moderate 7 件は従来どおり（minimatch、typescript-eslint 経由。開発用）。
-  - **家主の判断が必要**: 従来の「moderate 7 件の保留」の承認は critical を含まないため、この 1 件の扱い（保留・`npm audit fix` による更新の別フェーズでの実施）は未承認。依存の更新は今回の禁止事項のため実施していない
+- [x] `npm audit`（P0-1A で修正後に再実行）— **7 件（moderate 7・critical 0）。`--omit=dev` は 0 件**。修正前（P0-1 時点）は 8 件（moderate 7・critical 1）。**新規の脆弱性は 0 件**（解消: `cross-spawn` のみ）。
+  - **P0-1A の修正**: `cross-spawn` 7.0.6 → **7.1.2**。`package-lock.json` の 1 エントリ（version / resolved / integrity。3 行）のみの更新で、`package.json` は変更なし。`eslint` 10.15.0 が要求する `^7.0.6` の範囲内（同一メジャー・overrides 不使用）。`npm update cross-spawn --package-lock-only --ignore-scripts` で実施。`npm audit fix` / `--force` は未使用。
+  - 識別番号（npm audit の出力）: GHSA-ghv9-86vm-4v8m（critical。影響 ≥7.0.0 <7.1.0。7.1.0 で修正）、GHSA-m6qr-m48x-3xhh（high。≥7.0.4 <7.1.0。7.1.0 で修正）、GHSA-w3gc-668g-rf8f（high、CVSS 8.1。≥7.0.0 <7.1.1。**7.1.1 で修正**）。したがって安全な最小版は 7.1.1、7.1.2 はそれ以降の 7.x の最新。CVE 番号は検索結果に表示された値（CVE-2026-137199 / -137198 / -137197）で、GitHub の公式ページを直接読めなかった（このセッションでは `gh api /advisories` が使えない）ため**未検証の二次情報**。
+  - 依存経路: `eslint@10.15.0` → `cross-spawn`（開発用のみ。他に依存元なし）。
+  - Windows 限定の根拠: ① アドバイザリの題名がいずれも「on Windows」（npm audit の出力）。② 配布物（7.0.6・7.1.2）の `lib/parse.js` を読み、`process.platform === 'win32'` でない場合は処理を行わずそのまま返すことを確認（コード確認）。macOS・Linux は該当しない。
+  - 本番への混入: なし。`--omit=dev` は 0 件、ビルド成果物 `dist` に `cross-spawn` / `child_process` の文字列なし、修正前後でビルド成果物の JS は同一（`index-D-z9Ku7Z.js`）。Netlify Function はアプリのソースのみをバンドルし、`cross-spawn` を参照しない（`grep` で確認）。リポジトリに CI 設定（`.github`）はなく、`npm run build` / `npm test` は eslint を経由しない。eslint が `cross-spawn` を使うのは `--inspect-config`（`npx` の起動）と `--env-info` のみで、`npm run lint`（`eslint .`）では使われない（コード確認）。
+  - 7.1.2 の確認: 7.1.1 → 7.1.2 は `lib/parse.js` の Windows のバッチファイル処理 1 か所のみの変更。依存・ファイル構成は同じで、install 時スクリプトやネットワーク処理はなし（配布物の差分確認）。7.1.0 / 7.1.1 / 7.1.2 は 2026-11-28〜29 の公開で新しいリリース。7.1.1 に関する二次情報（未確認）に「Windows での問題が残る」との記述があり、完全な修正かは検証していない。
+  - moderate 7 件（`minimatch` と、`typescript-eslint` 経由の推移的依存）は従来どおり**保留**（開発用）。アドバイザリが 3 件に増えている（GHSA-g3hv-75wg-m249、GHSA-c859-jr93-m5j4、GHSA-3924-r96c-gp9w）が、重大度は moderate のまま。
 - [x] GitHub への書き込み経路がないこと — 上流呼び出しは `fetchSnapshot.ts` の GET 1 箇所のみ（`grep` で確認）、Function は GET 以外を 405（テストと追加確認で HEAD/OPTIONS/POST も 405）
 
 ## B. 実環境（Netlify）の確認
@@ -63,6 +67,8 @@
 
 ## F. 正式リリースに必要な残作業（P0-1 時点。いずれも家主の承認後に実施）
 1. **残存リスクの承認**: M-4（上記）、同時刻の保存の排他は保証できないこと、残りの Low（ErrorBoundary、CSP ヘッダー、モーダルの操作性、控えのダウンロード画面など）、Phase 1E の 5 項目の推奨方針（docs/data-model.md。最終承認待ち）。
+   - **開発管理側の推奨（P0-1A で受領。家主の最終承認ではない）**: M-4 は個人利用の範囲で受容／CDN キャッシュは現行実装を維持／キャッシュの未確認項目は既知の制約として記録／複数タブの完全な排他制御は v0.2 で再検討／CSP・ErrorBoundary・モーダルの操作性は v0.2 で対応／moderate 7 件は従来どおり保留／Phase 1E の設計判断 5 項目は承認推奨。**いずれも家主の承認待ち**。
+1a. **依存（ロックファイル）の更新の確認**: P0-1A で `cross-spawn` を 7.0.6 → 7.1.2 に更新（開発用・`package-lock.json` のみ）。内容は上記 A 節。家主が確認し、取り込みを承認する。
 2. **未確認項目の扱い**: 上の「CDN キャッシュの未確認項目」「管理画面で未確認の項目」を、確認するか、既知の制約として受け入れるかを決める。
 3. **デプロイ予算の確認**: Production deploy 1 回あたり約 15 credits（推定。90 ÷ 6）。統合・本番ブランチ切り替え・タグ付けのたびにデプロイが走ると残り（2026-11-27 時点で 209.9）を消費するため、手順中のデプロイ回数を最小にする（docs/release-procedure.md 0 章）。
 4. **PR 作成**（ベース main、比較は最終ブランチ。**未作成**）。

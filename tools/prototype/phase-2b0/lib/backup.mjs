@@ -12,16 +12,26 @@ import { sha256Hex } from './canonical.mjs';
 export const PORTABLE = ['projects', 'agents', 'tasks', 'workSessions', 'counters', 'documents', 'revisions', 'links', 'approvals', 'templates', 'drafts', 'endedDrafts', 'events', 'opResults'];
 const KP = { counters: 'key', revisions: ['docId', 'revNo'], opResults: 'opId' };
 const keyOf = (s, v) => { const kp = KP[s] ?? 'id'; return Array.isArray(kp) ? kp.map((k) => v[k]).join('\u0000') : v[kp]; };
-const te = new TextEncoder();
 export const LIMITS = { maxBytes: 512 * 1024 * 1024, maxLine: 8 * 1024 * 1024, maxLines: 2_000_000 };
 
-export async function exportBackup(db) {
+/** 先にカーソルで推定サイズだけを数える（レコードを保持しない＝メモリを使わない）。予算超過なら getAll せず中止する。 */
+const sizePass = async (tx, budget) => {
+  let n = 0;
+  for (const s of PORTABLE) {
+    await new Promise((res, rej) => { const c = tx.objectStore(s).openCursor(); c.onerror = () => rej(c.error); c.onsuccess = () => { const cur = c.result; if (!cur) return res(); n += JSON.stringify(cur.value).length + 40; if (n > budget) return res(); cur.continue(); }; });
+    if (n > budget) return n;
+  }
+  return n;
+};
+export async function exportBackup(db, { budgetBytes = Infinity } = {}) {
   const r = await run(db, ['meta', ...PORTABLE], async (tx) => {
     const st = await req(tx.objectStore('meta').get('state')); const data = {};
+    if (Number.isFinite(budgetBytes) && (await sizePass(tx, budgetBytes)) > budgetBytes) return { over: true }; // 予算超過は読み込み前に中止（完成フッターも出さない）
     for (const s of PORTABLE) data[s] = await req(tx.objectStore(s).getAll());
     return { st, data };
   }, { mode: 'readonly' });
   if (!r.ok) return { ok: false, code: r.code };
+  if (r.value.over) return { ok: false, code: 'over_budget' };
   const { st, data } = r.value;
   const counts = {}; const lines = [];
   for (const s of PORTABLE) { const rows = data[s].slice().sort((a, b) => (keyOf(s, a) < keyOf(s, b) ? -1 : keyOf(s, a) > keyOf(s, b) ? 1 : 0)); counts[s] = rows.length; for (const v of rows) lines.push(JSON.stringify({ type: 'rec', store: s, value: v })); }

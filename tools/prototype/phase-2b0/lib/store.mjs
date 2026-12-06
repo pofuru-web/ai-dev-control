@@ -75,7 +75,7 @@ export class Repo {
 
   // ---- 管理データ（v0.1 の 4 エンティティ）。managedRevision（全体の楽観的排他）と epoch を検査する
   async putEntity(kind, obj) {
-    return this.#managed([kind, 'documents', 'tasks', 'projects', 'agents', 'workSessions'], async (tx, st) => {
+    return this.#managed([kind, 'documents', 'tasks', 'projects', 'agents', 'workSessions'], async (tx) => {
       await req(os(tx, kind).put(obj)); return obj.id;
     });
   }

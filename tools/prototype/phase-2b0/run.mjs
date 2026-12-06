@@ -42,7 +42,7 @@ async function main() {
   const browser = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ['--no-sandbox'] });
   const ctxs = [];
   const env = {
-    A, B, V1, browser, hasV1: fs.existsSync(distDir),
+    A, B, V1, browser, chromium, exe: fs.existsSync(exe) ? exe : undefined, hasV1: fs.existsSync(distDir), pageUrl: (o) => o + '/tools/prototype/phase-2b0/page/index.html',
     async ctx() { const c = await browser.newContext(); ctxs.push(c); return c; }, // 毎回新しい一時コンテキスト（既存プロファイルは使わない）
     async page(c, origin = A) { const p = await c.newPage(); p.on('pageerror', (e) => (p.errs ??= []).push(String(e))); await p.goto(origin + '/tools/prototype/phase-2b0/page/index.html'); await p.waitForFunction(() => window.proto?.ready); return p; },
     uniq: () => 'db_' + Math.random().toString(36).slice(2, 10),
@@ -50,7 +50,7 @@ async function main() {
   await import('./tests-browser.mjs').then((m) => m.register({ test, assert, eq, Unverified }));
   for (const t of tests) {
     if (only.length && !only.some((o) => t.id.startsWith(o))) { results.push({ id: t.id, items: t.items, title: t.title, status: 'not_run', detail: 'filtered' }); continue; }
-    const t0 = Date.now(); let status = 'pass', detail = null;
+    const t0 = Date.now(); let status = 'pass', detail;
     try { detail = (await t.fn(env)) ?? null; } catch (e) { status = e instanceof Unverified ? 'unverified' : 'fail'; detail = e.message + (status === 'fail' ? '\n' + (e.stack ?? '').split('\n').slice(1, 3).join('\n') : ''); }
     results.push({ id: t.id, items: t.items, title: t.title, status, detail, ms: Date.now() - t0 });
     console.log(`${status.toUpperCase().padEnd(10)} ${t.id} ${t.title}${status !== 'pass' ? '\n    ' + String(detail).slice(0, 400) : ''}`);

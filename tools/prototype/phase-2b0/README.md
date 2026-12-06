@@ -1,0 +1,22 @@
+# Phase 2B-0 保存基盤 技術試作（使い捨て・製品コードではない）
+
+合成データのみ。実データ・既存ブラウザプロファイルには触れない（毎回、新しい一時コンテキスト）。製品の `src`・依存は変更しない。
+
+## 構成
+- `lib/canonical.mjs, strict-json.mjs` 正準化・厳密 JSON／`lib/approval.mjs` 承認の畳み込み／`lib/merge3.mjs` 再移行の比較／`lib/m2.mjs` 印
+- `lib/store.mjs` IndexedDB 保存層（epoch・managedRevision・changeSeq・draftSeq・opResults・墓標）
+- `lib/backup.mjs` NDJSON バックアップ・復元（リース・確認時の変更番号・隔離領域）／`lib/migrate.mjs` v0.1 取り込みと互換ファイル生成
+- `page/index.html` 検証ページ（`window.proto`）、`run.mjs` ランナー、`tests-browser.mjs` ブラウザ試験、`tests/pure.test.mjs` 純粋ロジック試験
+- `results/chromium.json` 結果（pass/fail/unverified/not_run を試験ごとに記録）
+
+## 実行（Chromium。ルートで実施）
+```bash
+npm run build   # 実 v0.1.0 の dist が必要（製品 src は v0.1 以降無変更）。V1〜V4・G1・G2 が使う
+node --test tools/prototype/phase-2b0/tests/pure.test.mjs
+PW_CHROMIUM_PATH=/opt/pw-browsers/chromium node tools/prototype/phase-2b0/run.mjs          # 全試験
+PW_CHROMIUM_PATH=/opt/pw-browsers/chromium node tools/prototype/phase-2b0/run.mjs C1 L1    # ID 前方一致で絞る（結果は partial.json）
+```
+容量試験（`C1`）は root で `mount -t tmpfs` を使う。マウントできない環境では `unverified` になる。終了コード: fail があれば 1。
+
+## 他ブラウザ（未実施。家主の手動手順）
+Firefox・WebKit・Safari・iPhone はこのコンテナでは実行していない。`page/index.html` は静的ファイルなので、ルートを静的サーバで配信し、そのブラウザで開いて DevTools から `await proto.h.mk('x')` などを呼ぶか、`run.mjs` の試験を移植する。**結果の貼り付けは合成データのみ**。未検証のブラウザは「対応」と書かない。

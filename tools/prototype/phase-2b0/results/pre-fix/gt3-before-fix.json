@@ -2,32 +2,22 @@
   "phase": "2B-0",
   "browser": "chromium",
   "version": "153.0.8010.12",
-  "generatedAt": "2026-12-07T01:41:02.307Z",
+  "generatedAt": "2026-12-07T01:49:12.627Z",
   "summary": {
-    "pass": 1,
-    "fail": 5,
+    "pass": 2,
+    "fail": 2,
     "unverified": 0,
-    "not_run": 21
+    "not_run": 33
   },
   "waits": {
-    "count": 3,
-    "plannedMs": 650,
-    "measuredMs": 654,
+    "count": 1,
+    "plannedMs": 120,
+    "measuredMs": 121,
     "entries": [
       {
-        "why": "",
-        "plannedMs": 150,
-        "measuredMs": 152
-      },
-      {
-        "why": "",
-        "plannedMs": 250,
-        "measuredMs": 250
-      },
-      {
-        "why": "",
-        "plannedMs": 250,
-        "measuredMs": 252
+        "why": "GT3d demonstration",
+        "plannedMs": 120,
+        "measuredMs": 121
       }
     ]
   },
@@ -157,24 +147,8 @@
         5
       ],
       "title": "移行: 実 v0.1 の JSON を別オリジンへ取り込み。重複取り込み冪等・中断2種で痕跡なし・別スナップショットは差分付きで停止",
-      "status": "pass",
-      "detail": {
-        "importedCounts": {
-          "projects": 1,
-          "agents": 1,
-          "tasks": 0,
-          "workSessions": 0
-        },
-        "diff": {
-          "added": [
-            "d11c7a56-03f6-4982-a997-2d3fb8c42895"
-          ],
-          "removed": [],
-          "changed": []
-        },
-        "note": "再移行の三者比較による自動統合は別機能（merge3 は Node の純粋試験のみ。ブラウザ・実データ経由の結合試験は未実施）"
-      },
-      "ms": 2619
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "G2",
@@ -264,9 +238,8 @@
         6
       ],
       "title": "Gate1/B0R-01: トランザクション待機中にリースが期限切れになった復元はコミットされない（順序制御の反証）",
-      "status": "fail",
-      "detail": "expired-while-waiting restore must not commit: {\"code\":null,\"ok\":true,\"epoch\":1,\"docsAfter\":2}: expected [false,\"lease_lost\",0] got [true,null,1]\n    at eq (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/run.mjs:22:85)\n    at Object.fn (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/tests-gates.mjs:28:5)",
-      "ms": 305
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "GT1b",
@@ -274,9 +247,8 @@
         6
       ],
       "title": "Gate1/B0R-02: 同名の隔離領域への並行復元で成功は最大 1 件",
-      "status": "fail",
-      "detail": "assertion failed: at most one winner: [\"ok\",\"ok\",\"ok\"]\n    at assert (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/run.mjs:21:49)\n    at Object.fn (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/tests-gates.mjs:38:5)",
-      "ms": 188
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "GT1c",
@@ -284,9 +256,8 @@
         6
       ],
       "title": "Gate1/B0R-02: 敗者の失敗・終了・後処理は勝者のデータを変更しない／失敗した作成者だけが自分の領域を片付ける",
-      "status": "fail",
-      "detail": "creator cleans only its own area: {\"winner\":true,\"loserCode\":\"target_exists\",\"unchanged\":true,\"leftover\":true,\"retry\":false}: expected [\"injected_after_puts\",false,true] got [null,true,false]\n    at eq (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/run.mjs:22:85)\n    at Object.fn (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/tests-gates.mjs:56:5)",
-      "ms": 245
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "GT1d",
@@ -294,9 +265,8 @@
         6
       ],
       "title": "Gate1/B0R-01: 確認時の epoch・changeSeq・draftSeq は必須（欠落・型違いは書き込み前に拒否）",
-      "status": "fail",
-      "detail": "confirmation tuple: expected {\"none\":\"confirmation_required\",\"noEpoch\":\"confirmation_required\",\"noDraftSeq\":\"confirmation_required\",\"strSeq\":\"confirmation_required\",\"wrongEpoch\":\"changed_since_confirmation\",\"stateIntact\":true} got {\"none\":\"TypeError\",\"noEpoch\":\"ACCEPTED\",\"noDraftSeq\":\"stale_epoch\",\"strSeq\":\"stale_epoch\",\"wrongEpoch\":\"stale_epoch\",\"stateIntact\":false}\n    at eq (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/run.mjs:22:85)\n    at Object.fn (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/tests-gates.mjs:70:5)",
-      "ms": 209
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "GT1e",
@@ -305,9 +275,169 @@
         12
       ],
       "title": "Gate1: 失効後の通常保存は再開でき、失効した復元フラグは回収される（下書きは復元中も保存でき、確認後の下書きは復元を拒否させる）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2a",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-03: 他文書から参照される文書の完全削除は既定で拒否され全ストア不変。許可した場合は墓標に参照元が残り整合",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2b",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-04: 不正な墓標・リンク・承認イベントを含むバックアップは、ダイジェストが整合していても拒否（意味上の整合性検査。ハッシュ一致とは別）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2c",
+      "items": [
+        8,
+        9
+      ],
+      "title": "Gate2: 正常な文書・改訂版・承認・リンク・墓標のバックアップ往復で全可搬ストアの値が一致。仕様上の変化（世代・採番・復元イベント）は別に検証",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2d",
+      "items": [
+        3,
+        8
+      ],
+      "title": "Gate2/B0R-05: 不正な旧版入力は書き込み前に拒否（schemaVersion・型・ID・所属・参照）。旧版の実パーサと判定が一致",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2e",
+      "items": [
+        4
+      ],
+      "title": "Gate2/R-b: 互換ファイルは旧版の許可項目だけを出力し、旧版の実パーサ（メモリ上）が受理する。旧版の保存領域には何も書かない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2f",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-05: 操作 ID を種別・入力指紋・世代に結び付ける（同一再試行は二重作成なし／入力違い・種別違いは拒否／照会は新規操作と別／古い世代は新世代を変更しない）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3a",
+      "items": [
+        7
+      ],
+      "title": "Gate3/B0R-08: クォータ上書き（CDP）で書き込みを失敗させ、失敗直前・直後の全ストアが一致。適用した制限・使用量・ホスト空き容量を記録。例外種別を区別（制限が適用できなければ未検証）",
+      "status": "pass",
+      "detail": {
+        "method": "CDP Storage.overrideQuotaForOrigin（権限昇格・システム設定変更なし）",
+        "control": {
+          "written": 20
+        },
+        "limits": [
+          {
+            "limitMiB": 8,
+            "requestedQuotaBytes": 8388608,
+            "estimateQuotaAfterOverride": 4294967296,
+            "defaultQuotaBytes": 4294967296,
+            "hostFreeBytes": 31150391296,
+            "committed": 8,
+            "failure": {
+              "code": "QuotaExceededError",
+              "errName": "QuotaExceededError"
+            },
+            "sameAfter": true,
+            "failedOp": "q8",
+            "failedOpRecorded": false,
+            "problems": 0,
+            "usage": 9105408
+          },
+          {
+            "limitMiB": 16,
+            "requestedQuotaBytes": 16777216,
+            "estimateQuotaAfterOverride": 3221225472,
+            "defaultQuotaBytes": 3221225472,
+            "hostFreeBytes": 31143481344,
+            "committed": 16,
+            "failure": {
+              "code": "QuotaExceededError",
+              "errName": "QuotaExceededError"
+            },
+            "sameAfter": true,
+            "failedOp": "q16",
+            "failedOpRecorded": false,
+            "problems": 0,
+            "usage": 17133568
+          },
+          {
+            "limitMiB": 32,
+            "requestedQuotaBytes": 33554432,
+            "estimateQuotaAfterOverride": 3221225472,
+            "defaultQuotaBytes": 3221225472,
+            "hostFreeBytes": 31121039360,
+            "committed": 33,
+            "failure": {
+              "code": "QuotaExceededError",
+              "errName": "QuotaExceededError"
+            },
+            "sameAfter": true,
+            "failedOp": "q33",
+            "failedOpRecorded": false,
+            "problems": 0,
+            "usage": 34193408
+          }
+        ],
+        "notApplied": "実ディスクの枯渇（ENOSPC）は再現していない（tmpfs の mount は特権操作のため使用しない）。電源断・OS 強制終了は未検証"
+      },
+      "ms": 11724
+    },
+    {
+      "id": "GT3b",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-07: V8 ヒープ 128MiB で予算直下は完了、予算直上は既存 DB の変更前に拒否（書き出し・取り込み・復元）。バイト数で判定",
       "status": "fail",
-      "detail": "policy: expected {\"duringRestoreNormal\":\"restore_in_progress\",\"duringRestoreDraft\":true,\"staleApply\":\"changed_since_confirmation\",\"afterExpiryNormal\":true,\"flagReclaimed\":true} got {\"duringRestoreNormal\":\"restore_in_progress\",\"duringRestoreDraft\":true,\"staleApply\":\"changed_since_confirmation\",\"afterExpiryNormal\":true,\"flagReclaimed\":false}\n    at eq (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/run.mjs:22:85)\n    at Object.fn (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/tests-gates.mjs:85:5)",
-      "ms": 185
+      "detail": "page.evaluate: Target crashed \n    at Object.fn (/tmp/claude-0/-home-user-ai-dev-control/4726905f-c8ca-514b-817e-8aadce2aeda8/scratchpad/prefix/tools/prototype/phase-2b0/tests-gates.mjs:274:28)\n    at async main (/tmp/claude-0/-home-user-ai-dev-control/4726905f-c8ca-514b-817e-8aadce2aeda8/scratchpad/prefix/tools/prototype/phase-2b0/run.mjs:87:21)",
+      "ms": 2907
+    },
+    {
+      "id": "GT3c",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-07: 取消・例外後に既存データが保全される（検証中の取消・復元トランザクション中の取消・書き出しの取消）",
+      "status": "fail",
+      "detail": "page.evaluate: TypeError: backup.validateBackupBytes is not a function\n    at eval (eval at evaluate (:370:30), <anonymous>:6:166)\n    at async <anonymous>:381:23\n    at eval (eval at evaluate (:370:30), <anonymous>:6:166)\n    at async <anonymous>:381:23",
+      "ms": 1721
+    },
+    {
+      "id": "GT3d",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-08: 不明な試験名・0 件実行は失敗（終了コード 3）。待機は予定と実測を区別して記録する",
+      "status": "pass",
+      "detail": {
+        "lastWait": {
+          "why": "GT3d demonstration",
+          "plannedMs": 120,
+          "measuredMs": 121
+        }
+      },
+      "ms": 581
     }
   ]
 }

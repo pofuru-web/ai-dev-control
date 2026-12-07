@@ -13,25 +13,33 @@ export const PORTABLE = ['projects', 'agents', 'tasks', 'workSessions', 'counter
 const KP = { counters: 'key', revisions: ['docId', 'revNo'], opResults: 'opId' };
 const keyOf = (s, v) => { const kp = KP[s] ?? 'id'; return Array.isArray(kp) ? kp.map((k) => v[k]).join('\u0000') : v[kp]; };
 export const LIMITS = { maxBytes: 512 * 1024 * 1024, maxLine: 8 * 1024 * 1024, maxLines: 2_000_000 };
+/** メモリ予算モデル（試作の仮定。2B-0C の実測で保守側に検証する）。単位はすべて UTF-8 バイト数（文字列長ではない）。
+ *  ピークの目安 = 係数 × 入力の UTF-8 バイト数。export: 読み出したレコード＋NDJSON 行配列＋結合文字列で約 3 倍。
+ *  import/復元: バイト列＋復号文字列＋行配列＋解析済みオブジェクト＋IDB 書き込み時の複製で約 6 倍。係数は ASCII（最悪ケース）で測る。 */
+export const MEMORY_FACTORS = { export: 3, import: 6 };
+const utf8Len = (s) => new TextEncoder().encode(s).length;
 
 /** 先にカーソルで推定サイズだけを数える（レコードを保持しない＝メモリを使わない）。予算超過なら getAll せず中止する。 */
-const sizePass = async (tx, budget) => {
+const sizePass = async (tx, budget, signal) => {
   let n = 0;
   for (const s of PORTABLE) {
-    await new Promise((res, rej) => { const c = tx.objectStore(s).openCursor(); c.onerror = () => rej(c.error); c.onsuccess = () => { const cur = c.result; if (!cur) return res(); n += JSON.stringify(cur.value).length + 40; if (n > budget) return res(); cur.continue(); }; });
+    await new Promise((res, rej) => { const c = tx.objectStore(s).openCursor(); c.onerror = () => rej(c.error); c.onsuccess = () => { const cur = c.result; if (!cur) return res(); n += utf8Len(JSON.stringify(cur.value)) + 40; if (n > budget || signal?.aborted) return res(); cur.continue(); }; });
     if (n > budget) return n;
   }
   return n;
 };
-export async function exportBackup(db, { budgetBytes = Infinity } = {}) {
+export async function exportBackup(db, { budgetBytes = Infinity, signal = null } = {}) {
   const r = await run(db, ['meta', ...PORTABLE], async (tx) => {
     const st = await req(tx.objectStore('meta').get('state')); const data = {};
-    if (Number.isFinite(budgetBytes) && (await sizePass(tx, budgetBytes)) > budgetBytes) return { over: true }; // 予算超過は読み込み前に中止（完成フッターも出さない）
+    // 予算超過・取消は読み込み前に中止（完成フッターも出さない）。予算は「推定 UTF-8 バイト × export 係数」で判定する。
+    if (Number.isFinite(budgetBytes) && (await sizePass(tx, budgetBytes / MEMORY_FACTORS.export, signal)) * MEMORY_FACTORS.export > budgetBytes) return { over: true };
+    if (signal?.aborted) return { cancelled: true };
     for (const s of PORTABLE) data[s] = await req(tx.objectStore(s).getAll());
     return { st, data };
   }, { mode: 'readonly' });
   if (!r.ok) return { ok: false, code: r.code };
   if (r.value.over) return { ok: false, code: 'over_budget' };
+  if (r.value.cancelled) return { ok: false, code: 'cancelled' };
   const { st, data } = r.value;
   const counts = {}; const lines = [];
   for (const s of PORTABLE) { const rows = data[s].slice().sort((a, b) => (keyOf(s, a) < keyOf(s, b) ? -1 : keyOf(s, a) > keyOf(s, b) ? 1 : 0)); counts[s] = rows.length; for (const v of rows) lines.push(JSON.stringify({ type: 'rec', store: s, value: v })); }
@@ -41,8 +49,20 @@ export async function exportBackup(db, { budgetBytes = Infinity } = {}) {
   return { ok: true, text: body + JSON.stringify({ type: 'footer', complete: true, counts, sha256: digest }) + '\n', snapshot: { epoch: st.epoch, changeSeq: st.changeSeq, draftSeq: st.draftSeq } };
 }
 
+/** バイト列の入力（ファイル）用。復号の「前」に UTF-8 バイト数でサイズ・予算を検査し、不正な UTF-8 は fatal 復号で拒否する。
+ *  文字列長ではなくバイト数で判定する（日本語は 1 文字 3 バイト・UTF-16 では 1 単位）。取消は復号・解析の前と、行解析の区切りで確認する。 */
+export async function validateBackupBytes(bytes, limits = LIMITS, { budgetBytes = Infinity, signal = null } = {}) {
+  const fail = (code, detail) => ({ ok: false, code, detail });
+  if (!(bytes instanceof Uint8Array)) return fail('not_bytes');
+  if (bytes.length > limits.maxBytes) return fail('too_large');
+  if (bytes.length * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // 全体を展開する前に拒否
+  if (signal?.aborted) return fail('cancelled');
+  let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return fail('invalid_utf8'); }
+  return validateBackup(text, limits, { signal });
+}
+
 /** 検証のみ（書き込まない）。成功すると { ok, header, data }。 */
-export async function validateBackup(text, limits = LIMITS) {
+export async function validateBackup(text, limits = LIMITS, { signal = null } = {}) {
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (typeof text !== 'string') return fail('not_text');
   if (new Blob([text]).size > limits.maxBytes) return fail('too_large'); // UTF-8 バイト数。不正 UTF-8 の検出は、ファイルを読む境界の TextDecoder(fatal) で行う（U+FFFD は正当な利用者文字として許す）
@@ -52,7 +72,11 @@ export async function validateBackup(text, limits = LIMITS) {
   if (raw.some((l) => l.length > limits.maxLine)) return fail('line_too_large');
   if (raw.length < 2) return fail('truncated');
   let header, footer; const recs = [];
-  try { header = parseStrictJson(raw[0]); footer = parseStrictJson(raw.at(-1)); for (const l of raw.slice(1, -1)) recs.push(parseStrictJson(l)); } catch (e) { return fail('bad_json', e.message); }
+  try {
+    header = parseStrictJson(raw[0]); footer = parseStrictJson(raw.at(-1));
+    for (let i = 1; i < raw.length - 1; i++) { recs.push(parseStrictJson(raw[i])); if (i % 500 === 0) { await new Promise((r) => setTimeout(r)); if (signal?.aborted) return fail('cancelled'); } } // 区切りごとに取消を確認
+  } catch (e) { return fail('bad_json', e.message); }
+  if (signal?.aborted) return fail('cancelled');
   if (header.type !== 'header' || header.format !== 'adc-backup') return fail('bad_header');
   if (header.formatVersion !== 3 || header.schemaVersion !== 3 || header.hashVersion !== 1) return fail('unknown_version');
   if (JSON.stringify(header.stores) !== JSON.stringify(PORTABLE)) return fail('unknown_or_missing_store');

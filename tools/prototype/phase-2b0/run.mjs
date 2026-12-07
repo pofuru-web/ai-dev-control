@@ -57,6 +57,11 @@ const results = [];
 const waits = [];
 
 async function main() {
+  for (const f of ['./tests-browser.mjs', './tests-gates.mjs']) await import(f).then((m) => m.register({ test, assert, eq, Unverified }));
+  // 不明な試験名・0 件実行は失敗（黙って成功にしない）
+  const unknown = only.filter((o) => !tests.some((t) => t.id.startsWith(o)));
+  if (unknown.length) { console.error('unknown test id/prefix:', unknown.join(',')); process.exit(3); }
+  if (!tests.length) { console.error('no tests registered'); process.exit(3); }
   try { legacyDir = buildLegacyOracle(); } catch (e) { console.error('legacy oracle unavailable:', e.message); }
   const servers = [await serve(ROOT, 4801), await serve(ROOT, 4802)];
   const distDir = path.join(ROOT, 'dist');
@@ -69,16 +74,12 @@ async function main() {
     A, B, V1, browser, chromium, exe: fs.existsSync(exe) ? exe : undefined, hasV1: fs.existsSync(distDir), pageUrl: (o) => o + '/tools/prototype/phase-2b0/page/index.html',
     async ctx() { const c = await browser.newContext(); ctxs.push(c); return c; }, // 毎回新しい一時コンテキスト（既存プロファイルは使わない）
     async page(c, origin = A) { const p = await c.newPage(); p.on('pageerror', (e) => (p.errs ??= []).push(String(e))); await p.goto(origin + '/tools/prototype/phase-2b0/page/index.html'); await p.waitForFunction(() => window.proto?.ready); return p; },
+    get waits() { return waits; },
     uniq: () => 'db_' + Math.random().toString(36).slice(2, 10),
     /** 待機は予定（planned）と実測（measured）を区別して記録する。固定待機は「条件待ちの代用」であり、完了の根拠にしない。 */
     async wait(page, ms, why = '') { const t0 = Date.now(); await page.waitForTimeout(ms); waits.push({ why, plannedMs: ms, measuredMs: Date.now() - t0 }); },
   };
   globalThis.__adcWait = env.wait;
-  for (const f of ['./tests-browser.mjs', './tests-gates.mjs']) await import(f).then((m) => m.register({ test, assert, eq, Unverified }));
-  // 不明な試験名・0 件実行は失敗（黙って成功にしない）
-  const unknown = only.filter((o) => !tests.some((t) => t.id.startsWith(o)));
-  if (unknown.length) { console.error('unknown test id/prefix:', unknown.join(',')); process.exit(3); }
-  if (!tests.length) { console.error('no tests registered'); process.exit(3); }
   for (const t of tests) {
     if (only.length && !only.some((o) => t.id.startsWith(o))) { results.push({ id: t.id, items: t.items, title: t.title, status: 'not_run', detail: 'filtered' }); continue; }
     if (DEFERRED[t.id]) { results.push({ id: t.id, items: t.items, title: t.title, status: 'not_run', detail: 'deferred: ' + DEFERRED[t.id] }); console.log(`NOT_RUN    ${t.id} (${DEFERRED[t.id]})`); continue; }
@@ -94,6 +95,13 @@ async function main() {
   if (!results.some((r) => r.status !== 'not_run')) { console.error('0 tests executed'); process.exit(3); }
   fs.writeFileSync(file, JSON.stringify({ phase: '2B-0', browser: 'chromium', version: browser.version?.(), generatedAt: new Date().toISOString(), summary: sum, waits: { count: waits.length, plannedMs: waits.reduce((a, w) => a + w.plannedMs, 0), measuredMs: waits.reduce((a, w) => a + w.measuredMs, 0), entries: waits }, results }, null, 2) + '\n');
   console.log(sum, '->', path.relative(ROOT, file));
+  // B0R-09: 報告書の件数表記は測定 JSON と一致させる（不一致は終了コード 4）。全件実行時のみ検査する。
+  if (!only.length) {
+    const docPath = path.join(ROOT, 'docs/v0.2/phase-2b0c-results.md'); const m = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8').match(/<!--counts:pass=(\d+) fail=(\d+) unverified=(\d+) not_run=(\d+) total=(\d+)-->/) : null;
+    const got = [sum.pass, sum.fail, sum.unverified, sum.not_run, results.length];
+    if (m && JSON.stringify(m.slice(1).map(Number)) !== JSON.stringify(got)) { console.error('report counts differ from measurement JSON:', m.slice(1).join(','), 'vs', got.join(',')); process.exit(4); }
+    if (!m) console.error('note: no counts marker in docs/v0.2/phase-2b0c-results.md');
+  }
   process.exit(sum.fail ? 1 : 0);
 }
 main().catch((e) => { console.error(e); process.exit(2); });

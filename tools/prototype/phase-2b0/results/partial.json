@@ -2,12 +2,12 @@
   "phase": "2B-0",
   "browser": "chromium",
   "version": "153.0.8010.12",
-  "generatedAt": "2026-12-07T01:45:57.716Z",
+  "generatedAt": "2026-12-07T01:50:33.555Z",
   "summary": {
-    "pass": 6,
+    "pass": 1,
     "fail": 0,
     "unverified": 0,
-    "not_run": 27
+    "not_run": 37
   },
   "waits": {
     "count": 0,
@@ -278,9 +278,8 @@
         9
       ],
       "title": "Gate2/B0R-03: 他文書から参照される文書の完全削除は既定で拒否され全ストア不変。許可した場合は墓標に参照元が残り整合",
-      "status": "pass",
-      "detail": null,
-      "ms": 241
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "GT2b",
@@ -288,9 +287,8 @@
         9
       ],
       "title": "Gate2/B0R-04: 不正な墓標・リンク・承認イベントを含むバックアップは、ダイジェストが整合していても拒否（意味上の整合性検査。ハッシュ一致とは別）",
-      "status": "pass",
-      "detail": null,
-      "ms": 229
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "GT2c",
@@ -299,9 +297,8 @@
         9
       ],
       "title": "Gate2: 正常な文書・改訂版・承認・リンク・墓標のバックアップ往復で全可搬ストアの値が一致。仕様上の変化（世代・採番・復元イベント）は別に検証",
-      "status": "pass",
-      "detail": null,
-      "ms": 320
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "GT2d",
@@ -310,9 +307,8 @@
         8
       ],
       "title": "Gate2/B0R-05: 不正な旧版入力は書き込み前に拒否（schemaVersion・型・ID・所属・参照）。旧版の実パーサと判定が一致",
-      "status": "pass",
-      "detail": null,
-      "ms": 197
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "GT2e",
@@ -320,9 +316,8 @@
         4
       ],
       "title": "Gate2/R-b: 互換ファイルは旧版の許可項目だけを出力し、旧版の実パーサ（メモリ上）が受理する。旧版の保存領域には何も書かない",
-      "status": "pass",
-      "detail": null,
-      "ms": 218
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "GT2f",
@@ -330,9 +325,60 @@
         9
       ],
       "title": "Gate2/B0R-05: 操作 ID を種別・入力指紋・世代に結び付ける（同一再試行は二重作成なし／入力違い・種別違いは拒否／照会は新規操作と別／古い世代は新世代を変更しない）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2g",
+      "items": [
+        9
+      ],
+      "title": "Gate2: 承認と取り消しの別タブ競合（どの順序でも整合）、リンク行・承認行の直接改変の検出",
       "status": "pass",
-      "detail": null,
-      "ms": 239
+      "detail": {
+        "raceResults": [
+          "ok",
+          "ok"
+        ],
+        "note": "悪意ある全データ（版・承認・リンクを整合的に）書き換える攻撃は対象外"
+      },
+      "ms": 321
+    },
+    {
+      "id": "GT3a",
+      "items": [
+        7
+      ],
+      "title": "Gate3/B0R-08: クォータ上書き（CDP）で書き込みを失敗させ、失敗直前・直後の全ストアが一致。適用した制限・使用量・ホスト空き容量を記録。例外種別を区別（制限が適用できなければ未検証）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3b",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-07: V8 ヒープ 128MiB で予算直下は完了、予算直上は既存 DB の変更前に拒否（書き出し・取り込み・復元）。バイト数で判定",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3c",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-07: 取消・例外後に既存データが保全される（検証中の取消・復元トランザクション中の取消・書き出しの取消）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3d",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-08: 不明な試験名・0 件実行は失敗（終了コード 3）。待機は予定と実測を区別して記録する",
+      "status": "not_run",
+      "detail": "filtered"
     }
   ]
 }

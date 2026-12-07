@@ -1,0 +1,374 @@
+{
+  "phase": "2B-0",
+  "browser": "chromium",
+  "version": "153.0.8010.12",
+  "generatedAt": "2026-12-07T01:48:54.587Z",
+  "summary": {
+    "pass": 1,
+    "fail": 5,
+    "unverified": 0,
+    "not_run": 31
+  },
+  "waits": {
+    "count": 0,
+    "plannedMs": 0,
+    "measuredMs": 0,
+    "entries": []
+  },
+  "results": [
+    {
+      "id": "H1",
+      "items": [
+        11
+      ],
+      "title": "ハッシュ: 正常16件と、オブジェクト入力の拒否ベクトルを Chromium で検証（rawJson の重複キーは Node 側）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "S1",
+      "items": [
+        3,
+        7,
+        9
+      ],
+      "title": "保存: 文書作成・版・リンク・承認の往復と整合性検査",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "S2",
+      "items": [
+        3,
+        7
+      ],
+      "title": "原子性: 明示 abort（リンク先なし）・不正入力の拒否で全ストア不変。同一 opId の再試行は二重作成しない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "S3",
+      "items": [
+        3,
+        7
+      ],
+      "title": "タブ終了: 作成要求を連打中にページを閉じ、再オープン後に全ストアが整合（完了分は全体で存在、未完了分は痕跡なし）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "A1",
+      "items": [
+        9
+      ],
+      "title": "承認: 二重承認・二重取消・存在しない参照・時計逆行・再承認、改変の検出、2タブの同時承認",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "M1",
+      "items": [
+        6,
+        12
+      ],
+      "title": "複数タブ: managedRevision の競合・古い epoch・遅延下書き保存の拒否・opId 結果確認・完全削除での下書き終了",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "B1",
+      "items": [
+        8
+      ],
+      "title": "バックアップ: 往復（別コンテキストへ復元）・墓標/承認/採番/下書きの保持・異常入力15種を、種別ごとに期待する拒否コードで検証",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "B2",
+      "items": [
+        6,
+        8,
+        12
+      ],
+      "title": "復元: リース・確認後の他タブ保存・古い epoch・期限切れ・旧所有者の解除・復元中の通常保存拒否",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "R1",
+      "items": [
+        8
+      ],
+      "title": "Q-04: 破損 DB は残したまま、正常バックアップを新しい隔離領域へ復元（破損 DB の中身は不変）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "V1",
+      "items": [
+        1,
+        2,
+        13
+      ],
+      "title": "実 v0.1: M2 の印で通常保存が拒否され旧本体が不変。印は原値へ戻せる。対照（印なし）では保存できる",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "V2",
+      "items": [
+        1,
+        13
+      ],
+      "title": "実 v0.1: 印がある状態で「復元」を最後（確認ボタン）まで実行しても旧本体が変わらない。印なしの対照では同じ手順で復元できる。「空で開始」は破損時のみ表示のため対象外",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "V3",
+      "items": [
+        1
+      ],
+      "title": "Q-01: 古いタブ由来の JSON は「ファイルとして完全」でも最新ではない（実 v0.1 の別タブで追加後、古いタブから書き出し）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "G1",
+      "items": [
+        3,
+        5
+      ],
+      "title": "移行: 実 v0.1 の JSON を別オリジンへ取り込み。重複取り込み冪等・中断2種で痕跡なし・別スナップショットは差分付きで停止",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "G2",
+      "items": [
+        4
+      ],
+      "title": "R-b: 互換ファイルを生成し、実 v0.1 の画面の復元で受理される（生成と検証のみ。使用中の旧版データには適用しない）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "C1",
+      "items": [
+        7
+      ],
+      "title": "容量: 複数の制限（12/24/48MiB の tmpfs 上の一時プロファイル）と無制限の対照群で、失敗種別（QuotaExceededError か否か）を記録。失敗後も全ストア整合・入力保持",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "L1",
+      "items": [
+        10
+      ],
+      "title": "メモリ: 上限超過の取り込み拒否（書き込み前）と、V8 ヒープ上限 64MiB で予算超過の書き出しが制御された形で中止される",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "W1",
+      "items": [
+        12
+      ],
+      "title": "API 利用可否: Web Locks・BroadcastChannel・storage.persist/estimate・crypto.subtle・isWellFormed を記録（正しさは state 検査で担保し、これらに依存しない）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "F2",
+      "items": [
+        2
+      ],
+      "title": "M2: 設置・解除の各境界で処理が中断（例外）しても、原値が保全され再実行で収束する（Node・疑似 localStorage。実ブラウザではなく手順の論理検証）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "B3",
+      "items": [
+        8
+      ],
+      "title": "バックアップの規模: 小・中(UTF-8 換算 約15MB)・大(同 約60MB)の書き出し・検証・隔離領域への復元の成否と所要時間",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "A2",
+      "items": [
+        9
+      ],
+      "title": "参照保護: 文書が参照するプロジェクト・タスク・担当者の削除と、存在しない参照を持つ管理データの保存は拒否され、整合性が保たれる",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "V4",
+      "items": [
+        13
+      ],
+      "title": "実 v0.1: 控え（:prev）が壊れた JSON のとき、通常保存の挙動を記録（印なしの対照）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "B4",
+      "items": [
+        8,
+        9
+      ],
+      "title": "復元: 古いバックアップの復元で文書番号を巻き戻さない（高水位統合）・U+FFFD を含む本文の往復・孤立した承認の検出",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1a",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-01: トランザクション待機中にリースが期限切れになった復元はコミットされない（順序制御の反証）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1b",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-02: 同名の隔離領域への並行復元で成功は最大 1 件",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1c",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-02: 敗者の失敗・終了・後処理は勝者のデータを変更しない／失敗した作成者だけが自分の領域を片付ける",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1d",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-01: 確認時の epoch・changeSeq・draftSeq は必須（欠落・型違いは書き込み前に拒否）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1e",
+      "items": [
+        6,
+        12
+      ],
+      "title": "Gate1: 失効後の通常保存は再開でき、失効した復元フラグは回収される（下書きは復元中も保存でき、確認後の下書きは復元を拒否させる）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2a",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-03: 他文書から参照される文書の完全削除は既定で拒否され全ストア不変。許可した場合は墓標に参照元が残り整合",
+      "status": "fail",
+      "detail": "referenced delete refused, nothing changed (force does not bypass references): expected [\"referenced_by_links\",\"referenced_by_links\",true] got [null,\"doc_missing\",false]\n    at eq (file:///tmp/claude-0/-home-user-ai-dev-control/4726905f-c8ca-514b-817e-8aadce2aeda8/scratchpad/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/claude-0/-home-user-ai-dev-control/4726905f-c8ca-514b-817e-8aadce2aeda8/scratchpad/prefix/tools/prototype/phase-2b0/tests-gates.mjs:116:5)",
+      "ms": 257
+    },
+    {
+      "id": "GT2b",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-04: 不正な墓標・リンク・承認イベントを含むバックアップは、ダイジェストが整合していても拒否（意味上の整合性検査。ハッシュ一致とは別）",
+      "status": "fail",
+      "detail": "page.evaluate: TypeError: Cannot read properties of undefined (reading '0')\n    at eval (eval at evaluate (:370:30), <anonymous>:8:95)\n    at eval (eval at evaluate (:370:30), <anonymous>:6:173)\n    at window.__redig (eval at evaluate (:370:30), <anonymous>:1:136)\n    at eval (eval at evaluate (:370:30), <anonymous>:15:78)\n    at async <anonymous>:381:23\n    at eval (eval at evaluate (:370:30), <anonymous>:8:95)\n    at eval (eval at evaluate (:370:30), <anonymous>:6:173)",
+      "ms": 230
+    },
+    {
+      "id": "GT2c",
+      "items": [
+        8,
+        9
+      ],
+      "title": "Gate2: 正常な文書・改訂版・承認・リンク・墓標のバックアップ往復で全可搬ストアの値が一致。仕様上の変化（世代・採番・復元イベント）は別に検証",
+      "status": "pass",
+      "detail": null,
+      "ms": 256
+    },
+    {
+      "id": "GT2d",
+      "items": [
+        3,
+        8
+      ],
+      "title": "Gate2/B0R-05: 不正な旧版入力は書き込み前に拒否（schemaVersion・型・ID・所属・参照）。旧版の実パーサと判定が一致",
+      "status": "fail",
+      "detail": "assertion failed: legacy oracle available\n    at assert (file:///tmp/claude-0/-home-user-ai-dev-control/4726905f-c8ca-514b-817e-8aadce2aeda8/scratchpad/prefix/tools/prototype/phase-2b0/run.mjs:22:49)\n    at Object.fn (file:///tmp/claude-0/-home-user-ai-dev-control/4726905f-c8ca-514b-817e-8aadce2aeda8/scratchpad/prefix/tools/prototype/phase-2b0/tests-gates.mjs:184:5)",
+      "ms": 167
+    },
+    {
+      "id": "GT2e",
+      "items": [
+        4
+      ],
+      "title": "Gate2/R-b: 互換ファイルは旧版の許可項目だけを出力し、旧版の実パーサ（メモリ上）が受理する。旧版の保存領域には何も書かない",
+      "status": "fail",
+      "detail": "page.evaluate: TypeError: Cannot read properties of undefined (reading 'parseBackup')\n    at eval (eval at evaluate (:370:30), <anonymous>:7:140)\n    at async <anonymous>:381:23\n    at eval (eval at evaluate (:370:30), <anonymous>:7:140)\n    at async <anonymous>:381:23",
+      "ms": 210
+    },
+    {
+      "id": "GT2f",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-05: 操作 ID を種別・入力指紋・世代に結び付ける（同一再試行は二重作成なし／入力違い・種別違いは拒否／照会は新規操作と別／古い世代は新世代を変更しない）",
+      "status": "fail",
+      "detail": "same opId with different input/kind is refused: expected [\"op_conflict\",\"op_conflict\",\"op_conflict\"] got [null,null,null]\n    at eq (file:///tmp/claude-0/-home-user-ai-dev-control/4726905f-c8ca-514b-817e-8aadce2aeda8/scratchpad/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/claude-0/-home-user-ai-dev-control/4726905f-c8ca-514b-817e-8aadce2aeda8/scratchpad/prefix/tools/prototype/phase-2b0/tests-gates.mjs:226:87)",
+      "ms": 275
+    },
+    {
+      "id": "GT3a",
+      "items": [
+        7
+      ],
+      "title": "Gate3/B0R-08: クォータ上書き（CDP）で書き込みを失敗させ、失敗直前・直後の全ストアが一致。適用した制限・使用量・ホスト空き容量を記録。例外種別を区別（制限が適用できなければ未検証）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3b",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-07: V8 ヒープ 128MiB で予算直下は完了、予算直上は既存 DB の変更前に拒否（書き出し・取り込み・復元）。バイト数で判定",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3c",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-07: 取消・例外後に既存データが保全される（検証中の取消・復元トランザクション中の取消・書き出しの取消）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3d",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-08: 不明な試験名・0 件実行は失敗（終了コード 3）。待機は予定と実測を区別して記録する",
+      "status": "not_run",
+      "detail": "filtered"
+    }
+  ]
+}

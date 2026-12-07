@@ -7,7 +7,8 @@
 - `lib/store.mjs` IndexedDB 保存層（epoch・managedRevision・changeSeq・draftSeq・opResults・墓標）
 - `lib/backup.mjs` NDJSON バックアップ・復元（リース・確認時の変更番号・隔離領域）／`lib/migrate.mjs` v0.1 取り込みと互換ファイル生成
 - `page/index.html` 検証ページ（`window.proto`）、`run.mjs` ランナー、`tests-browser.mjs` ブラウザ試験、`tests/pure.test.mjs` 純粋ロジック試験
-- `results/chromium.json` 結果（pass/fail/unverified/not_run を試験ごとに記録）
+- `tests-gates.mjs` Phase 2B-0C の Gate 1〜3 試験（`GT1*` 復元、`GT2*` 文書・履歴・旧版入力・操作 ID、`GT3*` 容量・メモリ・取消・runner）
+- `results/chromium.json`（前工程 2B-0）、`results/chromium-2b0c.json`（今回）、`results/pre-fix/`（修正前のコードに新試験を当てた結果）
 
 ## 実行（Chromium。ルートで実施）
 ```bash
@@ -16,7 +17,7 @@ node --test tools/prototype/phase-2b0/tests/pure.test.mjs
 PW_CHROMIUM_PATH=/opt/pw-browsers/chromium node tools/prototype/phase-2b0/run.mjs          # 全試験
 PW_CHROMIUM_PATH=/opt/pw-browsers/chromium node tools/prototype/phase-2b0/run.mjs C1 L1    # ID 前方一致で絞る（結果は partial.json）
 ```
-容量試験（`C1`）は root で `mount -t tmpfs` を使う。マウントできない環境では `unverified` になる。終了コード: fail があれば 1。
+Phase 2B-0C では特権操作を使わない（容量試験は CDP のクォータ上書き `GT3a`。前工程の tmpfs 方式 `C1`、旧版領域へ書く `G2`、M2 系 `V1/V2/V4/F2` は not_run）。旧版の検証は、`run.mjs` が `src/lib` の旧版パーサを読み取り専用で一時領域へ変換してメモリ上で呼ぶ。終了コード: fail があれば 1、不明な試験名・0 件実行は 3、報告書の件数マーカーと不一致は 4。
 
 ## 他ブラウザ（未実施。家主の手動手順）
 Firefox・WebKit・Safari・iPhone はこのコンテナでは実行していない。`page/index.html` は静的ファイルなので、ルートを静的サーバで配信し、そのブラウザで開いて DevTools から `await proto.h.mk('x')` などを呼ぶか、`run.mjs` の試験を移植する。**結果の貼り付けは合成データのみ**。未検証のブラウザは「対応」と書かない。

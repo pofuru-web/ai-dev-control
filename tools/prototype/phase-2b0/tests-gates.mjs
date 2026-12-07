@@ -1,6 +1,11 @@
 // Phase 2B-0C: Gate 1〜3 の追加試験。Codex の反証条件の再現（順序を制御した試験）を含む。合成データのみ。
 // 各試験は「修正前のコードで失敗し、修正後に成功する」ことを results/pre-fix/ に記録して確認する（pre: true の試験）。
-export function register({ test, assert, eq }) {
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+export function register({ test, assert, eq, Unverified }) {
   /** 共通: 健全な合成 DB と、そのバックアップ文字列を作る（ページ内） */
   const SETUP = `
     window.__mkBackup = async (db) => { const { h, backup } = window.proto; await h.mk(db); const repo = h.repo(db);
@@ -221,5 +226,125 @@ export function register({ test, assert, eq }) {
     eq(r.same, [true, true, true], 'same op + same input is replayed, one document'); eq([r.diffInput, r.diffKind, r.approveOtherTarget], ['op_conflict', 'op_conflict', 'op_conflict'], 'same opId with different input/kind is refused');
     eq([r.queryUnknown, r.queryKnown, r.queryDidNotWrite], [null, 'doc.create', true], 'lookup is read-only and distinct from new operations'); eq(r.approveReplay, [true, true], 'approve replay');
     eq([r.staleNew, r.staleDraft, r.staleDelete, r.staleReplay, r.staleUnchanged], ['stale_epoch', 'stale_epoch', 'stale_epoch', true, true], 'old-generation operations cannot change the new generation: ' + JSON.stringify(r));
+  });
+
+  test('GT2g', [9], 'Gate2: 承認と取り消しの別タブ競合（どの順序でも整合）、リンク行・承認行の直接改変の検出', async (env) => {
+    const c = await env.ctx(); const p1 = await env.page(c), p2 = await env.page(c); await p1.evaluate(SETUP + SNAP + ';0'); const db = env.uniq();
+    await p1.evaluate(async (db) => { const { h } = window.proto; await h.mk(db); await h.doc(h.repo(db), 'rc'); await h.repo(db).approve({ docId: 'doc_rc', revNo: 1, opId: 'ap0' }); }, db);
+    await p2.evaluate((db) => window.proto.h.mk(db, { seed: false }), db);
+    const both = await Promise.all([p1.evaluate((db) => window.proto.h.repo(db).revoke({ docId: 'doc_rc', revNo: 1, approvalId: 'ap_ap0', opId: 'rv1' }), db), p2.evaluate((db) => window.proto.h.repo(db).approve({ docId: 'doc_rc', revNo: 1, opId: 'ap2' }), db)]);
+    assert(both[0].ok, 'revoke of the active approval always succeeds: ' + JSON.stringify(both)); // 承認が先なら二重承認として拒否、取り消しが先なら再承認が成功。どちらも整合
+    const r = await p1.evaluate(async (db) => { const { h, store } = window.proto; const repo = h.repo(db); const o = { afterRace: (await repo.verifyAll()).map((x) => x.code) };
+      await h.doc(repo, 'rd'); await h.doc(repo, 'rd2', { links: [{ kind: 'related', targetDocId: 'doc_rd', targetRevNo: 1 }] }); await repo.approve({ docId: 'doc_rd', revNo: 1, opId: 'apd' });
+      await store.run(repo.db, ['links'], async (tx) => { const l = (await store.req(tx.objectStore('links').getAll())).find((x) => x.docId === 'doc_rd2'); l.targetRevNo = 7; await store.req(tx.objectStore('links').put(l)); });
+      o.linkTamper = (await repo.verifyAll()).map((x) => x.code);
+      await store.run(repo.db, ['links'], async (tx) => { const l = (await store.req(tx.objectStore('links').getAll())).find((x) => x.docId === 'doc_rd2'); l.targetRevNo = 1; await store.req(tx.objectStore('links').put(l)); });
+      await store.run(repo.db, ['approvals'], async (tx) => { const a = (await store.req(tx.objectStore('approvals').getAll())).find((x) => x.id === 'ap_apd'); a.contentHash = 'f'.repeat(64); await store.req(tx.objectStore('approvals').put(a)); });
+      o.approvalTamper = (await repo.verifyAll()).map((x) => x.code); return o; }, db);
+    eq(r.afterRace, [], 'consistent after racing approve/revoke'); assert(r.linkTamper.includes('link_target_rev_missing'), 'link row tamper detected: ' + r.linkTamper); assert(r.approvalTamper.includes('approval_hash_mismatch'), 'approval row tamper detected: ' + r.approvalTamper);
+    return { raceResults: both.map((x) => (x.ok ? 'ok' : x.code)), note: '悪意ある全データ（版・承認・リンクを整合的に）書き換える攻撃は対象外' };
+  });
+
+  // ---------------- Gate 3: 容量・メモリ不足 ----------------
+  const HEAP_MIB = 128; const BUDGET = HEAP_MIB * 1024 * 1024; // V8 ヒープ上限と同じ値を予算として使う（予算＝この試験でのブラウザ処理に許す最大ピークの仮定）
+  const SEEDER = `window.__seedMB = async (db, mb) => { const { h } = window.proto; await h.mk(db); const repo = h.repo(db); const rnd = () => { let s = ''; const a = new Uint8Array(65536); crypto.getRandomValues(a); for (let j = 0; j < a.length; j++) s += String.fromCharCode(33 + (a[j] % 90)); return s.repeat(8).slice(0, 500000); }; for (let i = 0; i < mb * 2; i++) { const x = await h.doc(repo, 'x' + i, { body: rnd() + i }); if (!x.ok) throw new Error('seed ' + x.code); } };`;
+
+  test('GT3a', [7], 'Gate3/B0R-08: クォータ上書き（CDP）で書き込みを失敗させ、失敗直前・直後の全ストアが一致。適用した制限・使用量・ホスト空き容量を記録。例外種別を区別（制限が適用できなければ未検証）', async (env) => {
+    const results = [];
+    for (const mib of [8, 16, 32]) {
+      const ctx = await env.ctx(); const page = await env.page(ctx); const cdp = await ctx.newCDPSession(page); const origin = new URL(page.url()).origin; const db = env.uniq();
+      await page.evaluate(SNAP);
+      const before = await page.evaluate(async () => (await navigator.storage.estimate()).quota);
+      await cdp.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: mib * 1024 * 1024 });
+      const applied = await page.evaluate(async () => (await navigator.storage.estimate()).quota);
+      const free = fs.statfsSync(os.tmpdir()); const hostFreeBytes = free.bavail * free.bsize;
+      const r = await page.evaluate(async (db) => {
+        const { h } = window.proto; await h.mk(db); const repo = h.repo(db); const o = { committed: 0, failure: null };
+        const rnd = (n) => { let s = ''; const a = new Uint8Array(65536); while (s.length < n) { crypto.getRandomValues(a); for (let j = 0; j < a.length; j++) s += String.fromCharCode(33 + (a[j] % 90)); } return s.slice(0, n); };
+        for (let i = 0; i < 80; i++) {
+          const pre = await window.__snap(db); const preHash = await window.proto.canon.sha256Hex(pre); const body = rnd(1_000_000); let x;
+          try { x = await h.doc(repo, 'q' + i, { body }); } catch (e) { o.failure = { thrown: e.name, message: e.message }; o.sameAfter = false; break; }
+          if (!x.ok) { const post = await window.__snap(db); o.failure = { code: x.code, errName: x.error?.name ?? null }; o.sameAfter = (await window.proto.canon.sha256Hex(post)) === preHash; o.failedOp = 'q' + i; o.failedOpRecorded = !!(await repo.opResult('q' + i)); break; }
+          o.committed++;
+        }
+        o.problems = (await repo.verifyAll()).length; o.usage = (await navigator.storage.estimate()).usage; return o;
+      }, db);
+      if (!r.failure) { results.push({ limitMiB: mib, unverified: `wrote ${r.committed} MB without failure under quota ${mib} MiB`, estimateQuota: applied }); continue; }
+      // estimate() が上書き値を反映しない場合があるため、制限の作用は「実際の失敗」で確認する（失敗が起きなければ未検証）。
+      if (r.committed * 1_000_000 > mib * 1024 * 1024 * 1.05) { results.push({ limitMiB: mib, unverified: `committed ${r.committed} MB exceeds the requested ${mib} MiB: override not effective`, estimateQuota: applied }); continue; }
+      results.push({ limitMiB: mib, requestedQuotaBytes: mib * 1024 * 1024, estimateQuotaAfterOverride: applied, defaultQuotaBytes: before, hostFreeBytes, ...r });
+    }
+    const control = await (async () => { const page = await env.page(await env.ctx()); const db = env.uniq(); return page.evaluate(async (db) => { const { h } = window.proto; await h.mk(db); let ok = 0; for (let i = 0; i < 20; i++) if ((await h.doc(h.repo(db), 'c' + i, { body: 'y'.repeat(1_000_000) + i })).ok) ok++; return ok; }, db); })();
+    eq(control, 20, 'control (no override) writes all 20 MB');
+    const bad = results.filter((r) => !r.unverified && !(r.failure.errName === 'QuotaExceededError' && r.sameAfter === true && r.problems === 0 && r.failedOpRecorded === false));
+    eq(bad, [], 'every applied limit must fail with QuotaExceededError, with identical stores before/after and no recorded op for the failed write (other exceptions are failures, not successes)');
+    const unver = results.filter((r) => r.unverified); if (unver.length) throw new Unverified(`${unver.length}/${results.length} 条件で制限を適用できなかった/失敗を再現できなかった: ${unver[0].unverified}`);
+    return { method: 'CDP Storage.overrideQuotaForOrigin（権限昇格・システム設定変更なし）', control: { written: control }, limits: results, notApplied: '実ディスクの枯渇（ENOSPC）は再現していない（tmpfs の mount は特権操作のため使用しない）。電源断・OS 強制終了は未検証' };
+  });
+
+  test('GT3b', [10], 'Gate3/B0R-07: V8 ヒープ 128MiB で予算直下は完了、予算直上は既存 DB の変更前に拒否（書き出し・取り込み・復元）。バイト数で判定', async (env) => {
+    const c = await env.chromium.launch({ executablePath: env.exe, args: ['--no-sandbox', `--js-flags=--max-old-space-size=${HEAP_MIB}`] });
+    try {
+      const page = await (await c.newContext()).newPage(); let crashed = false; page.on('crash', () => { crashed = true; }); await page.goto(env.pageUrl(env.A)); await page.waitForFunction(() => window.proto?.ready);
+      await page.evaluate(SEEDER);
+      const U = env.uniq(), O = env.uniq();
+      const r = await page.evaluate(async ({ U, O, BUDGET }) => {
+        const { backup, h, store } = window.proto; const o = {};
+        const count = async (db) => (await store.run(db, ['documents', 'meta'], async (tx) => ({ d: await store.req(tx.objectStore('documents').count()), s: (await store.req(tx.objectStore('meta').get('state'))).changeSeq }), { mode: 'readonly' })).value;
+        // 書き出し: 約 40MB（推定×3 が予算の 92%）と約 48MB（同 110%）
+        await window.__seedMB(U, 40); await window.__seedMB(O, 48);
+        const ru = await backup.exportBackup(h.repo(U).db, { budgetBytes: BUDGET }); o.exportUnder = { ok: ru.ok, bytes: ru.text?.length, ratio: 3 * ru.text?.length / BUDGET }; delete ru.text;
+        const beforeO = await count(h.repo(O).db); const ro = await backup.exportBackup(h.repo(O).db, { budgetBytes: BUDGET }); o.exportOver = ro.code; o.overUnchanged = JSON.stringify(await count(h.repo(O).db)) === JSON.stringify(beforeO);
+        return o;
+      }, { U, O, BUDGET });
+      eq([r.exportUnder.ok, r.exportOver, r.overUnchanged, crashed], [true, 'over_budget', true, false], 'export under/over budget (no crash): ' + JSON.stringify(r));
+      assert(r.exportUnder.ratio > 0.8 && r.exportUnder.ratio <= 1, 'under-budget case is close to the budget (ratio ' + r.exportUnder.ratio.toFixed(2) + ')');
+      // 取り込み・復元: 約 18MB（×6 が予算の 83%）と約 24MB（同 110%）。バイト列（Uint8Array）から検証する
+      const I18 = env.uniq(), I24 = env.uniq();
+      const r2 = await page.evaluate(async ({ I18, I24, BUDGET }) => {
+        const { backup, h } = window.proto; const o = {};
+        await window.__seedMB(I18, 18); const e18 = await backup.exportBackup(h.repo(I18).db); const b18 = new TextEncoder().encode(e18.text); delete e18.text;
+        await window.__seedMB(I24, 24); const e24 = await backup.exportBackup(h.repo(I24).db); const b24 = new TextEncoder().encode(e24.text); delete e24.text;
+        o.bytes = [b18.length, b24.length]; o.ratios = [6 * b18.length / BUDGET, 6 * b24.length / BUDGET];
+        const t24 = 'tgt24_' + Math.random().toString(36).slice(2); const v24 = await backup.validateBackupBytes(b24, backup.LIMITS, { budgetBytes: BUDGET }); o.over = v24.code;
+        const res24 = v24.ok ? await backup.restoreIntoFresh(t24, v24) : { ok: false, code: v24.code }; o.overRestore = res24.code; o.overCreatedDb = (await indexedDB.databases()).some((d) => d.name === t24);
+        const t18 = 'tgt18_' + Math.random().toString(36).slice(2); const v18 = await backup.validateBackupBytes(b18, backup.LIMITS, { budgetBytes: BUDGET }); o.under = v18.ok; const res18 = v18.ok ? await backup.restoreIntoFresh(t18, v18) : { ok: false, code: v18.code }; o.underRestore = res18.ok;
+        return o;
+      }, { I18, I24, BUDGET });
+      eq([r2.over, r2.overRestore, r2.overCreatedDb, r2.under, r2.underRestore, crashed], ['over_budget', 'over_budget', false, true, true, false], 'import/restore under/over budget: ' + JSON.stringify(r2));
+      assert(r2.ratios[0] > 0.7 && r2.ratios[0] <= 1 && r2.ratios[1] > 1, 'import cases bracket the budget: ' + r2.ratios);
+      return { heapLimitMiB: HEAP_MIB, budgetBytes: BUDGET, factors: { export: 3, import: 6 }, exportUnder: r.exportUnder, exportOver: r.exportOver, importBytes: r2.bytes, importRatios: r2.ratios,
+        measured: 'V8 ヒープ上限のみ制御。ブラウザ全体（GPU・レンダラ・IDB バックエンド）のピークメモリは測定できていない', note: '係数は ASCII の最悪ケース。日本語本文（V8 内 2 バイト/文字・UTF-8 3 バイト）の実測は未実施。分割（ストリーミング）処理は未実装で、入力制限（予算ゲート）で代替' };
+    } finally { await c.close(); }
+  });
+
+  test('GT3c', [10], 'Gate3/B0R-07: 取消・例外後に既存データが保全される（検証中の取消・復元トランザクション中の取消・書き出しの取消）', async (env) => {
+    const { p } = await prep2(env); const db = env.uniq(); const tgt = env.uniq() + '_c';
+    const r = await p.evaluate(async ({ db, tgt }) => {
+      const { h, backup, store } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {};
+      for (let i = 0; i < 700; i++) await h.doc(repo, 'k' + i, { body: 'b' + i });
+      const ex = await backup.exportBackup(repo.db); const text = ex.text;
+      const c1 = new AbortController(); setTimeout(() => c1.abort(), 0); o.validateCancel = (await backup.validateBackup(text, backup.LIMITS, { signal: c1.signal })).code;
+      const c0 = new AbortController(); c0.abort(); o.exportCancel = (await backup.exportBackup(repo.db, { signal: c0.signal })).code; o.bytesCancel = (await backup.validateBackupBytes(new TextEncoder().encode(text), backup.LIMITS, { signal: c0.signal })).code;
+      const before = await window.__snap(db); const s0 = await repo.state(); const confirmed = { epoch: s0.epoch, changeSeq: s0.changeSeq, draftSeq: s0.draftSeq };
+      const v = await backup.validateBackup(text); const L = await backup.acquireRestoreLease(repo, 'c', { ttlMs: 60000 });
+      const c2 = new AbortController(); const ap = await backup.applyRestore(repo, v, { token: L.value.token, confirmed, signal: c2.signal, hooks: { afterPuts: async () => { c2.abort(); } } }); o.restoreCancel = ap.code;
+      const st = await repo.state(); o.afterCancelState = { epochSame: st.epoch === s0.epoch, leaseKept: !!st.lease }; await backup.releaseRestoreLease(repo, L.value.token);
+      o.dataUnchanged = JSON.stringify(JSON.parse(await window.__snap(db)).documents) === JSON.stringify(JSON.parse(before).documents) && (await repo.verifyAll()).length === 0;
+      const c3 = new AbortController(); const fr = await backup.restoreIntoFresh(tgt, v, { signal: (c3.abort(), c3.signal) }); o.freshCancel = fr.code; o.freshLeft = (await indexedDB.databases()).some((d) => d.name === tgt);
+      o.afterAll = (await repo.putEntity('agents', { id: 'agx', name: 'x' })).code; void store;
+      return o;
+    }, { db, tgt });
+    eq([r.validateCancel, r.exportCancel, r.bytesCancel], ['cancelled', 'cancelled', 'cancelled'], 'cancellation before/during validation and export');
+    eq([r.restoreCancel, r.afterCancelState.epochSame, r.dataUnchanged], ['cancelled', true, true], 'restore cancelled inside the transaction leaves existing data untouched: ' + JSON.stringify(r));
+    eq([r.freshCancel, r.freshLeft, r.afterAll], ['cancelled', false, null], 'cancelled fresh restore leaves no area; normal saves still work');
+  });
+
+  test('GT3d', [10], 'Gate3/B0R-08: 不明な試験名・0 件実行は失敗（終了コード 3）。待機は予定と実測を区別して記録する', async (env) => {
+    const run = (args) => spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'run.mjs'), ...args], { encoding: 'utf8' });
+    eq(run(['NO_SUCH_TEST_ID']).status, 3, 'unknown test id must fail');
+    const page = await env.page(await env.ctx()); await env.wait(page, 120, 'GT3d demonstration');
+    const e = env.waits.at(-1); assert(e.plannedMs === 120 && e.measuredMs >= 100, 'planned vs measured recorded: ' + JSON.stringify(e));
+    return { lastWait: e };
   });
 }

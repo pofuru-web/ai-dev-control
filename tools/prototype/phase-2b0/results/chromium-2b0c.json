@@ -1,0 +1,658 @@
+{
+  "phase": "2B-0",
+  "browser": "chromium",
+  "version": "153.0.8010.12",
+  "generatedAt": "2026-12-07T01:51:25.032Z",
+  "summary": {
+    "pass": 32,
+    "fail": 0,
+    "unverified": 0,
+    "not_run": 6
+  },
+  "waits": {
+    "count": 8,
+    "plannedMs": 1610,
+    "measuredMs": 1619,
+    "entries": [
+      {
+        "why": "",
+        "plannedMs": 40,
+        "measuredMs": 41
+      },
+      {
+        "why": "",
+        "plannedMs": 200,
+        "measuredMs": 201
+      },
+      {
+        "why": "",
+        "plannedMs": 300,
+        "measuredMs": 301
+      },
+      {
+        "why": "",
+        "plannedMs": 300,
+        "measuredMs": 302
+      },
+      {
+        "why": "",
+        "plannedMs": 150,
+        "measuredMs": 152
+      },
+      {
+        "why": "",
+        "plannedMs": 250,
+        "measuredMs": 250
+      },
+      {
+        "why": "",
+        "plannedMs": 250,
+        "measuredMs": 252
+      },
+      {
+        "why": "GT3d demonstration",
+        "plannedMs": 120,
+        "measuredMs": 120
+      }
+    ]
+  },
+  "results": [
+    {
+      "id": "H1",
+      "items": [
+        11
+      ],
+      "title": "ハッシュ: 正常16件と、オブジェクト入力の拒否ベクトルを Chromium で検証（rawJson の重複キーは Node 側）",
+      "status": "pass",
+      "detail": {
+        "vectors": 16,
+        "note": "拒否ベクトルの生 JSON（重複キー）は Node 側 pure.test と strict-json で検証。ブラウザでは入力オブジェクト型のみ"
+      },
+      "ms": 189
+    },
+    {
+      "id": "S1",
+      "items": [
+        3,
+        7,
+        9
+      ],
+      "title": "保存: 文書作成・版・リンク・承認の往復と整合性検査",
+      "status": "pass",
+      "detail": null,
+      "ms": 196
+    },
+    {
+      "id": "S2",
+      "items": [
+        3,
+        7
+      ],
+      "title": "原子性: 明示 abort（リンク先なし）・不正入力の拒否で全ストア不変。同一 opId の再試行は二重作成しない",
+      "status": "pass",
+      "detail": null,
+      "ms": 203
+    },
+    {
+      "id": "S3",
+      "items": [
+        3,
+        7
+      ],
+      "title": "タブ終了: 作成要求を連打中にページを閉じ、再オープン後に全ストアが整合（完了分は全体で存在、未完了分は痕跡なし）",
+      "status": "pass",
+      "detail": {
+        "committedBeforeClose": 21,
+        "note": "タブ終了による中断のみ。電源断・OS 強制終了の耐性は検証していない（未検証）"
+      },
+      "ms": 464
+    },
+    {
+      "id": "A1",
+      "items": [
+        9
+      ],
+      "title": "承認: 二重承認・二重取消・存在しない参照・時計逆行・再承認、改変の検出、2タブの同時承認",
+      "status": "pass",
+      "detail": null,
+      "ms": 359
+    },
+    {
+      "id": "M1",
+      "items": [
+        6,
+        12
+      ],
+      "title": "複数タブ: managedRevision の競合・古い epoch・遅延下書き保存の拒否・opId 結果確認・完全削除での下書き終了",
+      "status": "pass",
+      "detail": null,
+      "ms": 317
+    },
+    {
+      "id": "B1",
+      "items": [
+        8
+      ],
+      "title": "バックアップ: 往復（別コンテキストへ復元）・墓標/承認/採番/下書きの保持・異常入力15種を、種別ごとに期待する拒否コードで検証",
+      "status": "pass",
+      "detail": {
+        "rejected": {
+          "truncated": "truncated_or_no_final_lf",
+          "noFinalLf": "truncated_or_no_final_lf",
+          "digest": "bad_json",
+          "dupRecord": "digest_mismatch",
+          "unknownVersion": "unknown_version",
+          "afterFooter": "no_complete_footer",
+          "empty": "truncated_or_no_final_lf",
+          "notBackup": "truncated",
+          "dupKey": "bad_json",
+          "digestOnly": "digest_mismatch",
+          "dupKeyConsistent": "duplicate_primary_key",
+          "countMismatch": "count_mismatch",
+          "missingStore": "unknown_or_missing_store",
+          "badSeq": "bad_seq",
+          "invalidApprovalStream": "integrity"
+        }
+      },
+      "ms": 467
+    },
+    {
+      "id": "B2",
+      "items": [
+        6,
+        8,
+        12
+      ],
+      "title": "復元: リース・確認後の他タブ保存・古い epoch・期限切れ・旧所有者の解除・復元中の通常保存拒否",
+      "status": "pass",
+      "detail": null,
+      "ms": 436
+    },
+    {
+      "id": "R1",
+      "items": [
+        8
+      ],
+      "title": "Q-04: 破損 DB は残したまま、正常バックアップを新しい隔離領域へ復元（破損 DB の中身は不変）",
+      "status": "pass",
+      "detail": null,
+      "ms": 238
+    },
+    {
+      "id": "V1",
+      "items": [
+        1,
+        2,
+        13
+      ],
+      "title": "実 v0.1: M2 の印で通常保存が拒否され旧本体が不変。印は原値へ戻せる。対照（印なし）では保存できる",
+      "status": "not_run",
+      "detail": "deferred: M2 保留（2B-0C 指示 4 章。M2 の印を旧版領域に置く試験は実施しない）"
+    },
+    {
+      "id": "V2",
+      "items": [
+        1,
+        13
+      ],
+      "title": "実 v0.1: 印がある状態で「復元」を最後（確認ボタン）まで実行しても旧本体が変わらない。印なしの対照では同じ手順で復元できる。「空で開始」は破損時のみ表示のため対象外",
+      "status": "not_run",
+      "detail": "deferred: M2 保留"
+    },
+    {
+      "id": "V3",
+      "items": [
+        1
+      ],
+      "title": "Q-01: 古いタブ由来の JSON は「ファイルとして完全」でも最新ではない（実 v0.1 の別タブで追加後、古いタブから書き出し）",
+      "status": "pass",
+      "detail": {
+        "exportedNames": [
+          "P-old"
+        ],
+        "liveNames": [
+          "P-old",
+          "P-newer-in-other-tab"
+        ],
+        "exportMissingNewer": true,
+        "staleBannerShown": true,
+        "note": "ファイル整合性とソースの最新性は別（Q-01）。exportMissingNewer が true なら古いタブから出た JSON は最新でない"
+      },
+      "ms": 2439
+    },
+    {
+      "id": "G1",
+      "items": [
+        3,
+        5
+      ],
+      "title": "移行: 実 v0.1 の JSON を別オリジンへ取り込み。重複取り込み冪等・中断2種で痕跡なし・別スナップショットは差分付きで停止",
+      "status": "pass",
+      "detail": {
+        "importedCounts": {
+          "projects": 1,
+          "agents": 1,
+          "tasks": 0,
+          "workSessions": 0
+        },
+        "diff": {
+          "added": [
+            "dc11b537-4405-42b1-a972-f458ce9c8539"
+          ],
+          "removed": [],
+          "changed": []
+        },
+        "note": "再移行の三者比較による自動統合は別機能（merge3 は Node の純粋試験のみ。ブラウザ・実データ経由の結合試験は未実施）"
+      },
+      "ms": 2778
+    },
+    {
+      "id": "G2",
+      "items": [
+        4
+      ],
+      "title": "R-b: 互換ファイルを生成し、実 v0.1 の画面の復元で受理される（生成と検証のみ。使用中の旧版データには適用しない）",
+      "status": "not_run",
+      "detail": "deferred: 前工程 G2 は互換ファイルを旧版（空の合成領域）の画面の復元へ適用しており、2B-0C 指示（R-b 実適用禁止）の範囲外。GT2 系のメモリ上検証へ置換"
+    },
+    {
+      "id": "C1",
+      "items": [
+        7
+      ],
+      "title": "容量: 複数の制限（12/24/48MiB の tmpfs 上の一時プロファイル）と無制限の対照群で、失敗種別（QuotaExceededError か否か）を記録。失敗後も全ストア整合・入力保持",
+      "status": "not_run",
+      "detail": "deferred: tmpfs の mount は特権操作（権限昇格・システム設定変更の禁止に抵触し得る）のため不使用。GT3 系の CDP クォータ上書きで置換"
+    },
+    {
+      "id": "L1",
+      "items": [
+        10
+      ],
+      "title": "メモリ: 上限超過の取り込み拒否（書き込み前）と、V8 ヒープ上限 64MiB で予算超過の書き出しが制御された形で中止される",
+      "status": "pass",
+      "detail": {
+        "seededDocs": 60,
+        "dataMiB": 90,
+        "heapLimitMiB": 64,
+        "overBudgetExport": {
+          "ok": false,
+          "code": "over_budget"
+        },
+        "withinBudgetExport": {
+          "ok": true,
+          "bytes": 2072
+        },
+        "sourceIntact": {
+          "changeSeq": 63,
+          "docs": 60
+        },
+        "pageCrashed": false,
+        "unverifiedParts": "分割読み取り中の食い違い検出・展開/解析中の取り消し・復元（書き込み）側のメモリ予算は未実装・未試験。ブラウザ全体のピークメモリは未採取（ヒープ上限のみ制御）"
+      },
+      "ms": 1896
+    },
+    {
+      "id": "W1",
+      "items": [
+        12
+      ],
+      "title": "API 利用可否: Web Locks・BroadcastChannel・storage.persist/estimate・crypto.subtle・isWellFormed を記録（正しさは state 検査で担保し、これらに依存しない）",
+      "status": "pass",
+      "detail": {
+        "locks": true,
+        "bc": true,
+        "persist": true,
+        "persisted": false,
+        "estimate": true,
+        "subtle": true,
+        "isWellFormed": true,
+        "secure": true
+      },
+      "ms": 156
+    },
+    {
+      "id": "F2",
+      "items": [
+        2
+      ],
+      "title": "M2: 設置・解除の各境界で処理が中断（例外）しても、原値が保全され再実行で収束する（Node・疑似 localStorage。実ブラウザではなく手順の論理検証）",
+      "status": "not_run",
+      "detail": "deferred: M2 保留"
+    },
+    {
+      "id": "B3",
+      "items": [
+        8
+      ],
+      "title": "バックアップの規模: 小・中(UTF-8 換算 約15MB)・大(同 約60MB)の書き出し・検証・隔離領域への復元の成否と所要時間",
+      "status": "pass",
+      "detail": {
+        "sizes": [
+          {
+            "label": "small",
+            "docs": 5,
+            "bytes": 8362,
+            "valid": true,
+            "restored": true,
+            "seedMs": 16,
+            "exportMs": 4,
+            "validateMs": 5,
+            "restoreMs": 19
+          },
+          {
+            "label": "medium",
+            "docs": 300,
+            "bytes": 5337866,
+            "valid": true,
+            "restored": true,
+            "seedMs": 882,
+            "exportMs": 225,
+            "validateMs": 274,
+            "restoreMs": 485
+          },
+          {
+            "label": "large",
+            "docs": 120,
+            "bytes": 20135131,
+            "valid": true,
+            "restored": true,
+            "seedMs": 742,
+            "exportMs": 455,
+            "validateMs": 992,
+            "restoreMs": 1102
+          }
+        ],
+        "note": "bytes は文字列長（UTF-16 単位）。UTF-8 換算ではおよそ 3 倍（本文が日本語）。gzip・ストリーミングは未実装。旧 JSON・別環境の移行退避の取り込みは未実装（#8 全体は未検証）"
+      },
+      "ms": 5429
+    },
+    {
+      "id": "A2",
+      "items": [
+        9
+      ],
+      "title": "参照保護: 文書が参照するプロジェクト・タスク・担当者の削除と、存在しない参照を持つ管理データの保存は拒否され、整合性が保たれる",
+      "status": "pass",
+      "detail": null,
+      "ms": 218
+    },
+    {
+      "id": "V4",
+      "items": [
+        13
+      ],
+      "title": "実 v0.1: 控え（:prev）が壊れた JSON のとき、通常保存の挙動を記録（印なしの対照）",
+      "status": "not_run",
+      "detail": "deferred: M2 保留"
+    },
+    {
+      "id": "B4",
+      "items": [
+        8,
+        9
+      ],
+      "title": "復元: 古いバックアップの復元で文書番号を巻き戻さない（高水位統合）・U+FFFD を含む本文の往復・孤立した承認の検出",
+      "status": "pass",
+      "detail": null,
+      "ms": 280
+    },
+    {
+      "id": "GT1a",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-01: トランザクション待機中にリースが期限切れになった復元はコミットされない（順序制御の反証）",
+      "status": "pass",
+      "detail": null,
+      "ms": 347
+    },
+    {
+      "id": "GT1b",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-02: 同名の隔離領域への並行復元で成功は最大 1 件",
+      "status": "pass",
+      "detail": null,
+      "ms": 196
+    },
+    {
+      "id": "GT1c",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-02: 敗者の失敗・終了・後処理は勝者のデータを変更しない／失敗した作成者だけが自分の領域を片付ける",
+      "status": "pass",
+      "detail": null,
+      "ms": 261
+    },
+    {
+      "id": "GT1d",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-01: 確認時の epoch・changeSeq・draftSeq は必須（欠落・型違いは書き込み前に拒否）",
+      "status": "pass",
+      "detail": null,
+      "ms": 222
+    },
+    {
+      "id": "GT1e",
+      "items": [
+        6,
+        12
+      ],
+      "title": "Gate1: 失効後の通常保存は再開でき、失効した復元フラグは回収される（下書きは復元中も保存でき、確認後の下書きは復元を拒否させる）",
+      "status": "pass",
+      "detail": null,
+      "ms": 254
+    },
+    {
+      "id": "GT2a",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-03: 他文書から参照される文書の完全削除は既定で拒否され全ストア不変。許可した場合は墓標に参照元が残り整合",
+      "status": "pass",
+      "detail": null,
+      "ms": 293
+    },
+    {
+      "id": "GT2b",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-04: 不正な墓標・リンク・承認イベントを含むバックアップは、ダイジェストが整合していても拒否（意味上の整合性検査。ハッシュ一致とは別）",
+      "status": "pass",
+      "detail": null,
+      "ms": 241
+    },
+    {
+      "id": "GT2c",
+      "items": [
+        8,
+        9
+      ],
+      "title": "Gate2: 正常な文書・改訂版・承認・リンク・墓標のバックアップ往復で全可搬ストアの値が一致。仕様上の変化（世代・採番・復元イベント）は別に検証",
+      "status": "pass",
+      "detail": null,
+      "ms": 265
+    },
+    {
+      "id": "GT2d",
+      "items": [
+        3,
+        8
+      ],
+      "title": "Gate2/B0R-05: 不正な旧版入力は書き込み前に拒否（schemaVersion・型・ID・所属・参照）。旧版の実パーサと判定が一致",
+      "status": "pass",
+      "detail": null,
+      "ms": 230
+    },
+    {
+      "id": "GT2e",
+      "items": [
+        4
+      ],
+      "title": "Gate2/R-b: 互換ファイルは旧版の許可項目だけを出力し、旧版の実パーサ（メモリ上）が受理する。旧版の保存領域には何も書かない",
+      "status": "pass",
+      "detail": null,
+      "ms": 251
+    },
+    {
+      "id": "GT2f",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-05: 操作 ID を種別・入力指紋・世代に結び付ける（同一再試行は二重作成なし／入力違い・種別違いは拒否／照会は新規操作と別／古い世代は新世代を変更しない）",
+      "status": "pass",
+      "detail": null,
+      "ms": 284
+    },
+    {
+      "id": "GT2g",
+      "items": [
+        9
+      ],
+      "title": "Gate2: 承認と取り消しの別タブ競合（どの順序でも整合）、リンク行・承認行の直接改変の検出",
+      "status": "pass",
+      "detail": {
+        "raceResults": [
+          "ok",
+          "ok"
+        ],
+        "note": "悪意ある全データ（版・承認・リンクを整合的に）書き換える攻撃は対象外"
+      },
+      "ms": 347
+    },
+    {
+      "id": "GT3a",
+      "items": [
+        7
+      ],
+      "title": "Gate3/B0R-08: クォータ上書き（CDP）で書き込みを失敗させ、失敗直前・直後の全ストアが一致。適用した制限・使用量・ホスト空き容量を記録。例外種別を区別（制限が適用できなければ未検証）",
+      "status": "pass",
+      "detail": {
+        "method": "CDP Storage.overrideQuotaForOrigin（権限昇格・システム設定変更なし）",
+        "control": {
+          "written": 20
+        },
+        "limits": [
+          {
+            "limitMiB": 8,
+            "requestedQuotaBytes": 8388608,
+            "estimateQuotaAfterOverride": 3221225472,
+            "defaultQuotaBytes": 3221225472,
+            "hostFreeBytes": 30951825408,
+            "committed": 8,
+            "failure": {
+              "code": "QuotaExceededError",
+              "errName": "QuotaExceededError"
+            },
+            "sameAfter": true,
+            "failedOp": "q8",
+            "failedOpRecorded": false,
+            "problems": 0,
+            "usage": 9105408
+          },
+          {
+            "limitMiB": 16,
+            "requestedQuotaBytes": 16777216,
+            "estimateQuotaAfterOverride": 3221225472,
+            "defaultQuotaBytes": 3221225472,
+            "hostFreeBytes": 30946570240,
+            "committed": 16,
+            "failure": {
+              "code": "QuotaExceededError",
+              "errName": "QuotaExceededError"
+            },
+            "sameAfter": true,
+            "failedOp": "q16",
+            "failedOpRecorded": false,
+            "problems": 0,
+            "usage": 17133568
+          },
+          {
+            "limitMiB": 32,
+            "requestedQuotaBytes": 33554432,
+            "estimateQuotaAfterOverride": 4294967296,
+            "defaultQuotaBytes": 4294967296,
+            "hostFreeBytes": 30956142592,
+            "committed": 33,
+            "failure": {
+              "code": "QuotaExceededError",
+              "errName": "QuotaExceededError"
+            },
+            "sameAfter": true,
+            "failedOp": "q33",
+            "failedOpRecorded": false,
+            "problems": 0,
+            "usage": 34193408
+          }
+        ],
+        "notApplied": "実ディスクの枯渇（ENOSPC）は再現していない（tmpfs の mount は特権操作のため使用しない）。電源断・OS 強制終了は未検証"
+      },
+      "ms": 11993
+    },
+    {
+      "id": "GT3b",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-07: V8 ヒープ 128MiB で予算直下は完了、予算直上は既存 DB の変更前に拒否（書き出し・取り込み・復元）。バイト数で判定",
+      "status": "pass",
+      "detail": {
+        "heapLimitMiB": 128,
+        "budgetBytes": 134217728,
+        "factors": {
+          "export": 3,
+          "import": 6
+        },
+        "exportUnder": {
+          "ok": true,
+          "bytes": 41026045,
+          "ratio": 0.9170035645365715
+        },
+        "exportOver": "over_budget",
+        "importBytes": [
+          18458299,
+          24614041
+        ],
+        "importRatios": [
+          0.825150266289711,
+          1.1003333777189255
+        ],
+        "measured": "V8 ヒープ上限のみ制御。ブラウザ全体（GPU・レンダラ・IDB バックエンド）のピークメモリは測定できていない",
+        "note": "係数は ASCII の最悪ケース。日本語本文（V8 内 2 バイト/文字・UTF-8 3 バイト）の実測は未実施。分割（ストリーミング）処理は未実装で、入力制限（予算ゲート）で代替"
+      },
+      "ms": 5146
+    },
+    {
+      "id": "GT3c",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-07: 取消・例外後に既存データが保全される（検証中の取消・復元トランザクション中の取消・書き出しの取消）",
+      "status": "pass",
+      "detail": null,
+      "ms": 2690
+    },
+    {
+      "id": "GT3d",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-08: 不明な試験名・0 件実行は失敗（終了コード 3）。待機は予定と実測を区別して記録する",
+      "status": "pass",
+      "detail": {
+        "lastWait": {
+          "why": "GT3d demonstration",
+          "plannedMs": 120,
+          "measuredMs": 120
+        }
+      },
+      "ms": 712
+    }
+  ]
+}

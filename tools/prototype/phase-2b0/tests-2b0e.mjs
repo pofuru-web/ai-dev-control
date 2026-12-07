@@ -208,11 +208,18 @@ export function register({ test, assert, eq }) {
     const r = await p.evaluate(async ({ db, name }) => {
       const { backup, store } = window.proto; window.__st = 'start'; const T = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout at ' + what)), ms))]); const text = await window.__mkBackup(db); const o = {};
       await T(backup.restoreIntoFresh(name, text, { hooks: { crashAt: 'verifying' } }), 5000, 'crash-create'); const oldToken = (await window.__lifecycle(name)).createdBy;
-      const held = await new Promise((res, rej) => { const q = indexedDB.open(name); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+      const physName = await window.proto.catalog.physicalOf(name); /* 現在の世代の物理 DB を開いたままにする（論理名で開くと空の DB を作ってしまう） */
+      const held = await new Promise((res, rej) => { const q = indexedDB.open(physName); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
       const rs = await T(Promise.all([backup.reclaimStale(name, { ttlMs: 0, now: Date.now() + 9999 }), backup.reclaimStale(name, { ttlMs: 0, now: Date.now() + 9999 }), backup.reclaimOwned(name, oldToken)]), 5000, 'reclaims');
       o.statuses = rs.map((x) => x.status); o.lifecycle = (await store.run(held, ['meta'], async (tx) => store.req(tx.objectStore('meta').get('state')), { mode: 'readonly' })).value.lifecycle;
-      let settled = false; const succ = backup.restoreIntoFresh(name, text).then((x) => { settled = true; return x; }); await new Promise((res) => setTimeout(res, 100)); o.successorPendingWhileBlocked = !settled; // 削除が保留の間、同名の後継は作られない
-      held.close(); const s = await T(succ, 5000, 'successor'); o.successor = s.ok; const st = await window.__lifecycle(name); o.successorState = st.lifecycle; o.successorIsNew = st.createdBy !== oldToken;
+      // 後継世代: 旧世代の削除が保留のままでも、同じ論理名で即座に作成できる（物理名は別。DR-H01）。待機の有無を時間ではなく完了の観測で確認する
+      const s = await T(backup.restoreIntoFresh(name, text), 5000, 'successor'); o.successor = s.ok; o.successorWhileOldPending = await window.__physExists(physName); // 旧物理 DB はまだ存在する（保留中）
+      const st = await window.__lifecycle(name); o.successorState = st.lifecycle; o.successorIsNew = st.createdBy !== oldToken; const sp = await window.proto.catalog.physicalOf(name); o.distinctPhysical = sp !== physName;
+      const repoS = await window.__openRepo(name); const wr = await repoS.putEntity('projects', { id: 'succ1', name: 'S' }); o.succWrite = wr.ok; repoS.db.close(); const before = JSON.stringify(await window.__snapAll(name));
+      // 遅延した旧世代の削除を、複数回の要求として完了させる。接続を閉じ、旧物理 DB の消滅を条件待ちで確認する（固定待機ではない）
+      const sw1 = backup.sweepGarbage(); const sw2 = backup.sweepGarbage(); held.close(); await sw1; await sw2;
+      for (let i = 0; i < 100 && (await window.__physExists(physName)); i++) { await backup.sweepGarbage(); await new Promise((res) => setTimeout(res, 50)); }
+      o.oldGone = !(await window.__physExists(physName)); o.successorIntact = JSON.stringify(await window.__snapAll(name)) === before; o.successorPhysicalKept = await window.__physExists(sp);
       o.lateOwner = (await backup.reclaimOwned(name, oldToken)).code; o.lateStale = (await backup.reclaimStale(name, { ttlMs: 0, now: Date.now() + 99999 })).code; o.survives = await window.__exists(name); o.badTtl = [(await backup.reclaimStale(name, {})).code, (await backup.reclaimStale(name, { ttlMs: NaN })).code, (await backup.reclaimStale(name, { ttlMs: 0, now: NaN })).code];
       // リース gen
       const repo = await window.__openRepo(name); const gens = []; let L = await backup.acquireRestoreLease(repo, 'a', { ttlMs: 60000 }); gens.push(L.value.gen); await backup.releaseRestoreLease(repo, L.value.token);
@@ -220,7 +227,8 @@ export function register({ test, assert, eq }) {
       await backup.applyRestore(repo, text, { token: L.value.token, confirmed: { epoch: s0.epoch, changeSeq: s0.changeSeq, draftSeq: s0.draftSeq } }); await repo.load(); L = await backup.acquireRestoreLease(repo, 'c', { ttlMs: 60000 }); gens.push(L.value.gen); o.gens = gens; return o;
     }, { db, name });
     assert(r.statuses.every((x) => x === 'blocked') && r.statuses.length === 3, 'concurrent reclaims are blocked, never reported as deleted: ' + JSON.stringify(r.statuses));
-    eq([r.lifecycle, r.successorPendingWhileBlocked, r.successor, r.successorState, r.successorIsNew], ['reclaiming', true, true, 'ready', true], JSON.stringify(r));
+    eq([r.lifecycle, r.successor, r.successorWhileOldPending, r.successorState, r.successorIsNew, r.distinctPhysical, r.succWrite], ['reclaiming', true, true, 'ready', true, true, true], JSON.stringify(r));
+    eq([r.oldGone, r.successorIntact, r.successorPhysicalKept], [true, true, true], 'DR-H01: delayed deletion of the old generation completes and never reaches the successor (no data loss): ' + JSON.stringify(r));
     eq(r.badTtl, ['invalid_ttl', 'invalid_ttl', 'invalid_ttl'], 'reclaimStale rejects missing/NaN ttl and now (no bypass)'); assert(['not_owner', 'published'].includes(r.lateOwner) && r.lateStale === 'published' && r.survives === true, 'a delayed old-owner reclaim and a stale reclaim are refused and cannot touch the successor: ' + JSON.stringify([r.lateOwner, r.lateStale, r.survives]));
     assert(r.gens[0] < r.gens[1] && r.gens[1] < r.gens[2], 'lease gen is strictly increasing across release and restore: ' + JSON.stringify(r.gens));
   });

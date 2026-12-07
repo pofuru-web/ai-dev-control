@@ -26,6 +26,18 @@ export const canAdvance = (n) => isSeq(n) && n < MAX_SEQ;
 export const advance = (n) => { if (!canAdvance(n)) throw Object.assign(new Error('sequence_exhausted'), { code: 'sequence_exhausted' }); return n + 1; };
 /** 正の安全整数（版番号など）。API 入力の検査用。 */
 export const isPosInt = (n) => Number.isSafeInteger(n) && n >= 1;
+
+// ---- 入力の確定（DR-H02）。公開書き込み API は、最初の非同期境界より前に、入力を深く複製して凍結する。
+// 型検査・正規化・ハッシュ・操作 ID の入力指紋・参照検査・実際の保存は、すべてこの確定済みの入力だけから行う。呼び出し元の可変オブジェクトは以後再参照しない。
+const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const k of Reflect.ownKeys(o)) deepFreeze(o[k]); } return o; };
+export const freezeInput = (x) => { try { return deepFreeze(structuredClone(x)); } catch { throw Object.assign(new Error('bad_input: not cloneable'), { code: 'bad_input' }); } };
+
+// ---- 容量契約（DR-H05）。レコード 1 件の最大は、出力する NDJSON の 1 行（`{"type":"rec","store":...,"value":...}`）の UTF-8 バイト数で定義する。
+// 復元側の最大行と同じ値なので、「保存はできたが自分の出力を復元できない」状態を作らない。保存の前（トランザクションの外）に検査する。
+export const MAX_RECORD_LINE_BYTES = 8 * 1024 * 1024;
+const enc = new TextEncoder();
+export const recordLineBytes = (storeName, value) => enc.encode(JSON.stringify({ type: 'rec', store: storeName, value })).length;
+export const recordTooLarge = (storeName, value) => recordLineBytes(storeName, value) > MAX_RECORD_LINE_BYTES;
 export const INITIAL_STATE = () => ({ key: 'state', leaseGen: 0, epoch: 1, managedRevision: 0, changeSeq: 0, draftSeq: 0, writable: true, schemaVersion: 3, lease: null, restore: null, migration: null });
 
 /** create=true のとき、この呼び出しが DB を「作成した」場合だけ createdBy に creatorToken を刻む（作成権＝所有権）。
@@ -112,8 +124,10 @@ export class Repo {
   state() { return run(this.db, ['meta'], async (tx) => getState(tx), { mode: 'readonly' }).then((r) => r.value); }
 
   // ---- 管理データ（v0.1 の 4 エンティティ）。managedRevision（全体の楽観的排他）と epoch を検査する
-  async putEntity(kind, obj) {
+  async putEntity(kind, obj0) {
+    let obj; try { obj = freezeInput(obj0); } catch { return { ok: false, code: 'bad_input' }; }
     if (!MANAGED.includes(kind) || !obj || typeof obj.id !== 'string' || !obj.id) return { ok: false, code: 'bad_input' };
+    if (recordTooLarge(kind, obj)) return { ok: false, code: 'record_too_large' }; // 容量契約: 保存後に復元できないレコードを作らない
     return this.#managed([kind, 'documents', 'tasks', 'projects', 'agents', 'workSessions'], async (tx, _st, abort) => {
       // 参照整合性は書き込みと同じトランザクションで検査する（IndexedDB に外部キーは無い。事後検査には頼らない。INV-04）。
       const get = (s, id) => (typeof id === 'string' ? req(os(tx, s).get(id)) : Promise.resolve(undefined));
@@ -174,7 +188,8 @@ export class Repo {
     }
     return true;
   }
-  async createDoc(args) {
+  async createDoc(args0) {
+    const args = freezeInput(args0); // 最初の非同期境界より前に入力を確定する（DR-H02）
     strictKeys(args, ['projectId', 'taskId', 'docType', 'title', 'body', 'git', 'links', 'authorAgentId', 'opId', 'reviewOutcome', 'acceptanceResult']); // 未知キーは黙って捨てず拒否
     const { projectId, taskId = null, docType, title, body, git = null, links = [], authorAgentId = null, opId, reviewOutcome, acceptanceResult } = args;
     if (typeof opId !== 'string' || !opId) throw Object.assign(new Error('opId required'), { code: 'bad_input' });
@@ -182,6 +197,7 @@ export class Repo {
     const docId = 'doc_' + opId;
     const payload = { docId, docType, revNo: 1, projectId, taskId, authorAgentId, title, body, git, links, ...(reviewOutcome ? { reviewOutcome } : {}), ...(acceptanceResult ? { acceptanceResult } : {}) };
     const prepared = await this.#prepare(payload); // 不正入力はここで例外（書き込みの前に拒否）
+    if (recordTooLarge('revisions', { docId, revNo: 1, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: Number.MAX_SAFE_INTEGER, opId })) return { ok: false, code: 'record_too_large' };
     const fp = await fpOf('doc.create', prepared.contentHash);
     return run(this.db, ['meta', 'projects', 'tasks', 'agents', 'counters', 'documents', 'revisions', 'links', 'events', 'opResults'], async (tx, abort) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: [] }); if (g) return abort(g); // 世代・公開状態の検査（採番の検査は照合の後）
@@ -193,6 +209,7 @@ export class Repo {
       const seq = st.changeSeq + 1;
       if (!(await this.#checkLinks(tx, links, seq, abort))) return undefined;
       const c = (await req(os(tx, 'counters').get('docSeq:' + projectId))) ?? { key: 'docSeq:' + projectId, value: 1 };
+      if (!isPosInt(c.value)) return abort('counter_invalid'); // 文書番号は 1 以上の安全整数。0 などの不正値から番号を発行しない（DR-H04）
       if (!canAdvance(c.value)) return abort('sequence_exhausted'); // 文書番号も上限を超えて加算しない
       const docNo = c.value; await req(os(tx, 'counters').put({ key: c.key, value: docNo + 1 }));
       const header = { id: docId, projectId, taskId, docNo, type: docType, title, currentRevisionNo: 1, authorAgentId, sensitive: false, status: 'active' };
@@ -205,13 +222,16 @@ export class Repo {
       bump(st); await putState(tx, st); return result;
     });
   }
-  async reviseDoc({ docId, expectedLatestRevNo, title, body, git = null, links = [], opId }) {
+  async reviseDoc(args0) {
+    let args; try { args = freezeInput(args0); } catch { return { ok: false, code: 'bad_input' }; }
+    const { docId, expectedLatestRevNo, title, body, git = null, links = [], opId } = args ?? {};
     if (!canAdvance(expectedLatestRevNo) || expectedLatestRevNo < 1 || typeof opId !== 'string' || !opId) return { ok: false, code: 'bad_input' }; // NaN・小数・負数・上限は書き込み前に拒否
     const cur = (await run(this.db, ['documents', 'revisions'], async (tx) => ({ d: await req(os(tx, 'documents').get(docId)), r: await req(os(tx, 'revisions').get([docId, expectedLatestRevNo])) }), { mode: 'readonly' })).value;
     if (!cur?.d || !cur.r) return { ok: false, code: 'doc_or_base_missing' };
     const revNo = expectedLatestRevNo + 1;
     const payload = { docId, docType: cur.d.type, revNo, projectId: cur.d.projectId, taskId: cur.d.taskId, authorAgentId: cur.d.authorAgentId, title, body, git, links };
     const prepared = await this.#prepare(payload);
+    if (recordTooLarge('revisions', { docId, revNo, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: Number.MAX_SAFE_INTEGER, opId })) return { ok: false, code: 'record_too_large' };
     const fp = await fpOf('doc.revise', docId, expectedLatestRevNo, prepared.contentHash);
     return run(this.db, ['meta', 'documents', 'revisions', 'links', 'events', 'opResults'], async (tx, abort) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: [] }); if (g) return abort(g); // 世代・公開状態の検査（採番の検査は照合の後）
@@ -232,7 +252,9 @@ export class Repo {
     });
   }
   /** 承認・取り消し。ハッシュは先に別トランザクションで読んで再計算し、書き込みトランザクションで「版が存在し contentHash が同じ」を再確認する。 */
-  async #approvalOp(kind, { docId, revNo, approvalId, opId }) {
+  async #approvalOp(kind, a0) {
+    const a = this.#freeze(a0); if (!a) return { ok: false, code: 'bad_input' };
+    const { docId, revNo, approvalId, opId } = a;
     if (!isPosInt(revNo) || typeof opId !== 'string' || !opId) return { ok: false, code: 'bad_input' };
     const pre = (await run(this.db, ['revisions'], async (tx) => req(os(tx, 'revisions').get([docId, revNo])), { mode: 'readonly' })).value;
     if (!pre) return { ok: false, code: 'revision_missing' };
@@ -264,9 +286,13 @@ export class Repo {
   }
   approve(a) { return this.#approvalOp('approve', a); }
   revoke(a) { return this.#approvalOp('revoke', a); }
+  #freeze(a) { try { return freezeInput(a) ?? {}; } catch { return null; } }
 
   // ---- 下書き（編集セッション単位。Q-05）
-  async saveDraft({ sessionId, docId = null, baseRevNo = null, title = '', body = '' }) {
+  async saveDraft(args0) {
+    const a = this.#freeze(args0); if (!a) return { ok: false, code: 'bad_input' };
+    const { sessionId, docId = null, baseRevNo = null, title = '', body = '' } = a;
+    if (recordTooLarge('drafts', { id: sessionId, docId, baseRevNo, title, body, updatedSeq: Number.MAX_SAFE_INTEGER })) return { ok: false, code: 'record_too_large' };
     return run(this.db, ['meta', 'drafts', 'documents', 'revisions', 'endedDrafts'], async (tx, abort) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { draft: true, now: this.clock }); if (g) return abort(g);
       if (await req(os(tx, 'endedDrafts').get(sessionId))) return abort('session_ended'); // 終了済みの編集セッションは遅延自動保存で復活させない
@@ -376,6 +402,7 @@ export async function verifySnapshot(all) {
   // 番号類は安全整数の範囲内（INV-05）。範囲外の値は、復元で次の加算が不正確になるため意味上の不正として拒否する。
   for (const [st, f] of [['revisions', 'createdSeq'], ['approvals', 'createdSeq'], ['links', 'createdSeq'], ['events', 'createdSeq'], ['opResults', 'createdSeq'], ['drafts', 'updatedSeq'], ['counters', 'value']]) for (const r of all[st] ?? []) if (!isSeq(r[f])) P('seq_invalid', st + ':' + (r.id ?? r.key ?? r.opId ?? r.docId));
   for (const d of all.documents ?? []) if (!isPosInt(d.docNo)) P('seq_invalid', 'documents:' + d.id);
+  for (const c of all.counters ?? []) if (typeof c.key === 'string' && c.key.startsWith('docSeq:') && !isPosInt(c.value)) P('counter_invalid', c.key); // 文書番号の次番号は 1 以上（0 から番号 0 が発行されるのを防ぐ。DR-H04）
   const revByDoc = new Map();
   for (const r of all.revisions ?? []) { if (!revByDoc.has(r.docId)) revByDoc.set(r.docId, []); revByDoc.get(r.docId).push(r); }
   for (const d of docs.values()) {

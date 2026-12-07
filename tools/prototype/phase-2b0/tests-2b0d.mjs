@@ -116,19 +116,20 @@ export function register({ test, assert, eq }) {
       const { backup, store } = window.proto; const text = await window.__mkBackup(db); const o = {};
       await backup.restoreIntoFresh(name, text, { hooks: { crashAt: 'verifying' } }); const token = (await window.__lifecycle(name)).createdBy;
       // versionchange を無視して接続を保持し続ける別接続（削除を blocked にする）
-      const held = await new Promise((res, rej) => { const q = indexedDB.open(name); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+      const physName = await window.proto.catalog.physicalOf(name); /* 現在の世代の物理 DB を開いたままにする（論理名で開くと空の DB を作ってしまう） */
+      const held = await new Promise((res, rej) => { const q = indexedDB.open(physName); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
       const rc = backup.reclaimOwned ? await backup.reclaimOwned(name, token) : { status: (await backup.deleteOwned(name, token)) ? 'deleted' : 'refused' };
       o.status = rc.status; o.ok = rc.ok ?? null; o.existsWhileBlocked = true;
       const repo = new store.Repo(held); await repo.load().catch(() => {}); repo.ctx ??= { epoch: 1, managedRevision: 0 };
       o.write = (await repo.putEntity('projects', { id: 'x', name: 'x' })).code;
       o.lifecycle = (await store.run(held, ['meta'], async (tx) => store.req(tx.objectStore('meta').get('state')), { mode: 'readonly' })).value.lifecycle;
       held.close();
-      for (let i = 0; i < 60 && (await window.__exists(name)); i++) await new Promise((res) => setTimeout(res, 50)); // 条件待ち（接続を閉じた後の保留中の削除の完了）
-      o.goneAfterClose = !(await window.__exists(name)); return o;
+      for (let i = 0; i < 60 && (await window.__physExists(physName)); i++) await new Promise((res) => setTimeout(res, 50)); // 条件待ち（接続を閉じた後の保留中の削除の完了）
+      o.goneAfterClose = !(await window.__physExists(physName)); o.nameReleased = !(await window.__exists(name)); return o;
     }, { db, name });
     eq([r.status, r.ok], ['blocked', false], 'blocked must not be reported as deleted: ' + JSON.stringify(r));
     eq([r.write, r.lifecycle], ['not_published', 'reclaiming'], 'while blocked the area is logically quarantined for every connection');
-    eq(r.goneAfterClose, true, 'the pending deletion completes once the other connection closes');
+    eq([r.goneAfterClose, r.nameReleased], [true, true], 'the pending deletion of the OLD physical DB completes once the other connection closes; the logical name was released at quarantine time (DR-H01)');
   });
 
   test('DH01f', [6], '2B-0D CR-H01: 同名の隔離領域を 5 処理が並行して作成しても成功は 1 件（複数回・遅延を変えて）。敗者は勝者に触れない', async (env) => {

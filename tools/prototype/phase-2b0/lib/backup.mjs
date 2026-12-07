@@ -5,7 +5,7 @@
 //  - 復元は単一 readwrite トランザクションで「epoch・writable・リースのトークン・復元フラグ・確認時の changeSeq/draftSeq」を再検査してから置換する。
 //    確認後に他タブが保存していたら abort（古い状態を黙って上書きしない）。
 //  - 環境固有（meta の lease/restore/migration、legacyArchive）は可搬形式に含めず、復元でも保持する。
-import { req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance } from './store.mjs';
+import { req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance, MAX_RECORD_LINE_BYTES } from './store.mjs';
 import { createIsolated, reclaimOwned } from './isolated.mjs';
 import { parseStrictJson } from './strict-json.mjs';
 import { sha256Hex } from './canonical.mjs';
@@ -13,7 +13,7 @@ import { sha256Hex } from './canonical.mjs';
 export const PORTABLE = ['projects', 'agents', 'tasks', 'workSessions', 'counters', 'documents', 'revisions', 'links', 'approvals', 'templates', 'drafts', 'endedDrafts', 'events', 'opResults'];
 const KP = { counters: 'key', revisions: ['docId', 'revNo'], opResults: 'opId' };
 const keyOf = (s, v) => { const kp = KP[s] ?? 'id'; return Array.isArray(kp) ? JSON.stringify(kp.map((k) => v[k])) : v[kp]; }; // 複合キーは JSON 配列（区切り文字を含む ID でも衝突しない）
-export const LIMITS = { maxBytes: 512 * 1024 * 1024, maxLine: 8 * 1024 * 1024, maxLines: 2_000_000 };
+export const LIMITS = { maxBytes: 512 * 1024 * 1024, maxLine: MAX_RECORD_LINE_BYTES, maxLines: 2_000_000 }; /* 最大行＝レコード容量契約（store.mjs）。保存側と同じ値 */
 /** メモリ予算モデル（試作の仮定。2B-0C の実測で保守側に検証する）。単位はすべて UTF-8 バイト数（文字列長ではない）。
  *  ピークの目安 = 係数 × 入力の UTF-8 バイト数。export: 読み出したレコード＋NDJSON 行配列＋結合文字列で約 3 倍。
  *  import/復元: バイト列＋復号文字列＋行配列＋解析済みオブジェクト＋IDB 書き込み時の複製で約 6 倍。係数は ASCII（最悪ケース）で測る。 */
@@ -66,6 +66,7 @@ export async function exportBackup(db, { budgetBytes, signal = null } = {}) {
   const { st, data } = r.value;
   const counts = {}; const lines = [];
   for (const s of PORTABLE) { const rows = data[s].slice().sort((a, b) => (keyOf(s, a) < keyOf(s, b) ? -1 : keyOf(s, a) > keyOf(s, b) ? 1 : 0)); counts[s] = rows.length; for (const v of rows) lines.push(JSON.stringify({ type: 'rec', store: s, value: v })); }
+  if (lines.some((l) => lineTooLarge(l, MAX_RECORD_LINE_BYTES))) return { ok: false, code: 'record_too_large' }; // 復元できない出力を作らない（データは読み取り可能なまま。保存契約より前に作られたレコード向け）
   const header = JSON.stringify({ type: 'header', format: 'adc-backup', formatVersion: 3, schemaVersion: 3, hashVersion: 1, stores: PORTABLE, counts, changeSeq: st.changeSeq, draftSeq: st.draftSeq });
   const body = header + '\n' + lines.map((l) => l + '\n').join('');
   const digest = await sha256Hex(body); // 非同期ハッシュはトランザクション終了後
@@ -76,6 +77,7 @@ export async function exportBackup(db, { budgetBytes, signal = null } = {}) {
  *  文字列長ではなくバイト数で判定する（日本語は 1 文字 3 バイト・UTF-16 では 1 単位）。取消は復号・解析の前と、行解析の区切りで確認する。 */
 const clampLimits = (l) => Object.fromEntries(Object.entries(LIMITS).map(([k, max]) => [k, Number.isFinite(l?.[k]) ? Math.min(l[k], max) : max])); // 呼び出し側は上限を厳しくできるが、緩められない（INV-08）
 export async function validateBackupBytes(bytes, limits = LIMITS, { budgetBytes, signal = null } = {}) {
+  if (bytes instanceof Uint8Array) bytes = bytes.slice(); // 呼び出し元の可変バッファを以後参照しない（DR-H02）
   limits = clampLimits(limits);
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (!(bytes instanceof Uint8Array)) return fail('not_bytes');
@@ -157,6 +159,7 @@ const syncHook = (f, abort) => { const r = f?.(); if (r && typeof r.then === 'fu
 /** 検証済み入力の受理（すべての復元入口の共通の入口）。封印済みの結果、または生の文字列・バイト列（ここで検証する）のみを受け付ける。
  *  封印されていないオブジェクト（解析結果の複製・手作りの結果）は受理しない。予算は入口ごとに必ず適用する（INV-03・INV-08）。 */
 async function acceptInput(input, { budgetBytes, signal }) {
+  if (input instanceof Uint8Array) input = input.slice(); // 最初の非同期境界より前に複製する。呼び出し元がその後に書き換えても、検証する内容と保存する内容は同一（DR-H02）
   if (!validBudget(budgetBytes)) return { ok: false, code: 'invalid_budget' }; // 復元の入口は有限の予算が必須（無制限は MAX_SAFE_INTEGER などの有限値を明示する）
   if (input && typeof input === 'object' && !(input instanceof Uint8Array)) {
     const m = SEALED.get(input); if (!m) return { ok: false, code: 'unvalidated_input' };

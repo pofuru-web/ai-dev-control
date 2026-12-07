@@ -230,7 +230,7 @@ export function register({ test, assert, eq, Unverified }) {
       o.restore = await backup.restoreIntoFresh(fresh, text);
       o.badAfter = (await backup.exportBackup(rb.db)).text === rescue.text;
       const f = await store.openDb(fresh, { create: false }); const rf = new store.Repo(f); await rf.load(); o.freshProblems = await rf.verifyAll(); f.close();
-      o.dbs = (await indexedDB.databases()).map((d) => d.name).filter((n) => [bad, fresh].includes(n)).sort(); return o;
+      const names = (await indexedDB.databases()).map((d) => d.name); const fp = (await window.proto.catalog.physicalOf(fresh)) ?? fresh; o.dbs = [bad, fresh].filter((n, i) => names.includes(i === 1 ? fp : n)).sort(); /* 隔離領域の物理名は世代ごとに一意（DR-H01）。論理名が指す物理 DB の有無で確認 */ return o;
     }, { bad, fresh, text: ex.text });
     assert(r.problemsBefore.includes('hash_mismatch'), 'corrupt DB detected'); eq(r.normalFormRejectsCorrupt, 'integrity', 'corrupt export rejected as normal backup');
     assert(r.restore.ok, JSON.stringify(r.restore)); eq(r.badAfter, true, 'corrupt DB untouched'); eq(r.freshProblems, [], 'fresh area healthy'); eq(r.dbs, [bad, fresh].sort(), 'both DBs exist side by side');

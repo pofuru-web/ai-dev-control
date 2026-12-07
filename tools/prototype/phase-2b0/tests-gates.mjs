@@ -55,7 +55,7 @@ export function register({ test, assert, eq, Unverified }) {
       o.unchanged = (await dump(target)) === before;
       // 作成者が失敗した場合は自分の領域だけを削除し、同名で再試行できる
       const t2 = target + '_b'; o.creatorFail = (await backup.restoreIntoFresh(t2, text, { hooks: { failAt: 'after_puts' } })).code;
-      o.wrongTokenDeleted = await backup.deleteOwned(target, 'not-the-creator'); o.winnerSurvives = (await indexedDB.databases()).some((d) => d.name === target); // 所有者でない後処理は削除しない
+      o.wrongTokenDeleted = await backup.deleteOwned(target, 'not-the-creator'); const wp = (await window.proto.catalog.physicalOf(target)) ?? target; o.winnerSurvives = (await indexedDB.databases()).some((d) => d.name === wp); // 所有者でない後処理は削除しない
       o.leftover = (await indexedDB.databases()).some((d) => d.name === t2); o.retry = (await backup.restoreIntoFresh(t2, text)).ok;
       return o;
     }, { db, target });

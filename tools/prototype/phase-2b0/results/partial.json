@@ -2,12 +2,18 @@
   "phase": "2B-0",
   "browser": "chromium",
   "version": "153.0.8010.12",
-  "generatedAt": "2026-12-06T11:08:38.060Z",
+  "generatedAt": "2026-12-07T01:43:34.378Z",
   "summary": {
-    "pass": 0,
-    "fail": 1,
+    "pass": 2,
+    "fail": 0,
     "unverified": 0,
-    "not_run": 21
+    "not_run": 25
+  },
+  "waits": {
+    "count": 0,
+    "plannedMs": 0,
+    "measuredMs": 0,
+    "entries": []
   },
   "results": [
     {
@@ -86,8 +92,9 @@
         12
       ],
       "title": "復元: リース・確認後の他タブ保存・古い epoch・期限切れ・旧所有者の解除・復元中の通常保存拒否",
-      "status": "not_run",
-      "detail": "filtered"
+      "status": "pass",
+      "detail": null,
+      "ms": 580
     },
     {
       "id": "R1",
@@ -217,9 +224,55 @@
         9
       ],
       "title": "復元: 古いバックアップの復元で文書番号を巻き戻さない（高水位統合）・U+FFFD を含む本文の往復・孤立した承認の検出",
-      "status": "fail",
-      "detail": "page.evaluate: TypeError: Cannot read properties of undefined (reading 'docNo')\n    at eval (eval at evaluate (:370:30), <anonymous>:8:67)\n    at async <anonymous>:381:23\n    at eval (eval at evaluate (:370:30), <anonymous>:8:67)\n    at async <anonymous>:381:23",
-      "ms": 250
+      "status": "pass",
+      "detail": null,
+      "ms": 217
+    },
+    {
+      "id": "GT1a",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-01: トランザクション待機中にリースが期限切れになった復元はコミットされない（順序制御の反証）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1b",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-02: 同名の隔離領域への並行復元で成功は最大 1 件",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1c",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-02: 敗者の失敗・終了・後処理は勝者のデータを変更しない／失敗した作成者だけが自分の領域を片付ける",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1d",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-01: 確認時の epoch・changeSeq・draftSeq は必須（欠落・型違いは書き込み前に拒否）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1e",
+      "items": [
+        6,
+        12
+      ],
+      "title": "Gate1: 失効後の通常保存は再開でき、失効した復元フラグは回収される（下書きは復元中も保存でき、確認後の下書きは復元を拒否させる）",
+      "status": "not_run",
+      "detail": "filtered"
     }
   ]
 }

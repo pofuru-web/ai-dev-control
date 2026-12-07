@@ -15,6 +15,7 @@ const ROOT = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
 const OUT = path.join(ROOT, 'tools/prototype/phase-2b0/results');
 const MIME = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const outName = (process.argv.find((a) => a.startsWith('--out=')) ?? '--out=chromium-2b0c.json').slice(6); // 前工程の chromium.json は保持し、今回の結果は別ファイルに書く
 
 export class Unverified extends Error {}
 export const assert = (c, m) => { if (!c) throw new Error('assertion failed: ' + m); };
@@ -32,6 +33,7 @@ function serve(dir, port, headers = {}) {
 const tests = [];
 export const test = (id, items, title, fn) => tests.push({ id, items, title, fn });
 const results = [];
+const waits = [];
 
 async function main() {
   const servers = [await serve(ROOT, 4801), await serve(ROOT, 4802)];
@@ -46,8 +48,15 @@ async function main() {
     async ctx() { const c = await browser.newContext(); ctxs.push(c); return c; }, // 毎回新しい一時コンテキスト（既存プロファイルは使わない）
     async page(c, origin = A) { const p = await c.newPage(); p.on('pageerror', (e) => (p.errs ??= []).push(String(e))); await p.goto(origin + '/tools/prototype/phase-2b0/page/index.html'); await p.waitForFunction(() => window.proto?.ready); return p; },
     uniq: () => 'db_' + Math.random().toString(36).slice(2, 10),
+    /** 待機は予定（planned）と実測（measured）を区別して記録する。固定待機は「条件待ちの代用」であり、完了の根拠にしない。 */
+    async wait(page, ms, why = '') { const t0 = Date.now(); await page.waitForTimeout(ms); waits.push({ why, plannedMs: ms, measuredMs: Date.now() - t0 }); },
   };
-  await import('./tests-browser.mjs').then((m) => m.register({ test, assert, eq, Unverified }));
+  globalThis.__adcWait = env.wait;
+  for (const f of ['./tests-browser.mjs', './tests-gates.mjs']) await import(f).then((m) => m.register({ test, assert, eq, Unverified }));
+  // 不明な試験名・0 件実行は失敗（黙って成功にしない）
+  const unknown = only.filter((o) => !tests.some((t) => t.id.startsWith(o)));
+  if (unknown.length) { console.error('unknown test id/prefix:', unknown.join(',')); process.exit(3); }
+  if (!tests.length) { console.error('no tests registered'); process.exit(3); }
   for (const t of tests) {
     if (only.length && !only.some((o) => t.id.startsWith(o))) { results.push({ id: t.id, items: t.items, title: t.title, status: 'not_run', detail: 'filtered' }); continue; }
     const t0 = Date.now(); let status = 'pass', detail;
@@ -58,8 +67,9 @@ async function main() {
   for (const c of ctxs) await c.close().catch(() => {}); await browser.close(); servers.forEach((s) => s.close());
   const sum = Object.fromEntries(['pass', 'fail', 'unverified', 'not_run'].map((k) => [k, results.filter((r) => r.status === k).length]));
   fs.mkdirSync(OUT, { recursive: true });
-  const file = path.join(OUT, only.length ? 'partial.json' : 'chromium.json');
-  fs.writeFileSync(file, JSON.stringify({ phase: '2B-0', browser: 'chromium', version: browser.version?.(), generatedAt: new Date().toISOString(), summary: sum, results }, null, 2) + '\n');
+  const file = path.join(OUT, only.length ? 'partial.json' : outName);
+  if (!results.some((r) => r.status !== 'not_run')) { console.error('0 tests executed'); process.exit(3); }
+  fs.writeFileSync(file, JSON.stringify({ phase: '2B-0', browser: 'chromium', version: browser.version?.(), generatedAt: new Date().toISOString(), summary: sum, waits: { count: waits.length, plannedMs: waits.reduce((a, w) => a + w.plannedMs, 0), measuredMs: waits.reduce((a, w) => a + w.measuredMs, 0), entries: waits }, results }, null, 2) + '\n');
   console.log(sum, '->', path.relative(ROOT, file));
   process.exit(sum.fail ? 1 : 0);
 }

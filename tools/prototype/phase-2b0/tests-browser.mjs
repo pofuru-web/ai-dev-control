@@ -58,7 +58,7 @@ export function register({ test, assert, eq, Unverified }) {
     const c = await env.ctx(); const db = env.uniq();
     const page = await env.page(c); await page.evaluate((db) => window.proto.h.mk(db), db);
     await page.evaluate((db) => { const { h } = window.proto; const repo = h.repo(db); for (let i = 0; i < 300; i++) h.doc(repo, 'tc' + i, { body: 'x'.repeat(20000) }); }, db); // 待たずに発行
-    await page.waitForTimeout(40); await page.close();
+    await globalThis.__adcWait(page, 40); await page.close();
     const p2 = await env.page(c);
     const r = await p2.evaluate(async (db) => {
       const { h, store } = window.proto; await h.mk(db, { seed: false }); const repo = h.repo(db); const st = await repo.state();
@@ -184,7 +184,7 @@ export function register({ test, assert, eq, Unverified }) {
       const { backup, h } = window.proto; const repo = h.repo(db); const o = {};
       let now = 10_000; repo.clock = () => now;
       const v = await backup.validateBackup(text); o.valid = v.ok;
-      const confirmed = await (async () => { const s = await repo.state(); return { changeSeq: s.changeSeq, draftSeq: s.draftSeq }; })();
+      const confirmed = await (async () => { const s = await repo.state(); return { epoch: s.epoch, changeSeq: s.changeSeq, draftSeq: s.draftSeq }; })();
       const L1 = await backup.acquireRestoreLease(repo, 'tab1', { ttlMs: 1000 }); o.l1 = L1.ok;
       o.normalDuringRestore = (await repo.putEntity('projects', { id: 'p9', name: 'x' })).code;
       o.draftDuringRestore = (await repo.saveDraft({ sessionId: 'dr1', title: 'd', body: 'd' })).ok; // 下書きは復元中も保存可（変更番号 draftSeq で保護）
@@ -200,7 +200,7 @@ export function register({ test, assert, eq, Unverified }) {
     eq(r.valid, true, 'valid'); eq(r.l1, true, 'lease1'); eq(r.normalDuringRestore, 'restore_in_progress', 'normal write blocked during restore');
     eq(r.draftDuringRestore, true, 'draft allowed'); eq(r.second, 'lease_held', 'second lease refused'); eq(r.expiredApply, 'lease_lost', 'expired lease cannot apply');
     eq(r.oldRelease, false, 'old owner release no-op'); eq(r.successorStillHolds, true, 'successor lease intact'); eq(r.changedSince, 'changed_since_confirmation', 'concurrent draft after confirmation aborts restore');
-    const mg = await p2.evaluate(async (db) => { const { backup, h } = window.proto; const repo = h.repo(db); await repo.load(); const s0 = await repo.state(); const confirmed = { changeSeq: s0.changeSeq, draftSeq: s0.draftSeq };
+    const mg = await p2.evaluate(async (db) => { const { backup, h } = window.proto; const repo = h.repo(db); await repo.load(); const s0 = await repo.state(); const confirmed = { epoch: s0.epoch, changeSeq: s0.changeSeq, draftSeq: s0.draftSeq };
       const w = await repo.putEntity('agents', { id: 'a-after-confirm', name: 'x' }); // 確認の後に別タブが管理データを保存
       repo.clock = () => Date.now(); const L = await backup.acquireRestoreLease(repo, 'mg', { ttlMs: 5000 }); const v = await backup.validateBackup((await backup.exportBackup(repo.db)).text);
       const a = await backup.applyRestore(repo, v, { token: L.value.token, confirmed }); await backup.releaseRestoreLease(repo, L.value.token); return { w: w.ok, code: a.code }; }, db);
@@ -209,7 +209,7 @@ export function register({ test, assert, eq, Unverified }) {
     const ok = await p1.evaluate(async ({ db, text }) => {
       const { backup, h } = window.proto; const repo = h.repo(db); repo.clock = () => Date.now(); const o = {};
       await repo.load(); const v = await backup.validateBackup(text);
-      const s0 = await repo.state(); const confirmed = { changeSeq: s0.changeSeq, draftSeq: s0.draftSeq };
+      const s0 = await repo.state(); const confirmed = { epoch: s0.epoch, changeSeq: s0.changeSeq, draftSeq: s0.draftSeq };
       const L = await backup.acquireRestoreLease(repo, 'fin', { ttlMs: 60000 }); if (!L.ok) { o.lease = L.code; return o; }
       o.apply = await backup.applyRestore(repo, v, { token: L.value.token, confirmed }); o.problems = await repo.verifyAll(); o.st = await repo.state(); return o;
     }, { db, text: src.text });
@@ -251,18 +251,18 @@ export function register({ test, assert, eq, Unverified }) {
   test('V1', [1, 2, 13], '実 v0.1: M2 の印で通常保存が拒否され旧本体が不変。印は原値へ戻せる。対照（印なし）では保存できる', async (env) => {
     if (!env.hasV1) throw new Unverified('dist なし');
     const c = await env.ctx(); const page = await c.newPage(); await page.goto(env.V1 + '/'); await page.waitForLoadState('networkidle');
-    await addProject(page, 'P-control'); await page.waitForTimeout(200);
+    await addProject(page, 'P-control'); await globalThis.__adcWait(page, 200);
     let ls = await lsOf(page); assert(projectNames(ls['adc:local:v1']).includes('P-control'), 'control: v0.1 saved without mark'); // 対照
     const stale = await c.newPage(); await stale.goto(env.V1 + '/'); await stale.waitForLoadState('networkidle'); // 印の「前」に読み込み済みの旧版タブ
     const prevOrig = (await lsOf(page))[PREV] ?? null; const placed = await viaMap(page, (l) => placeMark(l, 'mig-1')); eq(placed.ok, true, 'mark placed');
     const mainBefore = (await lsOf(page))['adc:local:v1'];
     await stale.getByRole('navigation').getByRole('link', { name: 'プロジェクト' }).click(); await stale.getByRole('button', { name: 'プロジェクトを登録' }).click();
-    const d = stale.getByRole('dialog'); await d.getByLabel('プロジェクト名').fill('P-after-mark'); await d.getByRole('button', { name: '保存' }).click(); await stale.waitForTimeout(300);
+    const d = stale.getByRole('dialog'); await d.getByLabel('プロジェクト名').fill('P-after-mark'); await d.getByRole('button', { name: '保存' }).click(); await globalThis.__adcWait(stale, 300);
     ls = await lsOf(page); eq(ls['adc:local:v1'], mainBefore, 'old main unchanged by pre-loaded old tab after mark'); assert(!projectNames(ls['adc:local:v1']).includes('P-after-mark'), 'no write'); assert(JSON.parse(ls[PREV]).schemaVersion === 3, 'mark intact');
     const fresh = await c.newPage(); await fresh.goto(env.V1 + '/'); await fresh.waitForLoadState('networkidle');
     // 発見: 印は :prev にあるため、起動時の読み込み（本体の版のみ参照）は通常モードで開く。保存時の検査（本体と :prev の両方）で初めて拒否される。
     const bannerRO = /新しいバージョン|読み取り専用/.test(await fresh.locator('body').innerText());
-    await addProject(fresh, 'P-fresh-tab-after-mark'); await fresh.waitForTimeout(300);
+    await addProject(fresh, 'P-fresh-tab-after-mark'); await globalThis.__adcWait(fresh, 300);
     ls = await lsOf(page); eq(ls['adc:local:v1'], mainBefore, 'old main unchanged by a tab opened AFTER the mark'); assert(JSON.parse(ls[PREV]).schemaVersion === 3, 'mark intact after fresh-tab write attempt');
     const back = await viaMap(page, (l) => removeMark(l, 'mig-1')); eq(back.ok, true, 'mark removed'); ls = await lsOf(page); eq(ls[PREV] ?? null, prevOrig, 'original :prev (or its absence) restored exactly');
     return { uiReadOnlyAtLoadWithMark: bannerRO, note: '印は保存を拒否するが起動時 UI は読み取り専用にならない（旧版の画面は保存失敗の表示になる）。検査（newer_schema 確認）と書き込みの間に印が置かれる窓は、単一スレッド実行のため外部から差し込めず未検証（理論上は残る。印の書き換え経路 saveLocal の :prev 更新）' };
@@ -272,13 +272,13 @@ export function register({ test, assert, eq, Unverified }) {
     if (!env.hasV1) throw new Unverified('dist なし');
     const run1 = async (withMark) => {
       const c = await env.ctx(); const page = await c.newPage(); await page.goto(env.V1 + '/'); await page.waitForLoadState('networkidle');
-      await addProject(page, 'P-keep'); await page.waitForTimeout(200);
+      await addProject(page, 'P-keep'); await globalThis.__adcWait(page, 200);
       if (withMark) await viaMap(page, (l) => placeMark(l, 'mig-2'));
       const main0 = (await lsOf(page))['adc:local:v1']; await page.reload(); await page.waitForLoadState('networkidle');
       await page.getByRole('navigation').getByRole('link', { name: 'データ' }).click();
       const file = JSON.stringify({ app: 'ai-dev-control', exportedAt: new Date().toISOString(), data: { schemaVersion: 2, projects: [], agents: [], tasks: [], workSessions: [] } });
       await page.getByTestId('restore-input').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(file) });
-      const btn = page.getByRole('button', { name: '復元する' }); await btn.waitFor({ timeout: 3000 }); await btn.click(); await page.waitForTimeout(500);
+      const btn = page.getByRole('button', { name: '復元する' }); await btn.waitFor({ timeout: 3000 }); await btn.click(); await globalThis.__adcWait(page, 500);
       const ls = await lsOf(page); return { main0, main1: ls['adc:local:v1'], names: projectNames(ls['adc:local:v1']), body: await page.locator('main').innerText() };
     };
     const ctl = await run1(false); assert(!ctl.names.includes('P-keep'), 'control (no mark): restore replaced data, so the flow does write: ' + JSON.stringify(ctl.names));
@@ -289,10 +289,10 @@ export function register({ test, assert, eq, Unverified }) {
   test('V3', [1], 'Q-01: 古いタブ由来の JSON は「ファイルとして完全」でも最新ではない（実 v0.1 の別タブで追加後、古いタブから書き出し）', async (env) => {
     if (!env.hasV1) throw new Unverified('dist なし');
     const c = await env.ctx(); const old = await c.newPage(); await old.goto(env.V1 + '/'); await old.waitForLoadState('networkidle');
-    await addProject(old, 'P-old'); await old.waitForTimeout(200);
-    const other = await c.newPage(); await other.goto(env.V1 + '/'); await other.waitForLoadState('networkidle'); await addProject(other, 'P-newer-in-other-tab'); await other.waitForTimeout(300);
+    await addProject(old, 'P-old'); await globalThis.__adcWait(old, 200);
+    const other = await c.newPage(); await other.goto(env.V1 + '/'); await other.waitForLoadState('networkidle'); await addProject(other, 'P-newer-in-other-tab'); await globalThis.__adcWait(other, 300);
     const live = projectNames((await lsOf(other))['adc:local:v1']); assert(live.includes('P-newer-in-other-tab'), 'other tab saved');
-    await old.getByRole('navigation').getByRole('link', { name: 'データ' }).click().catch(() => {}); await old.waitForTimeout(300);
+    await old.getByRole('navigation').getByRole('link', { name: 'データ' }).click().catch(() => {}); await globalThis.__adcWait(old, 300);
     const btn = old.getByRole('button', { name: 'JSONをダウンロード' }); const present = await btn.count();
     let exported = null; let note = '';
     if (present && await btn.isEnabled()) { const [dl] = await Promise.all([old.waitForEvent('download', { timeout: 3000 }).catch(() => null), btn.click()]); if (dl) exported = fs.readFileSync(await dl.path(), 'utf8'); }
@@ -305,12 +305,12 @@ export function register({ test, assert, eq, Unverified }) {
 
   async function v01Export(env, c, mutate) { // 実 v0.1 の画面で合成データを作り、画面の「JSONをダウンロード」で書き出す
     const page = await c.newPage(); await page.goto(env.V1 + '/'); await page.waitForLoadState('networkidle');
-    await mutate(page); await page.waitForTimeout(250);
+    await mutate(page); await globalThis.__adcWait(page, 250);
     await page.getByRole('navigation').getByRole('link', { name: 'データ' }).click().catch(() => {});
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'JSONをダウンロード' }).click()]);
     return { page, text: fs.readFileSync(await dl.path(), 'utf8') };
   }
-  const addAgent = async (page, name) => { await page.getByRole('navigation').getByRole('link', { name: '担当者' }).click(); await page.getByLabel('名前').fill(name); await page.getByRole('button', { name: '追加', exact: true }).click(); await page.waitForTimeout(150); };
+  const addAgent = async (page, name) => { await page.getByRole('navigation').getByRole('link', { name: '担当者' }).click(); await page.getByLabel('名前').fill(name); await page.getByRole('button', { name: '追加', exact: true }).click(); await globalThis.__adcWait(page, 150); };
 
   test('G1', [3, 5], '移行: 実 v0.1 の JSON を別オリジンへ取り込み。重複取り込み冪等・中断2種で痕跡なし・別スナップショットは差分付きで停止', async (env) => {
     if (!env.hasV1) throw new Unverified('dist なし');
@@ -345,9 +345,9 @@ export function register({ test, assert, eq, Unverified }) {
     const vc = await env.ctx(); const vp = await vc.newPage(); await vp.goto(env.V1 + '/'); await vp.waitForLoadState('networkidle');
     await vp.getByRole('navigation').getByRole('link', { name: 'データ' }).click().catch(() => {});
     vp.on('dialog', (d) => d.accept());
-    await vp.getByTestId('restore-input').setInputFiles({ name: 'compat.json', mimeType: 'application/json', buffer: Buffer.from(out) }); await vp.waitForTimeout(300);
+    await vp.getByTestId('restore-input').setInputFiles({ name: 'compat.json', mimeType: 'application/json', buffer: Buffer.from(out) }); await globalThis.__adcWait(vp, 300);
     const err = await vp.locator('main').innerText(); const confirmBtn = vp.getByRole('button', { name: '復元する' });
-    assert(await confirmBtn.count(), 'v0.1 showed a confirm screen (else rejected): ' + err.slice(0, 200)); await confirmBtn.click(); await vp.waitForTimeout(400);
+    assert(await confirmBtn.count(), 'v0.1 showed a confirm screen (else rejected): ' + err.slice(0, 200)); await confirmBtn.click(); await globalThis.__adcWait(vp, 400);
     const ls = await lsOf(vp); const names = projectNames(ls['adc:local:v1'] ?? '{}');
     assert(names.includes('PX'), 'v0.1 accepted the compat file; projects=' + JSON.stringify(names));
     const parsedAgents = JSON.parse(ls['adc:local:v1']).agents.map((a) => a.name); assert(parsedAgents.includes('AX'), 'agent restored');
@@ -465,8 +465,8 @@ export function register({ test, assert, eq, Unverified }) {
   test('V4', [13], '実 v0.1: 控え（:prev）が壊れた JSON のとき、通常保存の挙動を記録（印なしの対照）', async (env) => {
     if (!env.hasV1) throw new Unverified('dist なし');
     const c = await env.ctx(); const page = await c.newPage(); await page.goto(env.V1 + '/'); await page.waitForLoadState('networkidle');
-    await addProject(page, 'P-v4'); await page.waitForTimeout(150); await page.evaluate((k) => localStorage.setItem(k, '{broken'), PREV);
-    await addProject(page, 'P-v4-second'); await page.waitForTimeout(300); const ls = await lsOf(page);
+    await addProject(page, 'P-v4'); await globalThis.__adcWait(page, 150); await page.evaluate((k) => localStorage.setItem(k, '{broken'), PREV);
+    await addProject(page, 'P-v4-second'); await globalThis.__adcWait(page, 300); const ls = await lsOf(page);
     return { mainHasSecond: projectNames(ls['adc:local:v1']).includes('P-v4-second'), prevAfter: String(ls[PREV]).slice(0, 40), note: '旧スキーマ（schemaVersion 1）の初回保存経路・検査前の印は未実施' };
   });
 
@@ -478,7 +478,7 @@ export function register({ test, assert, eq, Unverified }) {
       await h.doc(repo, 'n2'); await h.doc(repo, 'n3'); // バックアップ後に 2 件追加（docNo 2,3 を発行済み）
       o.ffRoundtrip = (await backup.validateBackup(old.text)).ok;
       const v = await backup.validateBackup(old.text); const s0 = await repo.state(); repo.clock = () => Date.now();
-      const L = await backup.acquireRestoreLease(repo, 'x', { ttlMs: 60000 }); const ap = await backup.applyRestore(repo, v, { token: L.value.token, confirmed: { changeSeq: s0.changeSeq, draftSeq: s0.draftSeq } }); o.applied = ap.ok;
+      const L = await backup.acquireRestoreLease(repo, 'x', { ttlMs: 60000 }); const ap = await backup.applyRestore(repo, v, { token: L.value.token, confirmed: { epoch: s0.epoch, changeSeq: s0.changeSeq, draftSeq: s0.draftSeq } }); o.applied = ap.ok;
       await repo.load(); const n4 = await h.doc(repo, 'n4'); o.docNoAfter = n4.value.docNo; // 3 まで発行済みなので 4 以上
       const orphan = await store.verifySnapshot({ approvals: [{ id: 'a', docId: 'nodoc', revNo: 1, kind: 'approve', contentHash: 'x', createdSeq: 1 }], documents: [], revisions: [] }); o.orphan = orphan.map((x) => x.code);
       return o;

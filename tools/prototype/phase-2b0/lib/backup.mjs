@@ -72,11 +72,11 @@ export async function validateBackup(text, limits = LIMITS) {
   return { ok: true, header, data };
 }
 
-/** リース＋復元フラグの取得。fencing: gen が単調増加し、旧所有者のトークンでは解除・書き込みできない。 */
+/** リース＋復元フラグの取得。fencing: gen が単調増加し、旧所有者のトークンでは解除・書き込みできない。
+ *  不変条件: 期限の判定時刻は、トランザクション内で状態を読んだ後に評価する（待機中の期限切れを見逃さない）。 */
 export async function acquireRestoreLease(repo, owner, { ttlMs = 30000 } = {}) {
-  const now = repo.clock();
   return run(repo.db, ['meta'], async (tx, abort) => {
-    const st = await req(tx.objectStore('meta').get('state'));
+    const st = await req(tx.objectStore('meta').get('state')); const now = repo.clock();
     if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');
     if (st.lease && now <= st.lease.expiresAt) return abort('lease_held');
     const gen = (st.lease?.gen ?? 0) + 1; const token = crypto.randomUUID();
@@ -92,23 +92,28 @@ export async function releaseRestoreLease(repo, token) {
   });
 }
 
-/** 置換。confirmed は確認時点の { changeSeq, draftSeq }。 */
-export async function applyRestore(repo, parsed, { token, confirmed }) {
-  const now = repo.clock();
+const isSeq = (n) => Number.isSafeInteger(n) && n >= 0;
+/** 置換。confirmed は確認時点の { epoch, changeSeq, draftSeq }（3 つとも必須。欠落・型違いは書き込み前に拒否）。
+ *  signal（AbortSignal）が中止されたらトランザクションを abort し、何も変更しない。コミット後の中止は無効（完了を取消として扱わない）。
+ *  hooks.afterPuts はテスト用の注入点（置換の途中で呼ばれる）。 */
+export async function applyRestore(repo, parsed, { token, confirmed, signal = null, hooks = {} }) {
+  if (!confirmed || !isSeq(confirmed.epoch) || !isSeq(confirmed.changeSeq) || !isSeq(confirmed.draftSeq)) return { ok: false, code: 'confirmation_required' };
   return run(repo.db, ['meta', ...PORTABLE], async (tx, abort) => {
-    const m = tx.objectStore('meta'); const st = await req(m.get('state'));
+    const m = tx.objectStore('meta'); const st = await req(m.get('state')); const now = repo.clock(); // 状態を読んだ後に時刻を評価する
     if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');
     if (!st.writable) return abort('not_writable');
     if (!st.lease || st.lease.token !== token || now > st.lease.expiresAt) return abort('lease_lost');
     if (!st.restore || st.restore.token !== token) return abort('restore_flag_lost');
-    if (st.changeSeq !== confirmed.changeSeq || st.draftSeq !== confirmed.draftSeq) return abort('changed_since_confirmation');
+    if (st.epoch !== confirmed.epoch || st.changeSeq !== confirmed.changeSeq || st.draftSeq !== confirmed.draftSeq) return abort('changed_since_confirmation');
+    if (signal?.aborted) return abort('cancelled');
     const curCtr = await req(tx.objectStore('counters').getAll()); // 採番は高水位統合: max(現在値, ファイル値, 最大 docNo+1)（巻き戻して番号を再利用しない）
-    for (const s of PORTABLE) { const o = tx.objectStore(s); await req(o.clear()); for (const v of parsed.data[s]) await req(o.put(v)); }
+    for (const s of PORTABLE) { const o = tx.objectStore(s); await req(o.clear()); for (const v of parsed.data[s]) await req(o.put(v)); if (signal?.aborted) return abort('cancelled'); }
+    await hooks.afterPuts?.(); if (signal?.aborted) return abort('cancelled');
     const merged = new Map(parsed.data.counters.map((c) => [c.key, c.value]));
     for (const c of curCtr) merged.set(c.key, Math.max(merged.get(c.key) ?? 0, c.value));
     for (const d of parsed.data.documents) { const k = 'docSeq:' + d.projectId; merged.set(k, Math.max(merged.get(k) ?? 0, d.docNo + 1)); }
     for (const [key, value] of merged) await req(tx.objectStore('counters').put({ key, value }));
-    // 両変更番号は現在・ファイル・復元後の行の最大値より大きくする。採番は高水位統合（ファイルの counters を採用し、現在値が大きければそれを維持）
+    // 両変更番号は現在・ファイル・復元後の行の最大値より大きくする
     const maxRow = Math.max(0, ...parsed.data.events.map((e) => e.createdSeq ?? 0), ...parsed.data.revisions.map((r) => r.createdSeq ?? 0), ...parsed.data.approvals.map((a) => a.createdSeq ?? 0));
     st.changeSeq = Math.max(st.changeSeq, parsed.header.changeSeq, maxRow) + 1;
     st.draftSeq = Math.max(st.draftSeq, parsed.header.draftSeq) + 1;
@@ -118,16 +123,30 @@ export async function applyRestore(repo, parsed, { token, confirmed }) {
   });
 }
 
-/** 破損した DB は残したまま、通常バックアップを「新しい隔離領域（別名 DB）」へ復元する（Q-04）。元 DB は開かない・変更しない。 */
-export async function restoreIntoFresh(newName, text) {
-  const v = await validateBackup(text); if (!v.ok) return v;
-  if ((await indexedDB.databases()).some((d) => d.name === newName)) return { ok: false, code: 'target_exists' }; // 既存 DB は消さない
-  const db = await openDb(newName);
-  const r = await run(db, ['meta', ...PORTABLE], async (tx) => {
+/** 破損した DB は残したまま、正常バックアップを「新しい隔離領域（別名 DB）」へ復元する（Q-04）。元 DB は開かない・変更しない。
+ *  所有権: 領域を「作成した」呼び出し（upgradeneeded を受けた 1 者だけ）が所有者。所有者だけが復元し、失敗時に自分の領域だけを削除する。
+ *  既存名（他者が作成済み）は target_exists で拒否し、一切触れない・消さない。 */
+export async function restoreIntoFresh(newName, text, { hooks = {}, signal = null } = {}) {
+  const v = typeof text === 'string' ? await validateBackup(text) : text; if (!v.ok) return v;
+  if (signal?.aborted) return { ok: false, code: 'cancelled' };
+  const token = crypto.randomUUID(); let created = false;
+  const db = await openDb(newName, { creatorToken: token, onCreated: () => { created = true; } });
+  if (!created) { db.close(); return { ok: false, code: 'target_exists' }; }
+  const r = await run(db, ['meta', ...PORTABLE], async (tx, abort) => {
+    const st0 = await req(tx.objectStore('meta').get('state')); if (st0.createdBy !== token) return abort('not_owner');
     for (const s of PORTABLE) { const o = tx.objectStore(s); for (const x of v.data[s]) await req(o.put(x)); }
-    const st = INITIAL_STATE(); st.changeSeq = v.header.changeSeq + 1; st.draftSeq = v.header.draftSeq + 1; st.epoch = 1;
+    if (hooks.failAt === 'after_puts') throw Object.assign(new Error('injected'), { code: 'injected_after_puts' });
+    if (signal?.aborted) return abort('cancelled');
+    const st = INITIAL_STATE(); st.changeSeq = v.header.changeSeq + 1; st.draftSeq = v.header.draftSeq + 1; st.epoch = 1; st.createdBy = token;
     await req(tx.objectStore('meta').put(st)); return true;
   });
-  db.close(); if (!r.ok) await deleteDb(newName); // 失敗した復元の半端な領域は残さない
+  db.close();
+  if (!r.ok) await deleteOwned(newName, token); // 自分が作成した領域だけを片付ける
   return r.ok ? { ok: true } : { ok: false, code: r.code };
+}
+/** 作成トークンが一致する場合に限り削除する（他者の領域を消さない）。 */
+async function deleteOwned(name, token) {
+  let db; try { db = await openDb(name, { create: false }); } catch { return false; }
+  const st = (await run(db, ['meta'], async (tx) => req(tx.objectStore('meta').get('state')), { mode: 'readonly' })).value; db.close();
+  if (st?.createdBy !== token) return false; await deleteDb(name); return true;
 }

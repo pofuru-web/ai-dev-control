@@ -2,7 +2,7 @@
   "phase": "2B-0",
   "browser": "chromium",
   "version": "153.0.8010.12",
-  "generatedAt": "2026-12-07T01:51:25.032Z",
+  "generatedAt": "2026-12-07T01:54:38.350Z",
   "summary": {
     "pass": 32,
     "fail": 0,
@@ -12,17 +12,17 @@
   "waits": {
     "count": 8,
     "plannedMs": 1610,
-    "measuredMs": 1619,
+    "measuredMs": 1622,
     "entries": [
       {
         "why": "",
         "plannedMs": 40,
-        "measuredMs": 41
+        "measuredMs": 42
       },
       {
         "why": "",
         "plannedMs": 200,
-        "measuredMs": 201
+        "measuredMs": 202
       },
       {
         "why": "",
@@ -37,22 +37,22 @@
       {
         "why": "",
         "plannedMs": 150,
-        "measuredMs": 152
+        "measuredMs": 151
       },
       {
         "why": "",
         "plannedMs": 250,
-        "measuredMs": 250
+        "measuredMs": 251
       },
       {
         "why": "",
         "plannedMs": 250,
-        "measuredMs": 252
+        "measuredMs": 251
       },
       {
         "why": "GT3d demonstration",
         "plannedMs": 120,
-        "measuredMs": 120
+        "measuredMs": 122
       }
     ]
   },
@@ -68,7 +68,7 @@
         "vectors": 16,
         "note": "拒否ベクトルの生 JSON（重複キー）は Node 側 pure.test と strict-json で検証。ブラウザでは入力オブジェクト型のみ"
       },
-      "ms": 189
+      "ms": 198
     },
     {
       "id": "S1",
@@ -80,7 +80,7 @@
       "title": "保存: 文書作成・版・リンク・承認の往復と整合性検査",
       "status": "pass",
       "detail": null,
-      "ms": 196
+      "ms": 235
     },
     {
       "id": "S2",
@@ -91,7 +91,7 @@
       "title": "原子性: 明示 abort（リンク先なし）・不正入力の拒否で全ストア不変。同一 opId の再試行は二重作成しない",
       "status": "pass",
       "detail": null,
-      "ms": 203
+      "ms": 239
     },
     {
       "id": "S3",
@@ -102,10 +102,10 @@
       "title": "タブ終了: 作成要求を連打中にページを閉じ、再オープン後に全ストアが整合（完了分は全体で存在、未完了分は痕跡なし）",
       "status": "pass",
       "detail": {
-        "committedBeforeClose": 21,
+        "committedBeforeClose": 20,
         "note": "タブ終了による中断のみ。電源断・OS 強制終了の耐性は検証していない（未検証）"
       },
-      "ms": 464
+      "ms": 571
     },
     {
       "id": "A1",
@@ -115,7 +115,7 @@
       "title": "承認: 二重承認・二重取消・存在しない参照・時計逆行・再承認、改変の検出、2タブの同時承認",
       "status": "pass",
       "detail": null,
-      "ms": 359
+      "ms": 433
     },
     {
       "id": "M1",
@@ -126,7 +126,7 @@
       "title": "複数タブ: managedRevision の競合・古い epoch・遅延下書き保存の拒否・opId 結果確認・完全削除での下書き終了",
       "status": "pass",
       "detail": null,
-      "ms": 317
+      "ms": 349
     },
     {
       "id": "B1",
@@ -154,7 +154,7 @@
           "invalidApprovalStream": "integrity"
         }
       },
-      "ms": 467
+      "ms": 431
     },
     {
       "id": "B2",
@@ -166,7 +166,7 @@
       "title": "復元: リース・確認後の他タブ保存・古い epoch・期限切れ・旧所有者の解除・復元中の通常保存拒否",
       "status": "pass",
       "detail": null,
-      "ms": 436
+      "ms": 405
     },
     {
       "id": "R1",
@@ -176,7 +176,7 @@
       "title": "Q-04: 破損 DB は残したまま、正常バックアップを新しい隔離領域へ復元（破損 DB の中身は不変）",
       "status": "pass",
       "detail": null,
-      "ms": 238
+      "ms": 295
     },
     {
       "id": "V1",
@@ -218,7 +218,7 @@
         "staleBannerShown": true,
         "note": "ファイル整合性とソースの最新性は別（Q-01）。exportMissingNewer が true なら古いタブから出た JSON は最新でない"
       },
-      "ms": 2439
+      "ms": 2387
     },
     {
       "id": "G1",
@@ -237,14 +237,14 @@
         },
         "diff": {
           "added": [
-            "dc11b537-4405-42b1-a972-f458ce9c8539"
+            "c9860a16-ee68-4719-b24f-878ad37e6593"
           ],
           "removed": [],
           "changed": []
         },
         "note": "再移行の三者比較による自動統合は別機能（merge3 は Node の純粋試験のみ。ブラウザ・実データ経由の結合試験は未実施）"
       },
-      "ms": 2778
+      "ms": 2651
     },
     {
       "id": "G2",
@@ -290,7 +290,7 @@
         "pageCrashed": false,
         "unverifiedParts": "分割読み取り中の食い違い検出・展開/解析中の取り消し・復元（書き込み）側のメモリ予算は未実装・未試験。ブラウザ全体のピークメモリは未採取（ヒープ上限のみ制御）"
       },
-      "ms": 1896
+      "ms": 1973
     },
     {
       "id": "W1",
@@ -309,7 +309,7 @@
         "isWellFormed": true,
         "secure": true
       },
-      "ms": 156
+      "ms": 196
     },
     {
       "id": "F2",
@@ -335,10 +335,10 @@
             "bytes": 8362,
             "valid": true,
             "restored": true,
-            "seedMs": 16,
-            "exportMs": 4,
-            "validateMs": 5,
-            "restoreMs": 19
+            "seedMs": 24,
+            "exportMs": 5,
+            "validateMs": 7,
+            "restoreMs": 18
           },
           {
             "label": "medium",
@@ -347,9 +347,9 @@
             "valid": true,
             "restored": true,
             "seedMs": 882,
-            "exportMs": 225,
-            "validateMs": 274,
-            "restoreMs": 485
+            "exportMs": 203,
+            "validateMs": 272,
+            "restoreMs": 539
           },
           {
             "label": "large",
@@ -357,15 +357,15 @@
             "bytes": 20135131,
             "valid": true,
             "restored": true,
-            "seedMs": 742,
-            "exportMs": 455,
-            "validateMs": 992,
-            "restoreMs": 1102
+            "seedMs": 849,
+            "exportMs": 444,
+            "validateMs": 882,
+            "restoreMs": 1063
           }
         ],
         "note": "bytes は文字列長（UTF-16 単位）。UTF-8 換算ではおよそ 3 倍（本文が日本語）。gzip・ストリーミングは未実装。旧 JSON・別環境の移行退避の取り込みは未実装（#8 全体は未検証）"
       },
-      "ms": 5429
+      "ms": 5426
     },
     {
       "id": "A2",
@@ -375,7 +375,7 @@
       "title": "参照保護: 文書が参照するプロジェクト・タスク・担当者の削除と、存在しない参照を持つ管理データの保存は拒否され、整合性が保たれる",
       "status": "pass",
       "detail": null,
-      "ms": 218
+      "ms": 224
     },
     {
       "id": "V4",
@@ -395,7 +395,7 @@
       "title": "復元: 古いバックアップの復元で文書番号を巻き戻さない（高水位統合）・U+FFFD を含む本文の往復・孤立した承認の検出",
       "status": "pass",
       "detail": null,
-      "ms": 280
+      "ms": 226
     },
     {
       "id": "GT1a",
@@ -405,7 +405,7 @@
       "title": "Gate1/B0R-01: トランザクション待機中にリースが期限切れになった復元はコミットされない（順序制御の反証）",
       "status": "pass",
       "detail": null,
-      "ms": 347
+      "ms": 344
     },
     {
       "id": "GT1b",
@@ -415,7 +415,7 @@
       "title": "Gate1/B0R-02: 同名の隔離領域への並行復元で成功は最大 1 件",
       "status": "pass",
       "detail": null,
-      "ms": 196
+      "ms": 256
     },
     {
       "id": "GT1c",
@@ -425,7 +425,7 @@
       "title": "Gate1/B0R-02: 敗者の失敗・終了・後処理は勝者のデータを変更しない／失敗した作成者だけが自分の領域を片付ける",
       "status": "pass",
       "detail": null,
-      "ms": 261
+      "ms": 313
     },
     {
       "id": "GT1d",
@@ -435,7 +435,7 @@
       "title": "Gate1/B0R-01: 確認時の epoch・changeSeq・draftSeq は必須（欠落・型違いは書き込み前に拒否）",
       "status": "pass",
       "detail": null,
-      "ms": 222
+      "ms": 229
     },
     {
       "id": "GT1e",
@@ -446,7 +446,7 @@
       "title": "Gate1: 失効後の通常保存は再開でき、失効した復元フラグは回収される（下書きは復元中も保存でき、確認後の下書きは復元を拒否させる）",
       "status": "pass",
       "detail": null,
-      "ms": 254
+      "ms": 266
     },
     {
       "id": "GT2a",
@@ -456,7 +456,7 @@
       "title": "Gate2/B0R-03: 他文書から参照される文書の完全削除は既定で拒否され全ストア不変。許可した場合は墓標に参照元が残り整合",
       "status": "pass",
       "detail": null,
-      "ms": 293
+      "ms": 236
     },
     {
       "id": "GT2b",
@@ -466,7 +466,7 @@
       "title": "Gate2/B0R-04: 不正な墓標・リンク・承認イベントを含むバックアップは、ダイジェストが整合していても拒否（意味上の整合性検査。ハッシュ一致とは別）",
       "status": "pass",
       "detail": null,
-      "ms": 241
+      "ms": 266
     },
     {
       "id": "GT2c",
@@ -477,7 +477,7 @@
       "title": "Gate2: 正常な文書・改訂版・承認・リンク・墓標のバックアップ往復で全可搬ストアの値が一致。仕様上の変化（世代・採番・復元イベント）は別に検証",
       "status": "pass",
       "detail": null,
-      "ms": 265
+      "ms": 245
     },
     {
       "id": "GT2d",
@@ -488,7 +488,7 @@
       "title": "Gate2/B0R-05: 不正な旧版入力は書き込み前に拒否（schemaVersion・型・ID・所属・参照）。旧版の実パーサと判定が一致",
       "status": "pass",
       "detail": null,
-      "ms": 230
+      "ms": 242
     },
     {
       "id": "GT2e",
@@ -498,7 +498,7 @@
       "title": "Gate2/R-b: 互換ファイルは旧版の許可項目だけを出力し、旧版の実パーサ（メモリ上）が受理する。旧版の保存領域には何も書かない",
       "status": "pass",
       "detail": null,
-      "ms": 251
+      "ms": 233
     },
     {
       "id": "GT2f",
@@ -508,7 +508,7 @@
       "title": "Gate2/B0R-05: 操作 ID を種別・入力指紋・世代に結び付ける（同一再試行は二重作成なし／入力違い・種別違いは拒否／照会は新規操作と別／古い世代は新世代を変更しない）",
       "status": "pass",
       "detail": null,
-      "ms": 284
+      "ms": 318
     },
     {
       "id": "GT2g",
@@ -524,7 +524,7 @@
         ],
         "note": "悪意ある全データ（版・承認・リンクを整合的に）書き換える攻撃は対象外"
       },
-      "ms": 347
+      "ms": 475
     },
     {
       "id": "GT3a",
@@ -544,7 +544,7 @@
             "requestedQuotaBytes": 8388608,
             "estimateQuotaAfterOverride": 3221225472,
             "defaultQuotaBytes": 3221225472,
-            "hostFreeBytes": 30951825408,
+            "hostFreeBytes": 30960816128,
             "committed": 8,
             "failure": {
               "code": "QuotaExceededError",
@@ -561,7 +561,7 @@
             "requestedQuotaBytes": 16777216,
             "estimateQuotaAfterOverride": 3221225472,
             "defaultQuotaBytes": 3221225472,
-            "hostFreeBytes": 30946570240,
+            "hostFreeBytes": 30959017984,
             "committed": 16,
             "failure": {
               "code": "QuotaExceededError",
@@ -576,9 +576,9 @@
           {
             "limitMiB": 32,
             "requestedQuotaBytes": 33554432,
-            "estimateQuotaAfterOverride": 4294967296,
-            "defaultQuotaBytes": 4294967296,
-            "hostFreeBytes": 30956142592,
+            "estimateQuotaAfterOverride": 3221225472,
+            "defaultQuotaBytes": 3221225472,
+            "hostFreeBytes": 30960332800,
             "committed": 33,
             "failure": {
               "code": "QuotaExceededError",
@@ -593,7 +593,7 @@
         ],
         "notApplied": "実ディスクの枯渇（ENOSPC）は再現していない（tmpfs の mount は特権操作のため使用しない）。電源断・OS 強制終了は未検証"
       },
-      "ms": 11993
+      "ms": 13183
     },
     {
       "id": "GT3b",
@@ -611,22 +611,22 @@
         },
         "exportUnder": {
           "ok": true,
-          "bytes": 41026045,
-          "ratio": 0.9170035645365715
+          "bytes": 41023344,
+          "ratio": 0.9169431924819946
         },
         "exportOver": "over_budget",
         "importBytes": [
-          18458299,
-          24614041
+          18460783,
+          24610011
         ],
         "importRatios": [
-          0.825150266289711,
-          1.1003333777189255
+          0.8252613097429276,
+          1.1001532226800919
         ],
         "measured": "V8 ヒープ上限のみ制御。ブラウザ全体（GPU・レンダラ・IDB バックエンド）のピークメモリは測定できていない",
         "note": "係数は ASCII の最悪ケース。日本語本文（V8 内 2 バイト/文字・UTF-8 3 バイト）の実測は未実施。分割（ストリーミング）処理は未実装で、入力制限（予算ゲート）で代替"
       },
-      "ms": 5146
+      "ms": 5807
     },
     {
       "id": "GT3c",
@@ -636,7 +636,7 @@
       "title": "Gate3/B0R-07: 取消・例外後に既存データが保全される（検証中の取消・復元トランザクション中の取消・書き出しの取消）",
       "status": "pass",
       "detail": null,
-      "ms": 2690
+      "ms": 3210
     },
     {
       "id": "GT3d",
@@ -649,10 +649,10 @@
         "lastWait": {
           "why": "GT3d demonstration",
           "plannedMs": 120,
-          "measuredMs": 120
+          "measuredMs": 122
         }
       },
-      "ms": 712
+      "ms": 752
     }
   ]
 }

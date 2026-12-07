@@ -1,0 +1,57 @@
+# 保存基盤の契約（公開 API と低水準 API の分離・容量・予算・世代）— Phase 2B-0E 統合
+
+試作（`tools/prototype/phase-2b0/lib/`）が守る契約。製品 `src` には未組み込み。不変条件の一覧は [`storage-invariants.md`](./storage-invariants.md)、結果は [`phase-2b0e-results.md`](./phase-2b0e-results.md)。
+
+## 1. 公開 API（アプリが呼ぶ）と低水準 API（呼ばない）
+
+| 区分 | API | 役割 |
+|---|---|---|
+| 公開（アプリ用） | `Repo.putEntity / deleteEntity / createDoc / reviseDoc / saveDraft / endDraft / deleteDocFull`、承認・取消、リンク、`opResult(opId)`、`load`、`verifyAll` | 入力凍結・型/参照検査・世代/操作 ID/容量/採番検査・単一トランザクションを内包 |
+| 公開（バックアップ） | `exportBackup / validateBackup(Bytes) / applyRestore / restoreIntoFresh / acquire・releaseRestoreLease / reclaimOwned / reclaimStale / sweepGarbage` | 予算・容量・取消境界・所有トークンを内包 |
+| 公開（旧版） | `migrate.parseV01 / importV01 / buildCompatFile` | 旧版の取り込みはメモリ上の解析器のみ。旧版ストアへの実適用はしない。入出力は 128MiB 超を `over_budget` で拒否 |
+| 低水準（アプリ禁止） | `store.run / openDb / openPhysical / deleteDb`、`catalog.*` | 検査を持たない。製品化時は非公開にする（残存リスク C） |
+| 試験専用 | `createIsolatedForTest`、`backup.measurement`（予算上限の迂回）、`hooks`（失敗・待機の注入）、ページ側の `__forge / __blocker / __hold / __until / __physExists` | 通常 API の上限・検査を迂回できるのは `measurement` のみ。専用の private シンボルで分離 |
+
+## 2. 公開 API ごとの検査（9 観点）
+
+○ = 実装し試験で確認、— = 該当なし。試験 ID は `results/chromium-2b0e.json`。
+
+| API | 入力凍結 | 型・参照 | 世代 | 操作 ID | 容量 | 採番 | tx 境界 | 失敗時の原子性 | 主な試験 |
+|---|---|---|---|---|---|---|---|---|---|
+| createDoc | ○ | ○ | ○ | ○ | ○（行 8MiB） | ○（docSeq≥1・上限） | 1 tx | ○ | EC02/04/05, PB2 |
+| reviseDoc | ○ | ○ | ○ | ○ | ○ | ○ | 1 tx | ○ | EC02/05, PB2 |
+| putEntity/deleteEntity | ○ | ○（複合キー） | ○ | ○ | ○ | ○ | 1 tx | ○ | EC03, PB1/2 |
+| saveDraft/endDraft | ○ | ○（base 規則） | ○ | — | ○ | ○ | 1 tx | ○ | EH 系, PB2 |
+| 承認/取消 | ○ | ○ | ○ | ○ | — | ○ | 1 tx | ○ | EC02/03, PB1/2 |
+| deleteDocFull | — | ○（被参照拒否・同 tx 再確認） | ○ | — | — | — | 1 tx | ○ | EH 系, PB2 |
+| exportBackup | — | — | — | — | ○（行・予算） | — | 読取 | — | EC05/05b, PB1 |
+| validateBackup | ○（bytes を slice） | ○ | — | — | ○ | ○（系列範囲） | — | — | EC02/05, PB1 |
+| applyRestore / restoreIntoFresh | ○ | ○ | ○（リース） | — | ○（予算） | ○ | 1 tx + 公開前再検査 | ○ | EH01*, EH07, ST1, PB2 |
+| importV01 / buildCompatFile | — | ○ | ○ | — | ○（128MiB） | ○ | 1 tx / 読取 | ○ | 旧版移行系試験 |
+
+## 3. 世代の分離（DR-H01）
+
+- 論理名（アプリが指定）と物理名（`<論理>~<uuid>`）を分離。対応は専用 DB `adc-catalog` が保持。物理名は世代ごとに一意で**再利用しない**。
+- 回収は「隔離（reclaiming）→ 対応の解放 → 物理 DB の削除」。削除要求は旧物理名にしか届かず、後継世代に到達しない。
+- 削除・オープンの待機は有界（1500ms）。`blocked` は成功扱いにせず、`sweepGarbage` が再試行する。
+- TTL 回収は有限の `ttlMs` と `now` が必須（不正値は `invalid_ttl`）。
+
+## 4. 容量契約（DR-H05）
+
+- 1 レコードの上限は、NDJSON 行 `{"type":"rec","store":…,"value":…}` の UTF-8 バイト数（JSON エスケープ込み）で 8MiB。書き込み前に `record_too_large`。
+- 保存できたレコードは、同じ上限で出力・検証・復元できる。上限を変えて既存データを読めなくする変更は禁止。
+- 旧版ファイルも 128MiB 超は取り込まず、互換ファイルも 128MiB 超は出力しない。
+
+## 5. 予算（DR2-M02）
+
+- 既定 128MiB（試作の基準値として維持）。指定できるのは**正の安全な整数かつ 128MiB 以下**。`Infinity/NaN/0/負数/小数/型違い/上限超` は `invalid_budget`。呼び出し側は厳しくできるが緩められない。
+- 規模・メモリ測定は `backup.measurement`（試験専用）のみが上限を超えられる。
+
+## 6. 採番・枯渇（S-03・DR-H04）
+
+- 正整数の系列（`docSeq` 等）は 0 を拒否。`changeSeq` は 0 が正常。上限（安全整数の最大）まで到達可、超過は不可。次の文書番号の発行は MAX−1 まで。
+- 枯渇は安全停止（`sequence_exhausted`）。復旧機能・BigInt・新系列・リセットは持たない。読み取りと出力は動く。
+
+## 7. 固定待機の限界
+
+固定時間の待機が残る試験（EH01b の `setTimeout(0)`、DH01f・DH03b・GT1a の固定遅延、ポーリング `__until`）は「その順序で競合を作れた」ことの確認であり、競合が起きないことの証明ではない。これらの試験だけを根拠にせず、状態遷移試験（ST1）とプロパティ試験（PB1/PB2）、機構の独立実証（EC01r）を併用する。

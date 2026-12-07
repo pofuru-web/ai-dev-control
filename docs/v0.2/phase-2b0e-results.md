@@ -1,6 +1,6 @@
 # Phase 2B-0E 結果（2 つの Codex 独立レビューへの対応・保存基盤の契約修正）
 
-<!--counts:pass=69 fail=0 unverified=0 not_run=0 not_applicable=6 total=75-->
+<!--counts:pass=80 fail=0 unverified=0 not_run=0 not_applicable=6 total=86-->
 
 測定 JSON: [`results/chromium-2b0e.json`](../../tools/prototype/phase-2b0/results/chromium-2b0e.json)（Chromium・合成データ・一時プロファイルのみ）。修正前の比較: [`results/pre-fix/2b0e-before-fix.json`](../../tools/prototype/phase-2b0/results/pre-fix/2b0e-before-fix.json)。対応表（2 つのレビュー）: [reviews/phase-2b-0e-codex-reviews-response.md](reviews/phase-2b-0e-codex-reviews-response.md)。設計記録: [storage-invariants.md](storage-invariants.md)（§6〜§8）。
 
@@ -12,10 +12,29 @@
 
 ## 1. 件数の読み方
 
-- 試験 75 件: pass 69・fail 0・unverified 0・not_run 0・not_applicable 6（M2 試験 V1・V2・V4・F2、置換済みの C1・G2。前工程と同じ理由）。pass は「ランナー上の試験の合格」で、採用 Gate の合格ではない。
+- 試験 86 件: pass 80・fail 0・unverified 0・not_run 0・not_applicable 6（M2 試験 V1・V2・V4・F2、置換済みの C1・G2。前工程と同じ理由）。pass は「ランナー上の試験の合格」で、採用 Gate の合格ではない。
 - 内訳: 前工程から引き継いだ 63 件（57 pass・6 not_applicable）＋ 2B-0E の新規 12 件（EH01a・EH01b・EH01c・EH02・EH03・EH04a・EH04b・EH04c・EH05・EH06・EH07・EP01）。
 - 既存試験の変更（弱体化ではなく仕様追随・記録）: ①GT2f（旧: 復元後の再送が記録を返す → 新: S-01 の解釈により `stale_epoch` を返し、結果は `opResult` で照会）。②`validateBackup` 系は、明示した `Infinity` を `invalid_budget` とするため、既存試験は有限値を明示（B3）。③`tests-2b0d.mjs` の `SETUP` を export 化（新規試験が再利用）、トランザクション内フックを同期化（DR2-H01）。④G1・GT2d・GT2e に旧版パーサの有無の検査（`requireLegacy`）を追加。削除した試験・緩めた合格条件はない。
 - 待機: 取消境界の順序制御は固定時間ではなく、先行トランザクションの保持（`__blocker`）とフックへの到達で行った。ただし固定時間の待機が残る: EH01b に `setTimeout(0)` が 4 か所（待機中のトランザクションがキューに入ったことの確認）、EH06 に 100ms が 1 か所（保留中の削除の後ろで後継が完了しないことの否定の確認。遅い環境では偽の合格になり得る。残存）。EH07 は子プロセスで `run.mjs` を実行し、その副産物は `results/partial.json`（全件実行の証拠ではない。コミット対象から外した）。
+
+### 1.1 統合指示書（2026-12-07）での追加分（11 件）
+
+EC01・EC01b・EC01r・EC02・EC03・EC04・EC05・EC05b・ST1・PB1・PB2（すべて pass）。検証した修正前（`b0101ec`）との比較は [`results/pre-fix/2b0e-integrated-before-fix.json`](../../tools/prototype/phase-2b0/results/pre-fix/2b0e-integrated-before-fix.json)（過去の正式測定 JSON は変更していない）。
+
+| 指摘 | 修正前の再現 | 修正後 |
+|---|---|---|
+| DR-H01 世代分離 | 公開 API では後継消失を再現できず（API 不在ではなく機構の差）。素の IndexedDB での機構は EC01r で実証。Codex 原票の再現条件は未取得 | EC01/EC01b/EH06/ST1/PB2 pass |
+| DR-H02 入力凍結 | 再現（links が空で保存・hash_mismatch・往復失敗） | EC02 pass |
+| DR-H03 複合キー・参照 | 再現（区切り文字 ID で approval_orphan） | EC03 pass |
+| DR-H04 系列範囲 | 再現（docSeq=0 を受理） | EC04 pass |
+| DR-H05 容量契約 | 再現（8MiB ASCII が保存・出力でき、検証で line_too_large） | EC05/05b pass |
+| 予算の迂回 | 再現（上限なし・非整数） | EH05・PB1 pass |
+
+- プロパティ試験: P-03/04/05/09 は PB1（100 シード × 100 操作 = 10000 操作、独立した単純モデル）、P-01/02/06〜15 は PB2（Chromium、20 シード × 50 操作 = 1000 操作、独立した参照モデル）。失敗は 0。PB2 の初回の不一致 2 件はモデル側の誤り（承認履歴のある文書の完全削除、ghSnapshots・meta の比較範囲）で、製品側の欠陥ではなかった。`REGRESSION_SEEDS` は空。固定 1 シードではなくシード列を実行している。
+- 状態遷移試験 ST1: 未作成・creating・verifying・ready・reclaiming（blocked）・pending-reclaim・deleted・restoring・lease-expired・exhausted の各状態と操作の組み合わせを pass。
+- Gate: 新規条件 G1-10〜13・G2-10〜13・G3-10・11 は pass。採用 Gate 全体は not_met のまま。
+- 旧版取り込み・互換ファイル出力にも 128MiB の上限（`over_budget`）を追加。
+- 公開 API と低水準 API の分離: [`storage-contracts.md`](./storage-contracts.md)。
 
 ## 2. DR2-H01（最優先）の報告
 
@@ -80,3 +99,5 @@
 ## 7. 自己レビュー・サブエージェントレビュー
 
 （レビュー結果は最終報告で追記する。Codex ではない）
+
+**未取得の原本**: 第 2 Codex レビュー原票・承認済み 2B-0E 開発指示書の原本・S-01 の原文・2B-0DR 原票・共通開発ルールの原本。捏造せず、承認記録と統合指示書の記述から実装した。

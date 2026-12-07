@@ -26,3 +26,12 @@ node tools/prototype/phase-2b0/gate.mjs                                      # �
 - 合成データ・Chromium のみ。Firefox・WebKit・Safari・実 ENOSPC・電源断・ブラウザ強制終了は未実施。
 - 2 つ目のレビュー原本・2B-0E 承認済み指示書・S-01 原文・共通開発ルール原本は未取得。
 - 低水準 `store.run` は試作で公開。被参照版の完全削除は拒否に倒したまま。
+
+## 統合指示書で追加した重点（2B-0ER 相互独立レビューの観点）
+
+1. `lib/catalog.mjs` と `lib/isolated.mjs`: 世代分離。後継を消し得る経路、blocked の扱い、`sweepGarbage` の安全性。
+2. 入力凍結（`freezeInput`）: 最初の `await` の前に漏れのある公開 API がないか。
+3. 容量契約: `recordLineBytes` と出力・検証・復元の上限が一致しているか。保存できて復元できない経路。
+4. 予算: `measurement` 以外で上限を超えられる経路がないか。旧版取り込み・互換出力の上限。
+5. 試験の質: `tests-pbt.mjs` のモデルが実装と独立か、`tests-2b0f.mjs` の ST1・EC01r、固定待機の残り（[`storage-contracts.md`](./storage-contracts.md) §7）。
+6. 修正前後の比較: `results/pre-fix/2b0e-integrated-before-fix.json`（Codex 原票の再現条件は未取得）。

@@ -26,7 +26,11 @@ export const DEFAULT_BUDGET_BYTES = 128 * 1024 * 1024;
 /** 行数が多くても安全な最大値（可変長引数の展開はスタックを使い果たすので使わない）。 */
 const maxBy = (rows, f) => rows.reduce((m, r) => Math.max(m, r[f] ?? 0), 0);
 /** 予算の検査値。有限の正の数のみ有効（Infinity・NaN・0・負数・非数値は拒否。比較が常に偽になって検査を迂回するのを防ぐ）。undefined は「呼び出し側の既定」。 */
-const validBudget = (b) => typeof b === 'number' && Number.isFinite(b) && b > 0;
+/** 通常 API が受け付ける予算の上限（既定と同じ 128MiB）。呼び出し側は予算を厳しくできるが、緩められない。規模測定用の経路（measurement）だけが上限を外す。 */
+export const MAX_BUDGET_BYTES = 128 * 1024 * 1024;
+const MEASURE = Symbol('adc.measurement'); // 非公開。measurement 以外から付けられない
+const ceilingOf = (o) => (o?.[MEASURE] === true ? Number.MAX_SAFE_INTEGER : MAX_BUDGET_BYTES);
+const validBudget = (b, ceiling = MAX_BUDGET_BYTES) => Number.isSafeInteger(b) && b > 0 && b <= ceiling; // 正の安全整数のみ（Infinity・NaN・0・負数・小数・非数値・上限超過は拒否）
 const lineTooLarge = (l, max) => l.length * 3 > max && utf8Len(l) > max;
 
 /** 正準行（ストア順・主キー順）。出力と、読み戻し検証のダイジェストが同じ並びを使う。 */
@@ -47,8 +51,9 @@ const sizePass = async (tx, budget, signal) => {
   }
   return n;
 };
-export async function exportBackup(db, { budgetBytes, signal = null } = {}) {
-  if (budgetBytes !== undefined && !validBudget(budgetBytes)) return { ok: false, code: 'invalid_budget' };
+export async function exportBackup(db, opts = {}) {
+  let { budgetBytes, signal = null } = opts;
+  if (budgetBytes !== undefined && !validBudget(budgetBytes, ceilingOf(opts))) return { ok: false, code: 'invalid_budget' };
   if (budgetBytes === undefined) budgetBytes = Infinity; /* 既定（未指定）のみ無制限。明示した Infinity・NaN は拒否 */
   const r = await run(db, ['meta', ...PORTABLE], async (tx) => {
     const st = await req(tx.objectStore('meta').get('state')); const data = {};
@@ -76,25 +81,27 @@ export async function exportBackup(db, { budgetBytes, signal = null } = {}) {
 /** バイト列の入力（ファイル）用。復号の「前」に UTF-8 バイト数でサイズ・予算を検査し、不正な UTF-8 は fatal 復号で拒否する。
  *  文字列長ではなくバイト数で判定する（日本語は 1 文字 3 バイト・UTF-16 では 1 単位）。取消は復号・解析の前と、行解析の区切りで確認する。 */
 const clampLimits = (l) => Object.fromEntries(Object.entries(LIMITS).map(([k, max]) => [k, Number.isFinite(l?.[k]) ? Math.min(l[k], max) : max])); // 呼び出し側は上限を厳しくできるが、緩められない（INV-08）
-export async function validateBackupBytes(bytes, limits = LIMITS, { budgetBytes, signal = null } = {}) {
+export async function validateBackupBytes(bytes, limits = LIMITS, opts = {}) {
+  let { budgetBytes, signal = null } = opts;
   if (bytes instanceof Uint8Array) bytes = bytes.slice(); // 呼び出し元の可変バッファを以後参照しない（DR-H02）
   limits = clampLimits(limits);
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (!(bytes instanceof Uint8Array)) return fail('not_bytes');
   if (bytes.length > limits.maxBytes) return fail('too_large');
-  if (budgetBytes !== undefined && !validBudget(budgetBytes)) return fail('invalid_budget'); /* 未指定のみ無制限 */
+  if (budgetBytes !== undefined && !validBudget(budgetBytes, ceilingOf(opts))) return fail('invalid_budget'); /* 未指定のみ無制限 */
   if (bytes.length * MEMORY_FACTORS.import > (budgetBytes ?? Infinity)) return fail('over_budget'); // 全体を展開する前に拒否
   if (signal?.aborted) return fail('cancelled');
   let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return fail('invalid_utf8'); }
-  return validateBackup(text, limits, { signal, budgetBytes });
+  return validateBackup(text, limits, { signal, budgetBytes, [MEASURE]: opts[MEASURE] });
 }
 
 /** 検証のみ（書き込まない）。成功すると { ok, header, data }。 */
-export async function validateBackup(text, limits = LIMITS, { signal = null, budgetBytes } = {}) {
+export async function validateBackup(text, limits = LIMITS, opts = {}) {
+  let { signal = null, budgetBytes } = opts;
   limits = clampLimits(limits);
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (typeof text !== 'string') return fail('not_text');
-  if (budgetBytes === undefined) budgetBytes = Infinity; else if (!validBudget(budgetBytes)) return fail('invalid_budget'); /* 未指定のみ無制限 */
+  if (budgetBytes === undefined) budgetBytes = Infinity; else if (!validBudget(budgetBytes, ceilingOf(opts))) return fail('invalid_budget'); /* 未指定のみ無制限 */
   const sizeBytes = new Blob([text]).size;
   if (sizeBytes > limits.maxBytes) return fail('too_large');
   if (sizeBytes * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // UTF-8 バイト数。不正 UTF-8 の検出は、ファイルを読む境界の TextDecoder(fatal) で行う（U+FFFD は正当な利用者文字として許す）
@@ -158,16 +165,16 @@ const syncHook = (f, abort) => { const r = f?.(); if (r && typeof r.then === 'fu
 
 /** 検証済み入力の受理（すべての復元入口の共通の入口）。封印済みの結果、または生の文字列・バイト列（ここで検証する）のみを受け付ける。
  *  封印されていないオブジェクト（解析結果の複製・手作りの結果）は受理しない。予算は入口ごとに必ず適用する（INV-03・INV-08）。 */
-async function acceptInput(input, { budgetBytes, signal }) {
+async function acceptInput(input, { budgetBytes, signal, [MEASURE]: measure }) {
   if (input instanceof Uint8Array) input = input.slice(); // 最初の非同期境界より前に複製する。呼び出し元がその後に書き換えても、検証する内容と保存する内容は同一（DR-H02）
-  if (!validBudget(budgetBytes)) return { ok: false, code: 'invalid_budget' }; // 復元の入口は有限の予算が必須（無制限は MAX_SAFE_INTEGER などの有限値を明示する）
+  if (!validBudget(budgetBytes, ceilingOf({ [MEASURE]: measure }))) return { ok: false, code: 'invalid_budget' }; // 復元の入口は有限の安全整数の予算が必須で、上限を超えられない
   if (input && typeof input === 'object' && !(input instanceof Uint8Array)) {
     const m = SEALED.get(input); if (!m) return { ok: false, code: 'unvalidated_input' };
     if (m.sizeBytes * MEMORY_FACTORS.import > budgetBytes) return { ok: false, code: 'over_budget' };
     return input;
   }
-  if (input instanceof Uint8Array) return validateBackupBytes(input, LIMITS, { budgetBytes, signal });
-  if (typeof input === 'string') return validateBackup(input, LIMITS, { budgetBytes, signal });
+  if (input instanceof Uint8Array) return validateBackupBytes(input, LIMITS, { budgetBytes, signal, [MEASURE]: measure });
+  if (typeof input === 'string') return validateBackup(input, LIMITS, { budgetBytes, signal, [MEASURE]: measure });
   return { ok: false, code: 'unvalidated_input' };
 }
 
@@ -185,9 +192,9 @@ export function planSeqs(parsed, cur = null) {
  *  書き込むデータは受理した入力そのもの（封印済み＝検証後に変更不能）。リース・確認番号・番号の上限はトランザクション内で検査する。
  *  signal が中止されたらトランザクションを abort し、何も変更しない。コミット後の中止は無効（完了を取消として扱わない）。
  *  hooks.afterPuts はテスト用の注入点（置換の途中で呼ばれる）。 */
-export async function applyRestore(repo, input, { token, confirmed, signal = null, hooks = {}, budgetBytes = DEFAULT_BUDGET_BYTES }) {
+export async function applyRestore(repo, input, { token, confirmed, signal = null, hooks = {}, budgetBytes = DEFAULT_BUDGET_BYTES, [MEASURE]: measure }) {
   if (!confirmed || !isSeq(confirmed.epoch) || !isSeq(confirmed.changeSeq) || !isSeq(confirmed.draftSeq)) return { ok: false, code: 'confirmation_required' };
-  const parsed = await acceptInput(input, { budgetBytes, signal }); if (!parsed.ok) return parsed;
+  const parsed = await acceptInput(input, { budgetBytes, signal, [MEASURE]: measure }); if (!parsed.ok) return parsed;
   return run(repo.db, ['meta', 'ghSnapshots', ...PORTABLE], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state')); const now = repo.clock(); // 状態を読んだ後に時刻を評価する
     if (st.lifecycle && st.lifecycle !== 'ready') return abort('not_published');
@@ -219,8 +226,8 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
  *  段階: 入力の受理（検証・予算）→ 領域の作成（creating）→ データ書き込み（verifying）→ 読み戻して入力とのダイジェスト一致を確認 → 公開（ready）。
  *  公開前の領域は一般の保存処理から使えない。失敗・取消は、所有者トークンが一致する未公開の領域だけを回収する（公開後は削除権が失効）。
  *  hooks はテスト用の注入点（既定では何もしない）: afterCreate / afterPuts / failAt / beforePublish / crashAt（'creating'|'verifying'|'pre_publish' で所有者の突然の終了を模擬）。 */
-export async function restoreIntoFresh(newName, input, { hooks = {}, signal = null, budgetBytes = DEFAULT_BUDGET_BYTES } = {}) {
-  const v = await acceptInput(input, { budgetBytes, signal }); if (!v.ok) return v;
+export async function restoreIntoFresh(newName, input, { hooks = {}, signal = null, budgetBytes = DEFAULT_BUDGET_BYTES, [MEASURE]: measure } = {}) {
+  const v = await acceptInput(input, { budgetBytes, signal, [MEASURE]: measure }); if (!v.ok) return v;
   if (signal?.aborted) return { ok: false, code: 'cancelled' };
   const plan = planSeqs(v); if (!plan) return { ok: false, code: 'sequence_exhausted' }; // 領域を作る前に拒否
   const iso = await createIsolated(newName); if (!iso.ok) return iso;
@@ -261,3 +268,13 @@ export async function restoreIntoFresh(newName, input, { hooks = {}, signal = nu
 /** 作成トークンが一致し、未公開の場合に限り削除する（互換 API。結果の詳細が必要なら reclaimOwned）。公開後は false。 */
 export async function deleteOwned(name, token) { return (await reclaimOwned(name, token)).status === 'deleted'; }
 export { reclaimOwned, reclaimStale, sweepGarbage } from './isolated.mjs';
+/** 試験専用: 作成直後（creating）の隔離領域を、所有者として開いたまま取得する（状態遷移試験用）。製品の API ではない */
+export { createIsolated as createIsolatedForTest } from './isolated.mjs';
+
+/** 規模・メモリ測定用の経路（試験専用）。通常 API の上限（MAX_BUDGET_BYTES）を超える予算を指定できる。製品に含めない。 */
+export const measurement = {
+  restoreIntoFresh: (n, i, o = {}) => restoreIntoFresh(n, i, { ...o, [MEASURE]: true }),
+  applyRestore: (r, i, o = {}) => applyRestore(r, i, { ...o, [MEASURE]: true }),
+  exportBackup: (d, o = {}) => exportBackup(d, { ...o, [MEASURE]: true }),
+  validateBackupBytes: (b, l, o = {}) => validateBackupBytes(b, l, { ...o, [MEASURE]: true }),
+};

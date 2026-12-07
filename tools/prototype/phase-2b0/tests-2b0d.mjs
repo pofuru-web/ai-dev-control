@@ -543,8 +543,9 @@ export function register({ test, assert, eq }) {
   test('DH02e', [10], '2B-0D レビュー対応 INV-08: 呼び出し側の limits で上限を緩められない（Infinity・部分指定でも既定の上限が効く）', async (env) => {
     const { p } = await prep(env); const db = env.uniq();
     const r = await p.evaluate(async (db) => {
-      const { h, backup } = window.proto; await h.mk(db); const repo = h.repo(db); await h.doc(repo, 'lm', { body: 'x'.repeat(9 * 1024 * 1024) });
-      const text = (await backup.exportBackup(repo.db)).text; const enc = new TextEncoder().encode(text);
+      const { h, backup } = window.proto; await h.mk(db); const repo = h.repo(db); await h.doc(repo, 'lm', { body: 'x' });
+      /* 9MiB の行は、保存の契約（DR-H05）により通常 API では作れない。正常な出力を偽造して、復元入力の最大行検査を確認する */
+      const text = await window.__forge((await backup.exportBackup(repo.db)).text, ({ recs }) => { recs.find((x) => x.store === 'revisions').value.body = 'x'.repeat(9 * 1024 * 1024); }); const enc = new TextEncoder().encode(text);
       return { inf: (await backup.validateBackup(text, { maxBytes: Infinity, maxLine: Infinity, maxLines: Infinity })).code ?? 'ok', empty: (await backup.validateBackup(text, {})).code ?? 'ok', bytes: (await backup.validateBackupBytes(enc, { maxLine: Infinity })).code ?? 'ok', tighter: (await backup.validateBackup(text, { maxLine: 100 })).code ?? 'ok' };
     }, db);
     eq([r.inf, r.empty, r.bytes, r.tighter], ['line_too_large', 'line_too_large', 'line_too_large', 'line_too_large'], '8MiB max line is enforced regardless of the caller limits: ' + JSON.stringify(r));

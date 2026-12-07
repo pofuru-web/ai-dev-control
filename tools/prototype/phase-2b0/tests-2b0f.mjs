@@ -169,4 +169,47 @@ export function register({ test, assert, eq }) {
     eq([r.c0, r.c1, r.c2, r.export, r.sizeOk, r.restore, r.readback], [true, true, true, true, true, true, 0], 'several large documents round trip: ' + JSON.stringify(r));
     eq([r.tight, r.tightCreated, r.edge], ['over_budget', 0, true], 'one byte below the import budget is refused before any area is created; the exact budget works');
   });
+
+  // ===================== 状態遷移（許可・拒否の表）=====================
+  test('ST1', [6, 9], '状態遷移: 保存領域の各状態（未作成・creating・verifying・ready・reclaiming（blocked）・削除済み・復元中・リース失効・採番枯渇）× 操作（一般保存・下書き・出力・復元・作成・回収）の許可/拒否の表。拒否された操作は全ストア不変。重大な遷移（公開済みの回収・未公開への書き込み）は拒否', async (env) => {
+    const { p } = await prep(env); await p.evaluate(WAIT); const db = env.uniq(); const base = env.uniq();
+    const r = await p.evaluate(async ({ db, base }) => {
+      const { h, backup, store, catalog } = window.proto; const text = await window.__mkBackup(db); const T = {}; let n = 0; const nm = () => base + '_' + n++; const A = (x) => !!(x && x.ok);
+      const W = (repo) => repo.putEntity('projects', { id: 'zz' + Math.random().toString(36).slice(2, 6), name: 'z' }); const DR = (repo) => repo.saveDraft({ sessionId: 'st', title: 't', body: 'b' });
+      const unchanged = async (name, f) => { const b = JSON.stringify(await window.__snapAll(name)); await f(); return JSON.stringify(await window.__snapAll(name)) === b; };
+      // S0 未作成
+      { const x = nm(); const e = await window.__openRepo(x).then(() => 'opened', () => 'missing'); T.S0 = { open: e, reclaim: (await backup.reclaimOwned(x, 'tok')).status, create: A(await backup.restoreIntoFresh(x, text)) }; }
+      // S1 creating（作成直後・公開前）
+      { const x = nm(); const iso = await window.proto.backup.createIsolatedForTest(x); const repo = new store.Repo(iso.db); repo.ctx = { epoch: 1, managedRevision: 0 };
+        T.S1 = { write: A(await W(repo)), draft: A(await DR(repo)), exp: A(await backup.exportBackup(iso.db)), create: (await backup.restoreIntoFresh(x, text)).code, staleFresh: (await backup.reclaimStale(x, { ttlMs: 10 ** 9 })).code, owner: (await backup.reclaimOwned(x, iso.token)).status }; iso.db.close(); }
+      // S2 verifying（公開直前に所有者が終了）
+      { const x = nm(); await backup.restoreIntoFresh(x, text, { hooks: { crashAt: 'pre_publish' } }); const st = await window.__lifecycle(x); const repo = await window.__openRepo(x).catch(() => null); T.S2 = { life: st.lifecycle, write: repo ? A(await W(repo)) : 'noctx', exp: A(await backup.exportBackup((await window.__openRepo(x)).db)), stale: (await backup.reclaimStale(x, { ttlMs: 0, now: Date.now() + 99999 })).status }; }
+      // S3 ready
+      { const x = nm(); await backup.restoreIntoFresh(x, text); const repo = await window.__openRepo(x); const same = await unchanged(x, async () => { T.S3d = [(await backup.reclaimOwned(x, 'any')).status, (await backup.reclaimStale(x, { ttlMs: 0, now: Date.now() + 99999 })).code, (await backup.restoreIntoFresh(x, text)).code]; });
+        T.S3 = { write: A(await W(repo)), draft: A(await DR(repo)), exp: A((await backup.exportBackup(repo.db))), denied: T.S3d, deniedUnchanged: same }; }
+      // S4 reclaiming（blocked: 別接続が保持）→ 論理名は解放され、後継を作れる
+      { const x = nm(); await backup.restoreIntoFresh(x, text, { hooks: { crashAt: 'verifying' } }); const tok = (await window.__lifecycle(x)).createdBy; const phys = await catalog.physicalOf(x); const held = await window.__hold(phys); const rc = await backup.reclaimOwned(x, tok); const hr = new store.Repo(held); hr.ctx = { epoch: 1, managedRevision: 0 };
+        T.S4 = { status: rc.status, heldWrite: A(await W(hr)), nameOpen: await window.__openRepo(x).then(() => 'opened', () => 'missing'), successor: A(await backup.restoreIntoFresh(x, text)) }; held.close(); await window.__until(async () => !(await window.__physExists(phys)) || (await backup.sweepGarbage(), false)); }
+      // S5 削除済み
+      { const x = nm(); await backup.restoreIntoFresh(x, text, { hooks: { crashAt: 'verifying' } }); const tok = (await window.__lifecycle(x)).createdBy; const rc = await backup.reclaimOwned(x, tok); T.S5 = { status: rc.status, open: await window.__openRepo(x).then(() => 'opened', () => 'missing'), reclaimAgain: (await backup.reclaimOwned(x, tok)).status, create: A(await backup.restoreIntoFresh(x, text)) }; }
+      // S6 復元中（リース有効）／S7 リース失効
+      { const x = nm(); await backup.restoreIntoFresh(x, text); const repo = await window.__openRepo(x); let now = 1000; repo.clock = () => now; const L = await backup.acquireRestoreLease(repo, 'o', { ttlMs: 500 }); const s0 = await repo.state(); const conf = { epoch: s0.epoch, changeSeq: s0.changeSeq, draftSeq: s0.draftSeq };
+        const same = await unchanged(x, async () => { T.S6d = [(await W(repo)).code, (await backup.acquireRestoreLease(repo, 'o2', { ttlMs: 500 })).code, (await backup.applyRestore(repo, text, { token: 'wrong', confirmed: conf })).code]; });
+        T.S6 = { denied: T.S6d, deniedUnchanged: same, export: A(await backup.exportBackup(repo.db)) };
+        now = 5000; /* リース失効 */ T.S7 = { oldToken: (await backup.applyRestore(repo, text, { token: L.value.token, confirmed: conf })).code, write: A(await W(repo)) }; }
+      // S8 採番枯渇（安全停止。読み取り・出力は可能。復旧機能は未実装）
+      { const x = nm(); await backup.restoreIntoFresh(x, text); const repo = await window.__openRepo(x); const d = await store.openDb(x, { create: false }); await store.run(d, ['meta'], async (tx) => { const st = await store.req(tx.objectStore('meta').get('state')); st.changeSeq = Number.MAX_SAFE_INTEGER; await store.req(tx.objectStore('meta').put(st)); }); d.close();
+        const same = await unchanged(x, async () => { T.S8d = [(await W(repo)).code, (await h.doc(repo, 'ex1')).code]; }); T.S8 = { denied: T.S8d, deniedUnchanged: same, draft: A(await DR(repo)), read: (await repo.verifyAll()).length, exp: A(await backup.exportBackup(repo.db)) }; }
+      return T;
+    }, { db, base });
+    eq(r.S0, { open: 'missing', reclaim: 'refused', create: true }, 'S0 not created: only creation is possible: ' + JSON.stringify(r.S0));
+    eq([r.S1.write, r.S1.draft, r.S1.exp, r.S1.create, r.S1.staleFresh, r.S1.owner], [false, false, false, 'target_exists', 'not_expired', 'deleted'], 'S1 creating: no writes/exports, same-name create refused, a live owner is not reclaimed by TTL, the owner can clean up: ' + JSON.stringify(r.S1));
+    eq([r.S2.life, r.S2.write, r.S2.exp, r.S2.stale], ['verifying', false, false, 'deleted'], 'S2 verifying: no writes/exports, an expired area is reclaimable: ' + JSON.stringify(r.S2));
+    eq([r.S3.write, r.S3.draft, r.S3.exp, r.S3.denied, r.S3.deniedUnchanged], [true, true, true, ['refused', 'published', 'target_exists'], true], 'S3 ready: normal operations; reclaim and same-name create are refused with no change: ' + JSON.stringify(r.S3));
+    eq([r.S4.status, r.S4.heldWrite, r.S4.nameOpen, r.S4.successor], ['blocked', false, 'missing', true], 'S4 reclaiming: logically quarantined, the name is released, a successor can be created: ' + JSON.stringify(r.S4));
+    eq([r.S5.status, r.S5.open, r.S5.reclaimAgain, r.S5.create], ['deleted', 'missing', 'refused', true], 'S5 deleted: gone, cannot be reclaimed again, can be recreated: ' + JSON.stringify(r.S5));
+    eq([r.S6.denied, r.S6.deniedUnchanged, r.S6.export], [['restore_in_progress', 'lease_held', 'lease_lost'], true, true], 'S6 restoring: writes, a second lease and a wrong token are refused with no change; export stays possible: ' + JSON.stringify(r.S6));
+    eq([r.S7.oldToken, r.S7.write], ['lease_lost', true], 'S7 lease expired: the old token cannot restore, ordinary writes resume: ' + JSON.stringify(r.S7));
+    eq([r.S8.denied, r.S8.deniedUnchanged, r.S8.draft, r.S8.read, r.S8.exp], [['sequence_exhausted', 'sequence_exhausted'], true, true, 0, true], 'S8 exhausted: safe stop (no write), data stays readable and exportable: ' + JSON.stringify(r.S8));
+  });
 }

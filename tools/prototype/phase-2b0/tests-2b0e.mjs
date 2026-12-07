@@ -189,16 +189,16 @@ export function register({ test, assert, eq }) {
   test('EH05', [10], '2B-0E DR2-M02: 予算に Infinity・NaN・0・負数・非数値を指定しても検査を迂回できない（すべての復元入口・検証）。有限の予算は動作する', async (env) => {
     const { p } = await prep(env); const db = env.uniq(); const base = env.uniq();
     const r = await p.evaluate(async ({ db, base }) => {
-      const { backup } = window.proto; const text = await window.__mkBackup(db); const enc = new TextEncoder().encode(text); const bad = [NaN, Infinity, 0, -1, '5', null, {}]; const o = { apply: [], fresh: [], validate: [], bytes: [] }; let n = 0;
+      const { backup } = window.proto; const text = await window.__mkBackup(db); const enc = new TextEncoder().encode(text); const bad = [NaN, Infinity, -Infinity, 0, -1, 1.5, '5', null, {}, 128 * 1024 * 1024 + 1, Number.MAX_SAFE_INTEGER]; const o = { apply: [], fresh: [], validate: [], bytes: [] }; let n = 0;
       const c = await window.__ctxFor(db);
       for (const b of bad) {
         o.apply.push((await backup.applyRestore(c.repo, text, { token: c.token, confirmed: c.conf, budgetBytes: b })).code); o.fresh.push((await backup.restoreIntoFresh(base + '_' + n++, text, { budgetBytes: b })).code);
         o.validate.push((await backup.validateBackup(text, undefined, { budgetBytes: b })).code); o.bytes.push((await backup.validateBackupBytes(enc, undefined, { budgetBytes: b })).code);
       }
       o.unchanged = window.__sameAll(c.snap0, await window.__snapAll(db)).length === 0; o.created = (await indexedDB.databases()).filter((d) => d.name.startsWith(base)).length;
-      o.finite = (await backup.restoreIntoFresh(base + '_ok', text, { budgetBytes: Number.MAX_SAFE_INTEGER })).ok; return o;
+      o.finite = (await backup.restoreIntoFresh(base + '_ok', text, { budgetBytes: 64 * 1024 * 1024 })).ok; return o;
     }, { db, base });
-    for (const k of ['apply', 'fresh', 'validate', 'bytes']) eq(r[k], Array(7).fill('invalid_budget'), k + ': every invalid budget is rejected: ' + JSON.stringify(r[k]));
+    for (const k of ['apply', 'fresh', 'validate', 'bytes']) eq(r[k], Array(11).fill('invalid_budget'), k + ': every invalid budget is rejected: ' + JSON.stringify(r[k]));
     eq([r.unchanged, r.created, r.finite], [true, 0, true], 'no change or creation on rejection; a finite budget works');
   });
 

@@ -62,6 +62,8 @@ async function main() {
   const unknown = only.filter((o) => !tests.some((t) => t.id.startsWith(o)));
   if (unknown.length) { console.error('unknown test id/prefix:', unknown.join(',')); process.exit(3); }
   if (!tests.length) { console.error('no tests registered'); process.exit(3); }
+  // 選択した試験がすべて保留（実行されない）なら、サーバ起動前に失敗させる
+  if (only.length && tests.filter((t) => only.some((o) => t.id.startsWith(o))).every((t) => DEFERRED[t.id])) { console.error('0 tests executed (all selected tests are deferred)'); process.exit(3); }
   try { legacyDir = buildLegacyOracle(); } catch (e) { console.error('legacy oracle unavailable:', e.message); }
   const servers = [await serve(ROOT, 4801), await serve(ROOT, 4802)];
   const distDir = path.join(ROOT, 'dist');

@@ -336,22 +336,8 @@ export function register({ test, assert, eq, Unverified }) {
     return { importedCounts: R.ok.value.counts, diff: R2.value.diff.projects, note: '再移行の三者比較による自動統合は別機能（merge3 は Node の純粋試験のみ。ブラウザ・実データ経由の結合試験は未実施）' };
   });
 
-  test('G2', [4], 'R-b: 互換ファイルを生成し、実 v0.1 の画面の復元で受理される（生成と検証のみ。使用中の旧版データには適用しない）', async (env) => {
-    if (!env.hasV1) throw new Unverified('dist なし');
-    const c = await env.ctx(); const e1 = await v01Export(env, c, async (pg) => { await addProject(pg, 'PX'); await addAgent(pg, 'AX'); });
-    const dest = await env.page(await env.ctx(), env.B); const db = env.uniq(); await dest.evaluate((db) => window.proto.h.mk(db, { seed: false }), db);
-    const out = await dest.evaluate(async ({ db, t }) => { const { migrate, h } = window.proto; const repo = h.repo(db); await migrate.importV01(repo, t); await h.doc(repo, 'x', {}).catch(() => {}); return migrate.buildCompatFile(repo); }, { db, t: e1.text });
-    // 検証用の別コンテキスト（空の v0.1 領域）。ここは使用中の旧データではなく、検証のために新規に作った合成領域
-    const vc = await env.ctx(); const vp = await vc.newPage(); await vp.goto(env.V1 + '/'); await vp.waitForLoadState('networkidle');
-    await vp.getByRole('navigation').getByRole('link', { name: 'データ' }).click().catch(() => {});
-    vp.on('dialog', (d) => d.accept());
-    await vp.getByTestId('restore-input').setInputFiles({ name: 'compat.json', mimeType: 'application/json', buffer: Buffer.from(out) }); await globalThis.__adcWait(vp, 300);
-    const err = await vp.locator('main').innerText(); const confirmBtn = vp.getByRole('button', { name: '復元する' });
-    assert(await confirmBtn.count(), 'v0.1 showed a confirm screen (else rejected): ' + err.slice(0, 200)); await confirmBtn.click(); await globalThis.__adcWait(vp, 400);
-    const ls = await lsOf(vp); const names = projectNames(ls['adc:local:v1'] ?? '{}');
-    assert(names.includes('PX'), 'v0.1 accepted the compat file; projects=' + JSON.stringify(names));
-    const parsedAgents = JSON.parse(ls['adc:local:v1']).agents.map((a) => a.name); assert(parsedAgents.includes('AX'), 'agent restored');
-    return { note: 'R-b の「生成と検証」のみ。旧版の使用中データへの実適用、復帰の凍結・退避・解除手順の結合試験は未実施', restoredProjects: names };
+  test('G2', [4], 'R-b: 互換ファイルを生成し、実 v0.1 の画面の復元で受理される（生成と検証のみ。使用中の旧版データには適用しない）', async () => {
+    throw new Unverified('2B-0C 承認範囲外（R-b の旧版への実適用・空の合成領域への書き込みも含む）のため実行しない。本体は互換ファイル生成＋メモリ内の旧パーサ検証（GT2）で代替');
   });
 
   const ready = async (page, url) => { await page.goto(url); await page.waitForFunction(() => window.proto?.ready); };
@@ -367,6 +353,7 @@ export function register({ test, assert, eq, Unverified }) {
   });
   async function oneLimit(env, mb) {
     const dir = `/tmp/adc-q-${process.pid}`; fs.mkdirSync(dir, { recursive: true });
+    if (!process.env.ADC_ALLOW_PRIVILEGED) return { unverified: '特権操作（mount）は明示的な許可（ADC_ALLOW_PRIVILEGED）が無いと実行しない' };
     try { execSync(`mount -t tmpfs -o size=${mb}m tmpfs ${dir}`, { stdio: 'pipe' }); } catch (e) { return { unverified: 'tmpfs をマウントできず、容量制限を適用できなかった: ' + String(e.message).slice(0, 80) }; }
     let ctx;
     try {

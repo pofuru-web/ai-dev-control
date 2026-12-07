@@ -150,16 +150,18 @@ export async function applyRestore(repo, parsed, { token, confirmed, signal = nu
 /** 破損した DB は残したまま、正常バックアップを「新しい隔離領域（別名 DB）」へ復元する（Q-04）。元 DB は開かない・変更しない。
  *  所有権: 領域を「作成した」呼び出し（upgradeneeded を受けた 1 者だけ）が所有者。所有者だけが復元し、失敗時に自分の領域だけを削除する。
  *  既存名（他者が作成済み）は target_exists で拒否し、一切触れない・消さない。 */
-export async function restoreIntoFresh(newName, text, { hooks = {}, signal = null } = {}) {
-  const v = typeof text === 'string' ? await validateBackup(text) : text; if (!v.ok) return v;
+export async function restoreIntoFresh(newName, text, { hooks = {}, signal = null, budgetBytes = Infinity } = {}) {
+  // 入力は検証済み結果・文字列・バイト列のいずれか。バイト列は復号前に UTF-8 バイト数と予算で拒否する（領域を作る前）。
+  const v = text instanceof Uint8Array ? await validateBackupBytes(text, LIMITS, { budgetBytes, signal }) : typeof text === 'string' ? await validateBackup(text, LIMITS, { signal }) : text; if (!v.ok) return v;
   if (signal?.aborted) return { ok: false, code: 'cancelled' };
   const token = crypto.randomUUID(); let created = false;
-  const db = await openDb(newName, { creatorToken: token, onCreated: () => { created = true; } });
+  let db; try { db = await openDb(newName, { creatorToken: token, onCreated: () => { created = true; } }); } catch (e) { return { ok: false, code: created ? 'open_failed_after_create' : 'open_failed', detail: e.message }; }
   if (!created) { db.close(); return { ok: false, code: 'target_exists' }; }
   const r = await run(db, ['meta', ...PORTABLE], async (tx, abort) => {
     const st0 = await req(tx.objectStore('meta').get('state')); if (st0.createdBy !== token) return abort('not_owner');
     for (const s of PORTABLE) { const o = tx.objectStore(s); for (const x of v.data[s]) await req(o.put(x)); }
     if (hooks.failAt === 'after_puts') throw Object.assign(new Error('injected'), { code: 'injected_after_puts' });
+    await hooks.afterPuts?.();
     if (signal?.aborted) return abort('cancelled');
     const st = INITIAL_STATE(); st.changeSeq = v.header.changeSeq + 1; st.draftSeq = v.header.draftSeq + 1; st.epoch = 1; st.createdBy = token;
     await req(tx.objectStore('meta').put(st)); return true;
@@ -169,7 +171,7 @@ export async function restoreIntoFresh(newName, text, { hooks = {}, signal = nul
   return r.ok ? { ok: true } : { ok: false, code: r.code };
 }
 /** 作成トークンが一致する場合に限り削除する（他者の領域を消さない）。 */
-async function deleteOwned(name, token) {
+export async function deleteOwned(name, token) {
   let db; try { db = await openDb(name, { create: false }); } catch { return false; }
   const st = (await run(db, ['meta'], async (tx) => req(tx.objectStore('meta').get('state')), { mode: 'readonly' })).value; db.close();
   if (st?.createdBy !== token) return false; await deleteDb(name); return true;

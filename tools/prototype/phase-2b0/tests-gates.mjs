@@ -25,11 +25,12 @@ export function register({ test, assert, eq, Unverified }) {
       const blocker = store.run(repo.db, ['meta'], async (tx) => { const m = tx.objectStore('meta'); let go = true; gate.then(() => { go = false; }); while (go) await store.req(m.get('state')); return true; });
       await new Promise((res) => setTimeout(res, 50));
       const restoring = backup.applyRestore(repo, v, { token: L.value.token, confirmed });
-      await new Promise((res) => setTimeout(res, 50)); now = 5000; release(); // 待機中に期限切れ
+      await new Promise((res) => setTimeout(res, 50)); o.waitingBeforeRelease = (await Promise.race([restoring.then(() => 'done'), new Promise((res) => setTimeout(() => res('pending'), 20))])) === 'pending'; now = 5000; release(); // 待機中に期限切れ
       await blocker; const res = await restoring; o.code = res.code ?? null; o.ok = res.ok;
       const st = await repo.state(); o.epoch = st.epoch - s0.epoch; o.docsAfter = (await store.run(repo.db, ['documents'], async (tx) => store.req(tx.objectStore('documents').count()), { mode: 'readonly' })).value;
       return o;
     }, db);
+    eq(r.waitingBeforeRelease, true, 'the restore transaction was really still waiting when the lease expired');
     eq([r.ok, r.code, r.epoch], [false, 'lease_lost', 0], 'expired-while-waiting restore must not commit: ' + JSON.stringify(r));
   });
 
@@ -54,10 +55,12 @@ export function register({ test, assert, eq, Unverified }) {
       o.unchanged = (await dump(target)) === before;
       // 作成者が失敗した場合は自分の領域だけを削除し、同名で再試行できる
       const t2 = target + '_b'; o.creatorFail = (await backup.restoreIntoFresh(t2, text, { hooks: { failAt: 'after_puts' } })).code;
+      o.wrongTokenDeleted = await backup.deleteOwned(target, 'not-the-creator'); o.winnerSurvives = (await indexedDB.databases()).some((d) => d.name === target); // 所有者でない後処理は削除しない
       o.leftover = (await indexedDB.databases()).some((d) => d.name === t2); o.retry = (await backup.restoreIntoFresh(t2, text)).ok;
       return o;
     }, { db, target });
     eq([r.winner, r.loserCode, r.unchanged], [true, 'target_exists', true], 'loser must not touch winner: ' + JSON.stringify(r));
+    eq([r.wrongTokenDeleted, r.winnerSurvives], [false, true], 'cleanup with a non-owner token never deletes the winner area (the loser itself returns early with target_exists)');
     eq([r.creatorFail, r.leftover, r.retry], ['injected_after_puts', false, true], 'creator cleans only its own area: ' + JSON.stringify(r));
   });
 
@@ -163,7 +166,7 @@ export function register({ test, assert, eq, Unverified }) {
     eq(r.expected, { epochUp: true, changeSeqUp: true, draftSeqUp: true, flagsCleared: true }, 'spec-mandated changes happened');
   });
 
-  test('GT2d', [3, 8], 'Gate2/B0R-05: 不正な旧版入力は書き込み前に拒否（schemaVersion・型・ID・所属・参照）。旧版の実パーサと判定が一致', async (env) => {
+  test('GT2d', [3, 8], 'Gate2/B0R-05: 不正な旧版入力は書き込み前に拒否（schemaVersion・型・ID・所属・参照）。拒否は旧版の実パーサ経由（正常入力のみ受理）', async (env) => {
     const { p } = await prep2(env); const db = env.uniq();
     const r = await p.evaluate(async (db) => {
       const { h, migrate, legacy } = window.proto; if (!legacy) return { noLegacy: true }; await h.mk(db, { seed: false }); const repo = h.repo(db); const o = { cases: {} };
@@ -228,20 +231,22 @@ export function register({ test, assert, eq, Unverified }) {
     eq([r.staleNew, r.staleDraft, r.staleDelete, r.staleReplay, r.staleUnchanged], ['stale_epoch', 'stale_epoch', 'stale_epoch', true, true], 'old-generation operations cannot change the new generation: ' + JSON.stringify(r));
   });
 
-  test('GT2g', [9], 'Gate2: 承認と取り消しの別タブ競合（どの順序でも整合）、リンク行・承認行の直接改変の検出', async (env) => {
+  test('GT2g', [9], 'Gate2: 承認と取り消しの別タブ競合（並行は観測した 1 順序、両順序は逐次に固定して検証）、リンク行・承認行の直接改変の検出', async (env) => {
     const c = await env.ctx(); const p1 = await env.page(c), p2 = await env.page(c); await p1.evaluate(SETUP + SNAP + ';0'); const db = env.uniq();
     await p1.evaluate(async (db) => { const { h } = window.proto; await h.mk(db); await h.doc(h.repo(db), 'rc'); await h.repo(db).approve({ docId: 'doc_rc', revNo: 1, opId: 'ap0' }); }, db);
     await p2.evaluate((db) => window.proto.h.mk(db, { seed: false }), db);
     const both = await Promise.all([p1.evaluate((db) => window.proto.h.repo(db).revoke({ docId: 'doc_rc', revNo: 1, approvalId: 'ap_ap0', opId: 'rv1' }), db), p2.evaluate((db) => window.proto.h.repo(db).approve({ docId: 'doc_rc', revNo: 1, opId: 'ap2' }), db)]);
-    assert(both[0].ok, 'revoke of the active approval always succeeds: ' + JSON.stringify(both)); // 承認が先なら二重承認として拒否、取り消しが先なら再承認が成功。どちらも整合
+    assert(both[0].ok, 'revoke of the active approval always succeeds: ' + JSON.stringify(both)); // 並行は 1 つの順序しか観測できないため、両順序は下で逐次に固定して検証する
     const r = await p1.evaluate(async (db) => { const { h, store } = window.proto; const repo = h.repo(db); const o = { afterRace: (await repo.verifyAll()).map((x) => x.code) };
+      await h.doc(repo, 'rx'); await repo.approve({ docId: 'doc_rx', revNo: 1, opId: 'rx1' }); o.orderApproveFirst = [(await repo.approve({ docId: 'doc_rx', revNo: 1, opId: 'rx2' })).code, (await repo.revoke({ docId: 'doc_rx', revNo: 1, approvalId: 'ap_rx1', opId: 'rx3' })).ok]; // 承認が先: 二重承認は拒否、取り消しは成功
+      await h.doc(repo, 'ry'); await repo.approve({ docId: 'doc_ry', revNo: 1, opId: 'ry1' }); await repo.revoke({ docId: 'doc_ry', revNo: 1, approvalId: 'ap_ry1', opId: 'ry2' }); o.orderRevokeFirst = (await repo.approve({ docId: 'doc_ry', revNo: 1, opId: 'ry3' })).ok; // 取り消しが先: 再承認は成功
       await h.doc(repo, 'rd'); await h.doc(repo, 'rd2', { links: [{ kind: 'related', targetDocId: 'doc_rd', targetRevNo: 1 }] }); await repo.approve({ docId: 'doc_rd', revNo: 1, opId: 'apd' });
       await store.run(repo.db, ['links'], async (tx) => { const l = (await store.req(tx.objectStore('links').getAll())).find((x) => x.docId === 'doc_rd2'); l.targetRevNo = 7; await store.req(tx.objectStore('links').put(l)); });
       o.linkTamper = (await repo.verifyAll()).map((x) => x.code);
       await store.run(repo.db, ['links'], async (tx) => { const l = (await store.req(tx.objectStore('links').getAll())).find((x) => x.docId === 'doc_rd2'); l.targetRevNo = 1; await store.req(tx.objectStore('links').put(l)); });
       await store.run(repo.db, ['approvals'], async (tx) => { const a = (await store.req(tx.objectStore('approvals').getAll())).find((x) => x.id === 'ap_apd'); a.contentHash = 'f'.repeat(64); await store.req(tx.objectStore('approvals').put(a)); });
       o.approvalTamper = (await repo.verifyAll()).map((x) => x.code); return o; }, db);
-    eq(r.afterRace, [], 'consistent after racing approve/revoke'); assert(r.linkTamper.includes('link_target_rev_missing'), 'link row tamper detected: ' + r.linkTamper); assert(r.approvalTamper.includes('approval_hash_mismatch'), 'approval row tamper detected: ' + r.approvalTamper);
+    eq(r.afterRace, [], 'consistent after racing approve/revoke'); eq([r.orderApproveFirst, r.orderRevokeFirst], [['approval_double_approve', true], true], 'both orders, fixed sequentially: ' + JSON.stringify([r.orderApproveFirst, r.orderRevokeFirst])); assert(r.linkTamper.includes('link_target_rev_missing'), 'link row tamper detected: ' + r.linkTamper); assert(r.approvalTamper.includes('approval_hash_mismatch'), 'approval row tamper detected: ' + r.approvalTamper);
     return { raceResults: both.map((x) => (x.ok ? 'ok' : x.code)), note: '悪意ある全データ（版・承認・リンクを整合的に）書き換える攻撃は対象外' };
   });
 
@@ -274,8 +279,8 @@ export function register({ test, assert, eq, Unverified }) {
       if (r.committed * 1_000_000 > mib * 1024 * 1024 * 1.05) { results.push({ limitMiB: mib, unverified: `committed ${r.committed} MB exceeds the requested ${mib} MiB: override not effective`, estimateQuota: applied }); continue; }
       results.push({ limitMiB: mib, requestedQuotaBytes: mib * 1024 * 1024, estimateQuotaAfterOverride: applied, defaultQuotaBytes: before, hostFreeBytes, ...r });
     }
-    const control = await (async () => { const page = await env.page(await env.ctx()); const db = env.uniq(); return page.evaluate(async (db) => { const { h } = window.proto; await h.mk(db); let ok = 0; for (let i = 0; i < 20; i++) if ((await h.doc(h.repo(db), 'c' + i, { body: 'y'.repeat(1_000_000) + i })).ok) ok++; return ok; }, db); })();
-    eq(control, 20, 'control (no override) writes all 20 MB');
+    const control = await (async () => { const page = await env.page(await env.ctx()); const db = env.uniq(); return page.evaluate(async (db) => { const { h } = window.proto; await h.mk(db); let ok = 0; for (let i = 0; i < 45; i++) if ((await h.doc(h.repo(db), 'c' + i, { body: 'y'.repeat(1_000_000) + i })).ok) ok++; return ok; }, db); })();
+    eq(control, 45, 'control (no override) writes all 45 MB, more than the largest limit (32 MiB)');
     const bad = results.filter((r) => !r.unverified && !(r.failure.errName === 'QuotaExceededError' && r.sameAfter === true && r.problems === 0 && r.failedOpRecorded === false));
     eq(bad, [], 'every applied limit must fail with QuotaExceededError, with identical stores before/after and no recorded op for the failed write (other exceptions are failures, not successes)');
     const unver = results.filter((r) => r.unverified); if (unver.length) throw new Unverified(`${unver.length}/${results.length} 条件で制限を適用できなかった/失敗を再現できなかった: ${unver[0].unverified}`);
@@ -307,8 +312,8 @@ export function register({ test, assert, eq, Unverified }) {
         await window.__seedMB(I24, 24); const e24 = await backup.exportBackup(h.repo(I24).db); const b24 = new TextEncoder().encode(e24.text); delete e24.text;
         o.bytes = [b18.length, b24.length]; o.ratios = [6 * b18.length / BUDGET, 6 * b24.length / BUDGET];
         const t24 = 'tgt24_' + Math.random().toString(36).slice(2); const v24 = await backup.validateBackupBytes(b24, backup.LIMITS, { budgetBytes: BUDGET }); o.over = v24.code;
-        const res24 = v24.ok ? await backup.restoreIntoFresh(t24, v24) : { ok: false, code: v24.code }; o.overRestore = res24.code; o.overCreatedDb = (await indexedDB.databases()).some((d) => d.name === t24);
-        const t18 = 'tgt18_' + Math.random().toString(36).slice(2); const v18 = await backup.validateBackupBytes(b18, backup.LIMITS, { budgetBytes: BUDGET }); o.under = v18.ok; const res18 = v18.ok ? await backup.restoreIntoFresh(t18, v18) : { ok: false, code: v18.code }; o.underRestore = res18.ok;
+        const res24 = await backup.restoreIntoFresh(t24, b24, { budgetBytes: BUDGET }); o.overRestore = res24.code; o.overCreatedDb = (await indexedDB.databases()).some((d) => d.name === t24);
+        const t18 = 'tgt18_' + Math.random().toString(36).slice(2); const v18 = await backup.validateBackupBytes(b18, backup.LIMITS, { budgetBytes: BUDGET }); o.under = v18.ok; const res18 = await backup.restoreIntoFresh(t18, b18, { budgetBytes: BUDGET }); o.underRestore = res18.ok;
         return o;
       }, { I18, I24, BUDGET });
       eq([r2.over, r2.overRestore, r2.overCreatedDb, r2.under, r2.underRestore, crashed], ['over_budget', 'over_budget', false, true, true, false], 'import/restore under/over budget: ' + JSON.stringify(r2));
@@ -330,8 +335,9 @@ export function register({ test, assert, eq, Unverified }) {
       const v = await backup.validateBackup(text); const L = await backup.acquireRestoreLease(repo, 'c', { ttlMs: 60000 });
       const c2 = new AbortController(); const ap = await backup.applyRestore(repo, v, { token: L.value.token, confirmed, signal: c2.signal, hooks: { afterPuts: async () => { c2.abort(); } } }); o.restoreCancel = ap.code;
       const st = await repo.state(); o.afterCancelState = { epochSame: st.epoch === s0.epoch, leaseKept: !!st.lease }; await backup.releaseRestoreLease(repo, L.value.token);
-      o.dataUnchanged = JSON.stringify(JSON.parse(await window.__snap(db)).documents) === JSON.stringify(JSON.parse(before).documents) && (await repo.verifyAll()).length === 0;
-      const c3 = new AbortController(); const fr = await backup.restoreIntoFresh(tgt, v, { signal: (c3.abort(), c3.signal) }); o.freshCancel = fr.code; o.freshLeft = (await indexedDB.databases()).some((d) => d.name === tgt);
+      const afterSnap = JSON.parse(await window.__snap(db)), beforeSnap = JSON.parse(before); delete afterSnap.meta; delete beforeSnap.meta; // meta はリース操作で変わるため除く。他の全ストアを比較
+      o.dataUnchanged = JSON.stringify(afterSnap) === JSON.stringify(beforeSnap) && (await repo.verifyAll()).length === 0;
+      const c3 = new AbortController(); const fr = await backup.restoreIntoFresh(tgt, v, { signal: c3.signal, hooks: { afterPuts: async () => { c3.abort(); } } }); o.freshCancel = fr.code; o.freshLeft = (await indexedDB.databases()).some((d) => d.name === tgt); // トランザクション中の取消
       o.afterAll = (await repo.putEntity('agents', { id: 'agx', name: 'x' })).code; void store;
       return o;
     }, { db, tgt });
@@ -340,11 +346,12 @@ export function register({ test, assert, eq, Unverified }) {
     eq([r.freshCancel, r.freshLeft, r.afterAll], ['cancelled', false, null], 'cancelled fresh restore leaves no area; normal saves still work');
   });
 
-  test('GT3d', [10], 'Gate3/B0R-08: 不明な試験名・0 件実行は失敗（終了コード 3）。待機は予定と実測を区別して記録する', async (env) => {
+  test('GT3d', [10], 'Gate3/B0R-08: 不明な試験名・0 件実行（全選択が not_run）は失敗（終了コード 3）。Playwright の待機は予定と実測を区別して記録する', async (env) => {
     const run = (args) => spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'run.mjs'), ...args], { encoding: 'utf8' });
     eq(run(['NO_SUCH_TEST_ID']).status, 3, 'unknown test id must fail');
+    eq(run(['V1']).status, 3, 'selecting only deferred (not-run) tests means zero executed, which must fail');
     const page = await env.page(await env.ctx()); await env.wait(page, 120, 'GT3d demonstration');
-    const e = env.waits.at(-1); assert(e.plannedMs === 120 && e.measuredMs >= 100, 'planned vs measured recorded: ' + JSON.stringify(e));
+    const e = env.waits.at(-1); assert(e.plannedMs === 120 && Number.isFinite(e.measuredMs) && e.measuredMs >= 100, 'planned and measured are recorded separately: ' + JSON.stringify(e)); // 記録の形式の確認（実測は Playwright の待機のみ。ページ内の setTimeout は対象外）
     return { lastWait: e };
   });
 }

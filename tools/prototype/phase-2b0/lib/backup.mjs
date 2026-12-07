@@ -80,8 +80,8 @@ export async function validateBackupBytes(bytes, limits = LIMITS, { budgetBytes,
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (!(bytes instanceof Uint8Array)) return fail('not_bytes');
   if (bytes.length > limits.maxBytes) return fail('too_large');
-  if (budgetBytes === undefined) budgetBytes = Infinity; else if (!validBudget(budgetBytes)) return fail('invalid_budget'); /* 未指定のみ無制限 */
-  if (bytes.length * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // 全体を展開する前に拒否
+  if (budgetBytes !== undefined && !validBudget(budgetBytes)) return fail('invalid_budget'); /* 未指定のみ無制限 */
+  if (bytes.length * MEMORY_FACTORS.import > (budgetBytes ?? Infinity)) return fail('over_budget'); // 全体を展開する前に拒否
   if (signal?.aborted) return fail('cancelled');
   let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return fail('invalid_utf8'); }
   return validateBackup(text, limits, { signal, budgetBytes });

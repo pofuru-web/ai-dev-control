@@ -2,11 +2,11 @@
   "phase": "2B-0",
   "browser": "chromium",
   "version": "153.0.8010.12",
-  "generatedAt": "2026-12-07T06:12:25.825Z",
+  "generatedAt": "2026-12-07T06:15:55.513Z",
   "summary": {
     "pass": 0,
-    "fail": 1,
-    "unverified": 0,
+    "fail": 0,
+    "unverified": 1,
     "not_run": 74,
     "not_applicable": 0
   },
@@ -309,8 +309,9 @@
         8
       ],
       "title": "Gate2/B0R-05: 不正な旧版入力は書き込み前に拒否（schemaVersion・型・ID・所属・参照）。拒否は旧版の実パーサ経由（正常入力のみ受理）",
-      "status": "not_run",
-      "detail": "filtered"
+      "status": "unverified",
+      "detail": "依存不足（製品挙動の不合格ではない）: 旧版パーサを構築できない — forced (test)",
+      "ms": 0
     },
     {
       "id": "GT2e",
@@ -688,9 +689,8 @@
         6
       ],
       "title": "2B-0E DR2-M05: 複数の回収要求・blocked・後継世代・遅延削除の組み合わせで、後継の領域が消えない。リースの gen は解除・復元をまたいで単調増加",
-      "status": "fail",
-      "detail": "a delayed old-owner reclaim and a stale reclaim cannot touch the successor: expected [\"refused\",\"published\",true] got [\"published\",\"published\",true]\n    at eq (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/run.mjs:25:85)\n    at Object.fn (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/tests-2b0e.mjs:224:5)",
-      "ms": 1937
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "EH07",

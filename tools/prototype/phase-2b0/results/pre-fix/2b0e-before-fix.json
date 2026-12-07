@@ -1,0 +1,50 @@
+{
+ "base": "b0101ec2918eacaaa0e711579925396dd25b1a72",
+ "note": "修正前（2B-0D 終了 HEAD）に 2B-0E の試験だけを適用して実行。lib は無修正。各試験の失敗は下記の分類（semantic=意味的な再現 / api_absence=2B-0E で追加された API・フックの不在）",
+ "tests": {
+  "EH01a": {
+   "preFixResult": "fail",
+   "classification": "semantic（Codex 反例: 取消後も ok:true、run() が早期コミットを ok:true で報告・px のみコミット）"
+  },
+  "EH01b": {
+   "preFixResult": "fail",
+   "classification": "semantic（beforeCommit 境界の取消が効かず ok:true・events が変化）+ api_absence（beforeCommit フック）"
+  },
+  "EH01c": {
+   "preFixResult": "fail",
+   "classification": "semantic（公開直前の取消でも ready・ok:true）"
+  },
+  "EH02": {
+   "preFixResult": "fail",
+   "classification": "semantic（区切り文字入り操作 ID の承認履歴が検証で拒否される）"
+  },
+  "EH03": {
+   "preFixResult": "fail",
+   "classification": "semantic（完全削除後の再送が成功として再生される）"
+  },
+  "EH04a": {
+   "preFixResult": "fail",
+   "classification": "semantic（基底版 999 等の下書きが保存される）"
+  },
+  "EH04b": {
+   "preFixResult": "fail",
+   "classification": "semantic（下書き基底版 999 の偽造バックアップが検証を通る）"
+  },
+  "EH04c": {
+   "preFixResult": "fail",
+   "classification": "api_absence+semantic（取消フック不在・復元成功後も ghSnapshots が残る）"
+  },
+  "EH05": {
+   "preFixResult": "fail",
+   "classification": "semantic（NaN・Infinity・非数値が予算検査を迂回）"
+  },
+  "EH06": {
+   "preFixResult": "fail",
+   "classification": "semantic（保留中の削除の後ろで後続の回収要求が応答しない）"
+  },
+  "EP01": {
+   "preFixResult": "fail",
+   "classification": "semantic（存在しない基底版の下書きが受理される）"
+  }
+ }
+}

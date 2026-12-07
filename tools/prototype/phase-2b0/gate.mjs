@@ -8,8 +8,11 @@ export const GATE = {
     ['G1-2', '公開後の旧作成者の削除権の失効', ['DH01b', 'DH01c', 'DH01h']],
     ['G1-3', '後継世代の保護', ['DH01b']],
     ['G1-4', '期限切れ復元の拒否', ['GT1a', 'B2']],
-    ['G1-5', '同名並行復元の安全性', ['GT1b', 'GT1c', 'DH01f']],
+    ['G1-5', '同名並行復元の安全性', ['GT1b', 'GT1c', 'DH01f', 'EH06']],
     ['G1-6', '取消・中断後のデータ保全', ['DH01c', 'DH01d', 'DH01e', 'DH01g', 'DM02', 'GT3c']],
+    ['G1-7', '復元取消時の原子性', ['EH01a', 'EH01b', 'EH01c', 'EP01']],
+    ['G1-8', '公開直前の取消', ['EH01c', 'EP01']],
+    ['G1-9', 'コミットと戻り値の一致', ['EH01a', 'EH01b', 'EH01c', 'EP01']],
   ] },
   2: { title: '文書・履歴の保全', conditions: [
     ['G2-1', '全保存経路の参照整合性', ['DH03a', 'DH03b', 'DH03c', 'A2', 'GT2a']],
@@ -17,14 +20,21 @@ export const GATE = {
     ['G2-3', '墓標・承認・固定参照の整合性', ['DM03', 'GT2b', 'A1']],
     ['G2-4', '操作 ID と世代の保全', ['GT2f', 'DM04']],
     ['G2-5', '安全整数と採番の保全', ['DH04a', 'DH04b', 'DH04c']],
+    ['G2-6', '区切り文字入り操作 ID による承認履歴の往復', ['EH02']],
+    ['G2-7', '下書き基底版の整合性', ['EH04a', 'EP01']],
+    ['G2-8', '履歴参照規則（drafts・events・opResults・キャッシュ）', ['EH04b', 'EH04c']],
+    ['G2-9', '承認済み再送仕様への適合', ['EH03', 'GT2f', 'DM04']],
   ] },
   3: { title: '容量・メモリ不足', conditions: [
-    ['G3-1', '全復元入口の予算検査', ['DH02c', 'DH02e', 'GT3b']],
+    ['G3-1', '全復元入口の予算検査', ['DH02c', 'DH02e', 'EH05', 'GT3b']],
     ['G3-2', 'UTF-8 最大行制限', ['DM01a']],
     ['G3-3', '容量不足時の原子性', ['GT3a']],
     ['G3-4', '取消・失敗後の全ストア保全', ['DM02', 'GT3c']],
     ['G3-5', '日本語・絵文字を含む入力の境界', ['DM01a', 'DM01b']],
     ['G3-6', '試験結果の信頼性（未知 ID・0 件・件数の一致）', ['GT3d', 'DL01']],
+    ['G3-7', '取消・失敗時の全ストア保全', ['EH01b', 'EH01c', 'EH04c']],
+    ['G3-8', '試験 ID の一意性', ['EH07']],
+    ['G3-9', 'Gate 必須証拠の網羅（必須試験の登録・依存不足の区別）', ['EH07', 'DL01']],
   ] },
 };
 /** 採用判断前に残る、試験で証明していない事項（試験が存在しないため常に未検証/未実施。採用 Gate を「満たした」と読ませない）。 */
@@ -35,6 +45,8 @@ export const RESIDUAL = [
   ['R-4', 'ブラウザ全体のメモリピークと実機のメモリ圧', 'not_run'],
   ['R-5', 'M2（同一オリジン移行）と旧版への実復帰（保留）', 'not_applicable'],
 ];
+/** 必須条件が参照するが登録されていない試験 ID（設定の不整合。ランナーは起動前に拒否する）。 */
+export const missingRequired = (registeredIds) => { const have = new Set(registeredIds); const out = new Set(); for (const g of Object.values(GATE)) for (const c of g.conditions) for (const i of c[2]) if (!have.has(i)) out.add(i); return [...out]; };
 export function evaluateGate(results) {
   const by = new Map(results.map((r) => [r.id, r.status]));
   const verdict = (ids) => {
@@ -58,6 +70,6 @@ const fmt = (g) => Object.entries(g.gates).map(([n, x]) => `Gate ${n} ${x.title}
 export { fmt as formatGate };
 // CLI: node gate.mjs [results.json] → 採用 Gate が未達なら終了コード 5（試験ランナーの終了コードとは独立）
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const fs = await import('node:fs'); const f = process.argv[2] ?? new URL('./results/chromium-2b0d.json', import.meta.url).pathname;
+  const fs = await import('node:fs'); const f = process.argv[2] ?? new URL('./results/chromium-2b0e.json', import.meta.url).pathname;
   const g = evaluateGate(JSON.parse(fs.readFileSync(f, 'utf8')).results); console.log(fmt(g)); process.exit(g.adoptionGate === 'met' ? 0 : 5);
 }

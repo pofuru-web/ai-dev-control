@@ -3,8 +3,7 @@
 // 修正前（19eda1e）のコードに同じ試験を当てた結果は results/pre-fix/2b0d-before-fix.json に残す。
 // 試験用の注入点（hooks）は通常の経路とは別に扱う。実ブラウザの操作（ページのクローズ）と、接続終了・例外注入による模擬は区別して記録する。
 import { evaluateGate } from './gate.mjs';
-export function register({ test, assert, eq }) {
-  const SETUP = `
+export const SETUP = `
     window.__mkBackup = async (db) => { const { h, backup } = window.proto; await h.mk(db); const repo = h.repo(db);
       const a = await h.doc(repo, 'g1'); await h.doc(repo, 'g2', { links: [{ kind: 'responds_to', targetDocId: a.value.docId, targetRevNo: 1 }] });
       await repo.approve({ docId: a.value.docId, revNo: 1, opId: 'gap' }); return (await backup.exportBackup(repo.db)).text; };
@@ -21,6 +20,7 @@ export function register({ test, assert, eq }) {
       return body + JSON.stringify({ type: 'footer', complete: true, counts, sha256: await window.proto.canon.sha256Hex(body) }) + '\\n'; };
     window.__metaDiff = (a, b, allowed = []) => { const keys = new Set([...Object.keys(a), ...Object.keys(b)]); return [...keys].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]) && !allowed.includes(k)); };
     window.__sameAll = (a, b, allowedMeta = []) => { const bad = []; for (const s of Object.keys(a)) { if (s === 'meta') { const d = window.__metaDiff(a.meta[0], b.meta[0], allowedMeta); if (d.length) bad.push('meta:' + d.join(',')); } else if (JSON.stringify(a[s]) !== JSON.stringify(b[s])) bad.push(s); } return bad; };`;
+export function register({ test, assert, eq }) {
   const prep = async (env) => { const c = await env.ctx(); const p = await env.page(c); await p.evaluate(SETUP + ';0'); return { c, p }; };
 
   // ===================== CR-H01: 隔離 DB の公開と削除権 =====================
@@ -434,13 +434,13 @@ export function register({ test, assert, eq }) {
       const repo = await window.__openRepo(db); const s0 = await repo.state(); const conf = { epoch: s0.epoch, changeSeq: s0.changeSeq, draftSeq: s0.draftSeq };
       const A = await backup.acquireRestoreLease(repo, 'A', { ttlMs: 60000 }); const before = await window.__snapAll(db);
       // ① トランザクション途中の取消（リース・復元フラグは A のまま。他は 1 つも変わらない）
-      const c = new AbortController(); const r1 = await backup.applyRestore(repo, text, { token: A.value.token, confirmed: conf, signal: c.signal, hooks: { afterPuts: async () => c.abort() } });
+      const c = new AbortController(); const r1 = await backup.applyRestore(repo, text, { token: A.value.token, confirmed: conf, signal: c.signal, hooks: { afterPuts: () => c.abort() } });
       o.cancel = r1.code; o.cancelDiff = window.__sameAll(before, await window.__snapAll(db)); // 許容項目なし: リースも変わらない
       // ② 後継（別のリース所有者）が居る状態で、古い所有者のトークンでの復元は拒否され、後継のリースを変えない
       o.stale = (await backup.applyRestore(repo, text, { token: 'not-the-owner', confirmed: conf })).code; o.staleDiff = window.__sameAll(before, await window.__snapAll(db));
       o.leaseOwner = (await window.__lifecycle(db)).lease.token === A.value.token;
       // ③ 例外注入（復元の途中）
-      let thrown = null; try { await backup.applyRestore(repo, text, { token: A.value.token, confirmed: conf, hooks: { afterPuts: async () => { throw Object.assign(new Error('boom'), { code: 'boom' }); } } }).then((x) => { thrown = x.code; }); } catch (e) { thrown = e.message; }
+      let thrown = null; try { await backup.applyRestore(repo, text, { token: A.value.token, confirmed: conf, hooks: { afterPuts: () => { throw Object.assign(new Error('boom'), { code: 'boom' }); } } }).then((x) => { thrown = x.code; }); } catch (e) { thrown = e.message; }
       o.inject = thrown; o.injectDiff = window.__sameAll(before, await window.__snapAll(db));
       // ④ 変更が起きたことを検出できる（比較の感度の確認）: 下書き保存で draftSeq とストアが変わる
       await backup.releaseRestoreLease(repo, A.value.token); const base = await window.__snapAll(db); await repo.saveDraft({ sessionId: 's9', title: 't', body: 'b' });

@@ -313,6 +313,7 @@ export function register({ test, assert, eq, Unverified }) {
   const addAgent = async (page, name) => { await page.getByRole('navigation').getByRole('link', { name: '担当者' }).click(); await page.getByLabel('名前').fill(name); await page.getByRole('button', { name: '追加', exact: true }).click(); await globalThis.__adcWait(page, 150); };
 
   test('G1', [3, 5], '移行: 実 v0.1 の JSON を別オリジンへ取り込み。重複取り込み冪等・中断2種で痕跡なし・別スナップショットは差分付きで停止', async (env) => {
+    env.requireLegacy();
     if (!env.hasV1) throw new Unverified('dist なし');
     const c = await env.ctx();
     const e1 = await v01Export(env, c, async (pg) => { await addProject(pg, 'P1'); await addAgent(pg, 'Agent1'); });
@@ -433,7 +434,7 @@ export function register({ test, assert, eq, Unverified }) {
         const { h, backup } = window.proto; await h.mk(db); const repo = h.repo(db); const t0 = performance.now();
         for (let i = 0; i < n; i++) { const x = await h.doc(repo, 'z' + i, { body: String(i).repeat(1) + 'あ'.repeat(size / 3 | 0) + i }); if (!x.ok) return { err: x.code }; if (i % 7 === 0) await repo.approve({ docId: x.value.docId, revNo: 1, opId: 'za' + i }); }
         const t1 = performance.now(); const ex = await backup.exportBackup(repo.db); const t2 = performance.now(); const v = await backup.validateBackup(ex.text); const t3 = performance.now();
-        const fr = await backup.restoreIntoFresh(db + '_r', ex.text, { budgetBytes: Infinity }); /* 規模の計測用に予算を明示的に無制限にする */ const t4 = performance.now();
+        const fr = await backup.restoreIntoFresh(db + '_r', ex.text, { budgetBytes: Number.MAX_SAFE_INTEGER }); /* 規模の計測用に、有限の十分大きい予算を明示する（Infinity は拒否される） */ const t4 = performance.now();
         return { docs: n, bytes: ex.text.length, valid: v.ok, restored: fr.ok, seedMs: Math.round(t1 - t0), exportMs: Math.round(t2 - t1), validateMs: Math.round(t3 - t2), restoreMs: Math.round(t4 - t3) };
       }, { db, n, size }); assert(r.valid && r.restored, label + ' ' + JSON.stringify(r)); out.push({ label, ...r });
     }

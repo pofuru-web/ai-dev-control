@@ -3,7 +3,7 @@
 // 各試験の結果は pass / fail / unverified / not_run のいずれか。予期しない例外は fail（unverified に隠さない）。
 // unverified は「その試験が必要とする条件（例: 容量制限の適用）を再現できなかった」場合に限り、試験自身が明示して返す。
 // 終了コード: fail が 1 件でもあれば 1、unverified/not_run のみなら 0 だが結果 JSON に必ず残る。
-import { evaluateGate, formatGate } from './gate.mjs';
+import { evaluateGate, formatGate, missingRequired } from './gate.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +17,8 @@ const ROOT = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
 const OUT = path.join(ROOT, 'tools/prototype/phase-2b0/results');
 const MIME = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const outName = (process.argv.find((a) => a.startsWith('--out=')) ?? '--out=chromium-2b0d.json').slice(6); // 前工程の chromium.json は保持し、今回の結果は別ファイルに書く
+const PB = Number(process.env.ADC_PORT_BASE ?? 4801); // 子プロセスの自己試験は別のポートを使う
+const outName = (process.argv.find((a) => a.startsWith('--out=')) ?? '--out=chromium-2b0e.json').slice(6); // 前工程の chromium.json は保持し、今回の結果は別ファイルに書く
 
 export class Unverified extends Error {}
 export const assert = (c, m) => { if (!c) throw new Error('assertion failed: ' + m); };
@@ -55,22 +56,29 @@ const DEFERRED = {
 };
 const tests = [];
 export const test = (id, items, title, fn) => tests.push({ id, items, title, fn });
+let legacyErr = null;
 const results = [];
 const waits = [];
 
 async function main() {
-  for (const f of ['./tests-browser.mjs', './tests-gates.mjs', './tests-2b0d.mjs']) await import(f).then((m) => m.register({ test, assert, eq, Unverified }));
+  for (const f of ['./tests-browser.mjs', './tests-gates.mjs', './tests-2b0d.mjs', './tests-2b0e.mjs']) await import(f).then((m) => m.register({ test, assert, eq, Unverified }));
   // 不明な試験名・0 件実行は失敗（黙って成功にしない）
   const unknown = only.filter((o) => !tests.some((t) => t.id.startsWith(o)));
   if (unknown.length) { console.error('unknown test id/prefix:', unknown.join(',')); process.exit(3); }
   if (!tests.length) { console.error('no tests registered'); process.exit(3); }
+  if (process.env.ADC_INJECT_DUP_ID) test(process.env.ADC_INJECT_DUP_ID, [], 'injected duplicate (runner self-test)', async () => {}); // 重複 ID 検出の自己試験用
+  // 試験 ID の重複は拒否する（後勝ちで結果が隠れるのを防ぐ。DR2-L01）
+  const ids = tests.map((t) => t.id); const dups = [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))];
+  if (dups.length) { console.error('duplicate test id:', dups.join(',')); process.exit(3); }
+  // 採用 Gate の必須条件が参照する試験 ID は、すべて登録されていなければならない
+  const missingReq = missingRequired(ids); if (missingReq.length) { console.error('gate requires unregistered test id:', missingReq.join(',')); process.exit(3); }
   // 選択した試験がすべて保留（実行されない）なら、サーバ起動前に失敗させる
   if (only.length && tests.filter((t) => only.some((o) => t.id.startsWith(o))).every((t) => DEFERRED[t.id])) { console.error('0 tests executed (all selected tests are deferred)'); process.exit(3); }
-  try { legacyDir = buildLegacyOracle(); } catch (e) { console.error('legacy oracle unavailable:', e.message); }
-  const servers = [await serve(ROOT, 4801), await serve(ROOT, 4802)];
+  try { if (process.env.ADC_FORCE_NO_LEGACY) throw new Error('forced (test)'); legacyDir = buildLegacyOracle(); } catch (e) { legacyErr = e.message; console.error('legacy oracle unavailable:', e.message); }
+  const servers = [await serve(ROOT, PB), await serve(ROOT, PB + 1)];
   const distDir = path.join(ROOT, 'dist');
-  if (fs.existsSync(distDir)) servers.push(await serve(distDir, 4803));
-  const A = 'http://127.0.0.1:4801', B = 'http://localhost:4802', V1 = 'http://127.0.0.1:4803';
+  if (fs.existsSync(distDir)) servers.push(await serve(distDir, PB + 2));
+  const A = `http://127.0.0.1:${PB}`, B = `http://localhost:${PB + 1}`, V1 = `http://127.0.0.1:${PB + 2}`;
   const exe = process.env.PW_CHROMIUM_PATH ?? '/opt/pw-browsers/chromium';
   const browser = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ['--no-sandbox'] });
   const ctxs = [];
@@ -79,6 +87,8 @@ async function main() {
     async ctx() { const c = await browser.newContext(); ctxs.push(c); return c; }, // 毎回新しい一時コンテキスト（既存プロファイルは使わない）
     async page(c, origin = A) { const p = await c.newPage(); p.on('pageerror', (e) => (p.errs ??= []).push(String(e))); await p.goto(origin + '/tools/prototype/phase-2b0/page/index.html'); await p.waitForFunction(() => window.proto?.ready); return p; },
     get waits() { return waits; },
+    /** 旧版パーサ（互換性試験の依存）が無い場合は、製品挙動の不合格ではなく『依存不足による未検証』として扱う（DR2-L01）。 */
+    requireLegacy() { if (!legacyDir) throw new Unverified('依存不足（製品挙動の不合格ではない）: 旧版パーサを構築できない — ' + legacyErr); },
     uniq: () => 'db_' + Math.random().toString(36).slice(2, 10),
     /** 待機は予定（planned）と実測（measured）を区別して記録する。固定待機は「条件待ちの代用」であり、完了の根拠にしない。 */
     async wait(page, ms, why = '') { const t0 = Date.now(); await page.waitForTimeout(ms); waits.push({ why, plannedMs: ms, measuredMs: Date.now() - t0 }); },
@@ -103,10 +113,10 @@ async function main() {
   if (!only.length) console.log('--- 採用 Gate（試験の実行成否とは別の集計）---\n' + formatGate(evaluateGate(results)));
   // B0R-09: 報告書の件数表記は測定 JSON と一致させる（不一致は終了コード 4）。全件実行時のみ検査する。
   if (!only.length) {
-    const docPath = path.join(ROOT, 'docs/v0.2/phase-2b0d-results.md'); const m = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8').match(/<!--counts:pass=(\d+) fail=(\d+) unverified=(\d+) not_run=(\d+) not_applicable=(\d+) total=(\d+)-->/) : null;
+    const docPath = path.join(ROOT, 'docs/v0.2/phase-2b0e-results.md'); const m = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8').match(/<!--counts:pass=(\d+) fail=(\d+) unverified=(\d+) not_run=(\d+) not_applicable=(\d+) total=(\d+)-->/) : null;
     const got = [sum.pass, sum.fail, sum.unverified, sum.not_run, sum.not_applicable, results.length];
     if (m && JSON.stringify(m.slice(1).map(Number)) !== JSON.stringify(got)) { console.error('report counts differ from measurement JSON:', m.slice(1).join(','), 'vs', got.join(',')); process.exit(4); }
-    if (!m) console.error('note: no counts marker in docs/v0.2/phase-2b0d-results.md');
+    if (!m) console.error('note: no counts marker in docs/v0.2/phase-2b0e-results.md');
   }
   process.exit(sum.fail ? 1 : 0);
 }

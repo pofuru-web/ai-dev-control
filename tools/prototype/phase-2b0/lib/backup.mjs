@@ -12,7 +12,7 @@ import { sha256Hex } from './canonical.mjs';
 
 export const PORTABLE = ['projects', 'agents', 'tasks', 'workSessions', 'counters', 'documents', 'revisions', 'links', 'approvals', 'templates', 'drafts', 'endedDrafts', 'events', 'opResults'];
 const KP = { counters: 'key', revisions: ['docId', 'revNo'], opResults: 'opId' };
-const keyOf = (s, v) => { const kp = KP[s] ?? 'id'; return Array.isArray(kp) ? kp.map((k) => v[k]).join('\u0000') : v[kp]; };
+const keyOf = (s, v) => { const kp = KP[s] ?? 'id'; return Array.isArray(kp) ? JSON.stringify(kp.map((k) => v[k])) : v[kp]; }; // 複合キーは JSON 配列（区切り文字を含む ID でも衝突しない）
 export const LIMITS = { maxBytes: 512 * 1024 * 1024, maxLine: 8 * 1024 * 1024, maxLines: 2_000_000 };
 /** メモリ予算モデル（試作の仮定。2B-0C の実測で保守側に検証する）。単位はすべて UTF-8 バイト数（文字列長ではない）。
  *  ピークの目安 = 係数 × 入力の UTF-8 バイト数。export: 読み出したレコード＋NDJSON 行配列＋結合文字列で約 3 倍。
@@ -25,6 +25,8 @@ export const DEFAULT_BUDGET_BYTES = 128 * 1024 * 1024;
 /** 最大行は仕様どおり UTF-8 バイトで判定する（文字列長ではない。日本語は 1 文字 3 バイト）。長さ×3 を超えない行は計算を省く。 */
 /** 行数が多くても安全な最大値（可変長引数の展開はスタックを使い果たすので使わない）。 */
 const maxBy = (rows, f) => rows.reduce((m, r) => Math.max(m, r[f] ?? 0), 0);
+/** 予算の検査値。有限の正の数のみ有効（Infinity・NaN・0・負数・非数値は拒否。比較が常に偽になって検査を迂回するのを防ぐ）。undefined は「呼び出し側の既定」。 */
+const validBudget = (b) => typeof b === 'number' && Number.isFinite(b) && b > 0;
 const lineTooLarge = (l, max) => l.length * 3 > max && utf8Len(l) > max;
 
 /** 正準行（ストア順・主キー順）。出力と、読み戻し検証のダイジェストが同じ並びを使う。 */
@@ -76,6 +78,7 @@ export async function validateBackupBytes(bytes, limits = LIMITS, { budgetBytes 
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (!(bytes instanceof Uint8Array)) return fail('not_bytes');
   if (bytes.length > limits.maxBytes) return fail('too_large');
+  if (budgetBytes !== Infinity && !validBudget(budgetBytes)) return fail('invalid_budget');
   if (bytes.length * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // 全体を展開する前に拒否
   if (signal?.aborted) return fail('cancelled');
   let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return fail('invalid_utf8'); }
@@ -87,6 +90,7 @@ export async function validateBackup(text, limits = LIMITS, { signal = null, bud
   limits = clampLimits(limits);
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (typeof text !== 'string') return fail('not_text');
+  if (budgetBytes !== Infinity && !validBudget(budgetBytes)) return fail('invalid_budget');
   const sizeBytes = new Blob([text]).size;
   if (sizeBytes > limits.maxBytes) return fail('too_large');
   if (sizeBytes * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // UTF-8 バイト数。不正 UTF-8 の検出は、ファイルを読む境界の TextDecoder(fatal) で行う（U+FFFD は正当な利用者文字として許す）
@@ -131,7 +135,7 @@ export async function acquireRestoreLease(repo, owner, { ttlMs = 30000 } = {}) {
     if (st.lifecycle && st.lifecycle !== 'ready') return abort('not_published');
     if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');
     if (st.lease && now <= st.lease.expiresAt) return abort('lease_held');
-    const gen = (st.lease?.gen ?? 0) + 1; const token = crypto.randomUUID();
+    const gen = advance(st.leaseGen ?? st.lease?.gen ?? 0); const token = crypto.randomUUID(); st.leaseGen = gen; // gen は解除・復元をまたいで単調増加（運用上の連番。安全性の根拠はトークンによる fencing）
     st.lease = { owner, token, gen, expiresAt: now + ttlMs }; st.restore = { owner, token, startedAt: now };
     await req(tx.objectStore('meta').put(st)); return { token, gen };
   });
@@ -144,9 +148,14 @@ export async function releaseRestoreLease(repo, token) {
   });
 }
 
+/** トランザクション内で呼ぶ試験用フックは同期関数に限る。外部の非同期待ちを挟むと IndexedDB が自動コミットし、途中までの書き込みが確定してしまうため
+ *  （DR2-H01）。Promise を返すフックは検出して abort する（コミット前なので何も変わらない）。 */
+const syncHook = (f, abort) => { const r = f?.(); if (r && typeof r.then === 'function') { abort('hook_async_forbidden'); return false; } return true; };
+
 /** 検証済み入力の受理（すべての復元入口の共通の入口）。封印済みの結果、または生の文字列・バイト列（ここで検証する）のみを受け付ける。
  *  封印されていないオブジェクト（解析結果の複製・手作りの結果）は受理しない。予算は入口ごとに必ず適用する（INV-03・INV-08）。 */
 async function acceptInput(input, { budgetBytes, signal }) {
+  if (!validBudget(budgetBytes)) return { ok: false, code: 'invalid_budget' }; // 復元の入口は有限の予算が必須（無制限は MAX_SAFE_INTEGER などの有限値を明示する）
   if (input && typeof input === 'object' && !(input instanceof Uint8Array)) {
     const m = SEALED.get(input); if (!m) return { ok: false, code: 'unvalidated_input' };
     if (m.sizeBytes * MEMORY_FACTORS.import > budgetBytes) return { ok: false, code: 'over_budget' };
@@ -174,7 +183,7 @@ export function planSeqs(parsed, cur = null) {
 export async function applyRestore(repo, input, { token, confirmed, signal = null, hooks = {}, budgetBytes = DEFAULT_BUDGET_BYTES }) {
   if (!confirmed || !isSeq(confirmed.epoch) || !isSeq(confirmed.changeSeq) || !isSeq(confirmed.draftSeq)) return { ok: false, code: 'confirmation_required' };
   const parsed = await acceptInput(input, { budgetBytes, signal }); if (!parsed.ok) return parsed;
-  return run(repo.db, ['meta', ...PORTABLE], async (tx, abort) => {
+  return run(repo.db, ['meta', 'ghSnapshots', ...PORTABLE], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state')); const now = repo.clock(); // 状態を読んだ後に時刻を評価する
     if (st.lifecycle && st.lifecycle !== 'ready') return abort('not_published');
     if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');
@@ -186,14 +195,17 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     if (signal?.aborted) return abort('cancelled');
     const curCtr = await req(tx.objectStore('counters').getAll()); // 採番は高水位統合: max(現在値, ファイル値, 最大 docNo+1)（巻き戻して番号を再利用しない）
     for (const s of PORTABLE) { const o = tx.objectStore(s); await req(o.clear()); for (const v of parsed.data[s]) await req(o.put(v)); if (signal?.aborted) return abort('cancelled'); }
-    await hooks.afterPuts?.(); if (signal?.aborted) return abort('cancelled');
+    if (!syncHook(hooks.afterPuts, abort)) return undefined; if (signal?.aborted) return abort('cancelled');
     const merged = new Map(parsed.data.counters.map((c) => [c.key, c.value]));
     for (const c of curCtr) merged.set(c.key, Math.max(merged.get(c.key) ?? 0, c.value));
     for (const d of parsed.data.documents) { const k = 'docSeq:' + d.projectId; const nv = Math.max(merged.get(k) ?? 0, d.docNo + 1); if (!isSeq(nv)) return abort('sequence_exhausted'); merged.set(k, nv); }
     for (const [key, value] of merged) await req(tx.objectStore('counters').put({ key, value }));
     st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq;
     st.epoch = advance(st.epoch); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
-    await req(m.put(st)); await req(tx.objectStore('events').put({ id: 'ev_restore_' + st.epoch, createdSeq: st.changeSeq, kind: 'restore', entityId: null }));
+    await req(m.put(st)); await req(tx.objectStore('events').put({ id: 'evrestore/' + st.epoch, createdSeq: st.changeSeq, kind: 'restore', entityId: null }));
+    await req(tx.objectStore('ghSnapshots').clear()); // 古い GitHub キャッシュは復元後の状態と一致しないため無効化する（成功時のみ。失敗・取消はトランザクションごと破棄）
+    // 取消が成立する最後の境界: ここ（最後の書き込み要求の発行後・コミット前）で確認する。これ以後の取消はコミット済みの結果を巻き戻さない。
+    if (!syncHook(hooks.beforeCommit, abort)) return undefined; if (signal?.aborted) return abort('cancelled');
     return { epoch: st.epoch, changeSeq: st.changeSeq };
   });
 }
@@ -218,7 +230,7 @@ export async function restoreIntoFresh(newName, input, { hooks = {}, signal = nu
       const st = await req(tx.objectStore('meta').get('state')); if (st.createdBy !== token || st.lifecycle !== 'creating') return abort('not_owner');
       for (const s of PORTABLE) { const o = tx.objectStore(s); for (const x of v.data[s]) await req(o.put(x)); }
       if (hooks.failAt === 'after_puts') throw Object.assign(new Error('injected'), { code: 'injected_after_puts' });
-      await hooks.afterPuts?.();
+      if (!syncHook(hooks.afterPuts, abort)) return undefined;
       if (signal?.aborted) return abort('cancelled');
       st.lifecycle = 'verifying'; await req(tx.objectStore('meta').put(st)); return true;
     });
@@ -233,6 +245,7 @@ export async function restoreIntoFresh(newName, input, { hooks = {}, signal = nu
     // ③ 公開。verifying → ready を、最終状態の確定と同一トランザクションで行う（回収中に変わっていれば失敗する）。
     const r2 = await run(db, ['meta'], async (tx, abort) => {
       const st0 = await req(tx.objectStore('meta').get('state')); if (st0.createdBy !== token || st0.lifecycle !== 'verifying') return abort('not_owner');
+      if (signal?.aborted) return abort('cancelled'); // 公開確定の境界。ここで取消が成立すれば未公開のまま回収される（DR2-M01）。公開完了後の取消は結果を変えない
       const st = INITIAL_STATE(); st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq; st.epoch = 1; st.createdBy = token; st.createdAt = st0.createdAt; st.lifecycle = 'ready'; st.generation = 1; st.publishedAt = Date.now();
       await req(tx.objectStore('meta').put(st)); return true;
     });

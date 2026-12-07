@@ -168,6 +168,7 @@ export function register({ test, assert, eq, Unverified }) {
   });
 
   test('GT2d', [3, 8], 'Gate2/B0R-05: 不正な旧版入力は書き込み前に拒否（schemaVersion・型・ID・所属・参照）。拒否は旧版の実パーサ経由（正常入力のみ受理）', async (env) => {
+    env.requireLegacy();
     const { p } = await prep2(env); const db = env.uniq();
     const r = await p.evaluate(async (db) => {
       const { h, migrate, legacy } = window.proto; if (!legacy) return { noLegacy: true }; await h.mk(db, { seed: false }); const repo = h.repo(db); const o = { cases: {} };
@@ -191,6 +192,7 @@ export function register({ test, assert, eq, Unverified }) {
   });
 
   test('GT2e', [4], 'Gate2/R-b: 互換ファイルは旧版の許可項目だけを出力し、旧版の実パーサ（メモリ上）が受理する。旧版の保存領域には何も書かない', async (env) => {
+    env.requireLegacy();
     const { p } = await prep2(env); const db = env.uniq();
     const r = await p.evaluate(async (db) => {
       const { h, migrate, legacy, store } = window.proto; const repo = await window.__mkLegacyRepo(db); const o = {};
@@ -224,12 +226,12 @@ export function register({ test, assert, eq, Unverified }) {
       const text = (await backup.exportBackup(repo.db)).text; const v = await backup.validateBackup(text); const s1 = await repo.state(); const L = await backup.acquireRestoreLease(repo, 'g', { ttlMs: 60000 });
       await backup.applyRestore(repo, v, { token: L.value.token, confirmed: { epoch: s1.epoch, changeSeq: s1.changeSeq, draftSeq: s1.draftSeq } });
       const before = await window.__snap(db); o.staleNew = (await h.doc(stale, 'o2')).code; o.staleDraft = (await stale.saveDraft({ sessionId: 'x', title: 't', body: 'b' })).code; o.staleDelete = (await stale.deleteDocFull('doc_o1', { confirmed: await h.conf(stale) })).code;
-      o.staleReplay = (await h.doc(stale, 'o1', { body: 'same' })).value?.replayed === true; // 記録済み操作の再照会は読み取りのみ
+      o.staleReplay = (await h.doc(stale, 'o1', { body: 'same' })).code; o.staleQuery = (await stale.opResult('o1'))?.kind ?? null; // 2B-0E S-01: 旧世代の書き込み API による再送は世代検査で拒否し、過去の結果は読み取り専用の照会 API で参照する
       o.staleUnchanged = (await window.__snap(db)) === before; return o;
     }, db);
     eq(r.same, [true, true, true], 'same op + same input is replayed, one document'); eq([r.diffInput, r.diffKind, r.approveOtherTarget], ['op_conflict', 'op_conflict', 'op_conflict'], 'same opId with different input/kind is refused');
     eq([r.queryUnknown, r.queryKnown, r.queryDidNotWrite], [null, 'doc.create', true], 'lookup is read-only and distinct from new operations'); eq(r.approveReplay, [true, true], 'approve replay');
-    eq([r.staleNew, r.staleDraft, r.staleDelete, r.staleReplay, r.staleUnchanged], ['stale_epoch', 'stale_epoch', 'stale_epoch', true, true], 'old-generation operations cannot change the new generation: ' + JSON.stringify(r));
+    eq([r.staleNew, r.staleDraft, r.staleDelete, r.staleReplay, r.staleQuery, r.staleUnchanged], ['stale_epoch', 'stale_epoch', 'stale_epoch', 'stale_epoch', 'doc.create', true], 'old-generation operations cannot change the new generation: ' + JSON.stringify(r));
   });
 
   test('GT2g', [9], 'Gate2: 承認と取り消しの別タブ競合（並行は観測した 1 順序、両順序は逐次に固定して検証）、リンク行・承認行の直接改変の検出', async (env) => {
@@ -334,11 +336,11 @@ export function register({ test, assert, eq, Unverified }) {
       const c0 = new AbortController(); c0.abort(); o.exportCancel = (await backup.exportBackup(repo.db, { signal: c0.signal })).code; o.bytesCancel = (await backup.validateBackupBytes(new TextEncoder().encode(text), backup.LIMITS, { signal: c0.signal })).code;
       const before = await window.__snap(db); const s0 = await repo.state(); const confirmed = { epoch: s0.epoch, changeSeq: s0.changeSeq, draftSeq: s0.draftSeq };
       const v = await backup.validateBackup(text); const L = await backup.acquireRestoreLease(repo, 'c', { ttlMs: 60000 });
-      const c2 = new AbortController(); const ap = await backup.applyRestore(repo, v, { token: L.value.token, confirmed, signal: c2.signal, hooks: { afterPuts: async () => { c2.abort(); } } }); o.restoreCancel = ap.code;
+      const c2 = new AbortController(); const ap = await backup.applyRestore(repo, v, { token: L.value.token, confirmed, signal: c2.signal, hooks: { afterPuts: () => { c2.abort(); } } }); o.restoreCancel = ap.code;
       const st = await repo.state(); o.afterCancelState = { epochSame: st.epoch === s0.epoch, leaseKept: !!st.lease }; await backup.releaseRestoreLease(repo, L.value.token);
       const afterSnap = JSON.parse(await window.__snap(db)), beforeSnap = JSON.parse(before); delete afterSnap.meta; delete beforeSnap.meta; // meta はリース操作で変わるため除く。他の全ストアを比較
       o.dataUnchanged = JSON.stringify(afterSnap) === JSON.stringify(beforeSnap) && (await repo.verifyAll()).length === 0;
-      const c3 = new AbortController(); const fr = await backup.restoreIntoFresh(tgt, v, { signal: c3.signal, hooks: { afterPuts: async () => { c3.abort(); } } }); o.freshCancel = fr.code; o.freshLeft = (await indexedDB.databases()).some((d) => d.name === tgt); // トランザクション中の取消
+      const c3 = new AbortController(); const fr = await backup.restoreIntoFresh(tgt, v, { signal: c3.signal, hooks: { afterPuts: () => { c3.abort(); } } }); o.freshCancel = fr.code; o.freshLeft = (await indexedDB.databases()).some((d) => d.name === tgt); // トランザクション中の取消
       o.afterAll = (await repo.putEntity('agents', { id: 'agx', name: 'x' })).code; void store;
       return o;
     }, { db, tgt });

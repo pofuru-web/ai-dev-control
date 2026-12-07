@@ -10,15 +10,25 @@ import { parseStrictJson } from './strict-json.mjs';
 import { sha256Hex } from './canonical.mjs';
 
 const KINDS = ['projects', 'agents', 'tasks', 'workSessions'];
-export async function parseV01(text) {
-  const j = parseStrictJson(text);
-  if (j?.app !== 'ai-dev-control' || typeof j.data !== 'object' || j.data === null) return { ok: false, code: 'not_v01_backup' };
-  for (const k of KINDS) if (!Array.isArray(j.data[k])) return { ok: false, code: 'missing_' + k };
-  for (const k of KINDS) { const ids = new Set(); for (const e of j.data[k]) { if (typeof e?.id !== 'string' || !e.id) return { ok: false, code: 'bad_id_' + k }; if (ids.has(e.id)) return { ok: false, code: 'duplicate_id_' + k }; ids.add(e.id); } }
-  const pid = new Set(j.data.projects.map((e) => e.id)), aid = new Set(j.data.agents.map((e) => e.id)), tid = new Set(j.data.tasks.map((e) => e.id));
-  for (const t of j.data.tasks) if (!pid.has(t.projectId)) return { ok: false, code: 'dangling_task_project' };
-  for (const w of j.data.workSessions) if (!pid.has(w.projectId) || !aid.has(w.agentId) || (w.taskId && !tid.has(w.taskId))) return { ok: false, code: 'dangling_worksession_ref' };
-  return { ok: true, data: j.data, exportedAt: j.exportedAt ?? null, snapshotId: await sha256Hex(text) };
+/** v0.1 が受理するエンティティの許可項目（src/types の定義）。R-b の互換ファイルはこの項目だけを出力する（新側の追加項目を漏らさない）。 */
+export const LEGACY_FIELDS = {
+  projects: ['id', 'name', 'repo', 'description', 'status', 'createdAt', 'updatedAt'],
+  agents: ['id', 'name', 'kind', 'roles'],
+  tasks: ['id', 'projectId', 'title', 'notes', 'status', 'assigneeAgentId', 'links', 'ownerApproved', 'approvedAt', 'createdAt', 'updatedAt'],
+  workSessions: ['id', 'projectId', 'taskId', 'agentId', 'startedAt', 'endedAt', 'durationMinutes', 'workDate', 'source', 'note'],
+};
+const project = (kind, e) => Object.fromEntries(LEGACY_FIELDS[kind].filter((k) => k in e && e[k] !== undefined).map((k) => [k, e[k]]));
+
+/** 旧版入力の検証。重複キー拒否の厳密 JSON → app・schemaVersion（ちょうど 2。未知・欠落・文字列は拒否）→ 旧版の実パーサ（型・ID・所属・参照）。
+ *  旧版の実パーサはメモリ上で呼ぶだけで、旧版の保存領域には何も書かない。パーサが無い環境では安全側（拒否）。 */
+export async function parseV01(text, { legacy = null } = {}) {
+  let j; try { j = parseStrictJson(text); } catch { return { ok: false, code: 'bad_json' }; }
+  if (j?.app !== 'ai-dev-control' || typeof j.data !== 'object' || j.data === null || Array.isArray(j.data)) return { ok: false, code: 'not_v01_backup' };
+  if (j.data.schemaVersion !== 2) return { ok: false, code: 'unsupported_schema_version' };
+  if (!legacy?.parseBackup) return { ok: false, code: 'legacy_parser_unavailable' };
+  const r = legacy.parseBackup(text); if (!r.ok) return { ok: false, code: 'legacy_invalid', detail: r.error };
+  const data = Object.fromEntries(KINDS.map((k) => [k, r.data[k]]));
+  return { ok: true, data, exportedAt: j.exportedAt ?? null, snapshotId: await sha256Hex(text) };
 }
 
 const diff = (cur, inc) => {
@@ -30,8 +40,8 @@ const diff = (cur, inc) => {
 const isEmptyDiff = (d) => Object.values(d).every((x) => !x.added.length && !x.removed.length && !x.changed.length);
 
 /** hooks.failAt: 'before_put' | 'after_puts'（テスト用の障害注入。例外で abort する） */
-export async function importV01(repo, text, { hooks = {} } = {}) {
-  const p = await parseV01(text); if (!p.ok) return p;
+export async function importV01(repo, text, { hooks = {}, legacy = null } = {}) {
+  const p = await parseV01(text, { legacy }); if (!p.ok) return p;
   return run(repo.db, ['meta', ...KINDS], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state'));
     if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');
@@ -52,9 +62,12 @@ export async function importV01(repo, text, { hooks = {} } = {}) {
   });
 }
 
-/** R-b 互換ファイルの生成（管理データのみ。文書・版・リンク・承認・下書きは含めない＝v0.1 に表現がない）。旧版へは適用しない。 */
-export async function buildCompatFile(repo, { now = new Date(repo.clock()) } = {}) {
-  const r = await run(repo.db, KINDS, async (tx) => { const o = {}; for (const k of KINDS) o[k] = await req(tx.objectStore(k).getAll()); return o; }, { mode: 'readonly' });
-  const data = { schemaVersion: 2, ...r.value };
-  return JSON.stringify({ app: 'ai-dev-control', exportedAt: now.toISOString(), data }, null, 2);
+/** R-b 互換ファイルの生成。管理データのみ・旧版の許可項目のみ（文書・版・リンク・承認・下書き・新側の追加項目は出さない）。
+ *  生成物は旧版の実パーサ（メモリ上）で検証し、通らなければ出力しない。旧版の保存領域へは適用しない。 */
+export async function buildCompatFile(repo, { legacy = null, now = new Date(repo.clock()) } = {}) {
+  const r = await run(repo.db, KINDS, async (tx) => { const o = {}; for (const k of KINDS) o[k] = (await req(tx.objectStore(k).getAll())).map((e) => project(k, e)); return o; }, { mode: 'readonly' });
+  const text = JSON.stringify({ app: 'ai-dev-control', exportedAt: now.toISOString(), data: { schemaVersion: 2, ...r.value } }, null, 2);
+  if (!legacy?.parseBackup) return { ok: false, code: 'legacy_parser_unavailable' };
+  const v = legacy.parseBackup(text); if (!v.ok) return { ok: false, code: 'legacy_invalid', detail: v.error };
+  return { ok: true, text };
 }

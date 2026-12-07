@@ -2,12 +2,12 @@
   "phase": "2B-0",
   "browser": "chromium",
   "version": "153.0.8010.12",
-  "generatedAt": "2026-12-07T01:43:34.378Z",
+  "generatedAt": "2026-12-07T01:45:57.716Z",
   "summary": {
-    "pass": 2,
+    "pass": 6,
     "fail": 0,
     "unverified": 0,
-    "not_run": 25
+    "not_run": 27
   },
   "waits": {
     "count": 0,
@@ -92,9 +92,8 @@
         12
       ],
       "title": "復元: リース・確認後の他タブ保存・古い epoch・期限切れ・旧所有者の解除・復元中の通常保存拒否",
-      "status": "pass",
-      "detail": null,
-      "ms": 580
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "R1",
@@ -224,9 +223,8 @@
         9
       ],
       "title": "復元: 古いバックアップの復元で文書番号を巻き戻さない（高水位統合）・U+FFFD を含む本文の往復・孤立した承認の検出",
-      "status": "pass",
-      "detail": null,
-      "ms": 217
+      "status": "not_run",
+      "detail": "filtered"
     },
     {
       "id": "GT1a",
@@ -273,6 +271,68 @@
       "title": "Gate1: 失効後の通常保存は再開でき、失効した復元フラグは回収される（下書きは復元中も保存でき、確認後の下書きは復元を拒否させる）",
       "status": "not_run",
       "detail": "filtered"
+    },
+    {
+      "id": "GT2a",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-03: 他文書から参照される文書の完全削除は既定で拒否され全ストア不変。許可した場合は墓標に参照元が残り整合",
+      "status": "pass",
+      "detail": null,
+      "ms": 241
+    },
+    {
+      "id": "GT2b",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-04: 不正な墓標・リンク・承認イベントを含むバックアップは、ダイジェストが整合していても拒否（意味上の整合性検査。ハッシュ一致とは別）",
+      "status": "pass",
+      "detail": null,
+      "ms": 229
+    },
+    {
+      "id": "GT2c",
+      "items": [
+        8,
+        9
+      ],
+      "title": "Gate2: 正常な文書・改訂版・承認・リンク・墓標のバックアップ往復で全可搬ストアの値が一致。仕様上の変化（世代・採番・復元イベント）は別に検証",
+      "status": "pass",
+      "detail": null,
+      "ms": 320
+    },
+    {
+      "id": "GT2d",
+      "items": [
+        3,
+        8
+      ],
+      "title": "Gate2/B0R-05: 不正な旧版入力は書き込み前に拒否（schemaVersion・型・ID・所属・参照）。旧版の実パーサと判定が一致",
+      "status": "pass",
+      "detail": null,
+      "ms": 197
+    },
+    {
+      "id": "GT2e",
+      "items": [
+        4
+      ],
+      "title": "Gate2/R-b: 互換ファイルは旧版の許可項目だけを出力し、旧版の実パーサ（メモリ上）が受理する。旧版の保存領域には何も書かない",
+      "status": "pass",
+      "detail": null,
+      "ms": 218
+    },
+    {
+      "id": "GT2f",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-05: 操作 ID を種別・入力指紋・世代に結び付ける（同一再試行は二重作成なし／入力違い・種別違いは拒否／照会は新規操作と別／古い世代は新世代を変更しない）",
+      "status": "pass",
+      "detail": null,
+      "ms": 239
     }
   ]
 }

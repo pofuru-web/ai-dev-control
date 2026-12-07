@@ -19,6 +19,8 @@ const h = {
   repo: (n) => repos[n],
   doc: (repo, opId, extra = {}) => repo.createDoc({ projectId: 'p1', taskId: 't1', docType: 'instruction', title: 'T ' + opId, body: 'B ' + opId, opId, ...extra }),
 };
-window.proto = { store, canon, backup, migrate, h, ready: true };
+// 旧版の実パーサ（run.mjs が一時変換して配信。メモリ上の検証専用）。無ければ null
+const legacy = await import('/__legacy/lib/backup.js').catch(() => null);
+window.proto = { store, canon, backup, migrate, legacy, h, ready: true };
 </script>
 <body>prototype harness

@@ -7,6 +7,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import os from 'node:os';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -21,21 +22,42 @@ export class Unverified extends Error {}
 export const assert = (c, m) => { if (!c) throw new Error('assertion failed: ' + m); };
 export const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${m}: expected ${JSON.stringify(b)} got ${JSON.stringify(a)}`); };
 
+/** 旧版（v0.1）の実コードのパーサ（src/lib の backup/validate/migrations）を、読み取り専用で一時ディレクトリへ変換して検証用 oracle にする。
+ *  製品 src は変更も複製コミットもしない（変換結果は OS の一時領域にのみ置く）。メモリ上の検証専用で、旧版の保存領域には何も書かない。 */
+function buildLegacyOracle() {
+  const ts = require('typescript'); const out = fs.mkdtempSync(path.join(os.tmpdir(), 'adc-legacy-'));
+  for (const rel of ['types/index', 'lib/validate', 'lib/migrations', 'lib/backup']) {
+    const src = fs.readFileSync(path.join(ROOT, 'src', rel + '.ts'), 'utf8');
+    let js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+    js = js.replace(/from '(\.[^']*)'/g, (_m, p1) => `from '${p1 === '../types' ? '../types/index.js' : p1.endsWith('.js') ? p1 : p1 + '.js'}'`);
+    fs.mkdirSync(path.dirname(path.join(out, rel)), { recursive: true }); fs.writeFileSync(path.join(out, rel + '.js'), js);
+  }
+  return out;
+}
+let legacyDir = null;
 function serve(dir, port, headers = {}) {
   const s = http.createServer((q, r) => {
-    const u = decodeURIComponent(new URL(q.url, 'http://x').pathname); const f = path.join(dir, u === '/' ? 'index.html' : u);
-    if (!f.startsWith(dir) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end('nf'); return; }
+    const u = decodeURIComponent(new URL(q.url, 'http://x').pathname); const base = u.startsWith('/__legacy/') && legacyDir ? legacyDir : dir;
+    const f = path.join(base, u.startsWith('/__legacy/') ? u.slice('/__legacy'.length) : u === '/' ? 'index.html' : u);
+    if (!f.startsWith(base) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end('nf'); return; }
     r.writeHead(200, { 'content-type': MIME[path.extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-store', ...headers }); fs.createReadStream(f).pipe(r);
   });
   return new Promise((res) => s.listen(port, '127.0.0.1', () => res(s)));
 }
 
+/** Phase 2B-0C で実行しない試験（理由つき）。結果は not_run として残し、成功に数えない。前工程の結果は chromium.json に保持。 */
+const DEFERRED = {
+  V1: 'M2 保留（2B-0C 指示 4 章。M2 の印を旧版領域に置く試験は実施しない）', V2: 'M2 保留', V4: 'M2 保留', F2: 'M2 保留',
+  C1: 'tmpfs の mount は特権操作（権限昇格・システム設定変更の禁止に抵触し得る）のため不使用。GT3 系の CDP クォータ上書きで置換',
+  G2: '前工程 G2 は互換ファイルを旧版（空の合成領域）の画面の復元へ適用しており、2B-0C 指示（R-b 実適用禁止）の範囲外。GT2 系のメモリ上検証へ置換',
+};
 const tests = [];
 export const test = (id, items, title, fn) => tests.push({ id, items, title, fn });
 const results = [];
 const waits = [];
 
 async function main() {
+  try { legacyDir = buildLegacyOracle(); } catch (e) { console.error('legacy oracle unavailable:', e.message); }
   const servers = [await serve(ROOT, 4801), await serve(ROOT, 4802)];
   const distDir = path.join(ROOT, 'dist');
   if (fs.existsSync(distDir)) servers.push(await serve(distDir, 4803));
@@ -59,12 +81,13 @@ async function main() {
   if (!tests.length) { console.error('no tests registered'); process.exit(3); }
   for (const t of tests) {
     if (only.length && !only.some((o) => t.id.startsWith(o))) { results.push({ id: t.id, items: t.items, title: t.title, status: 'not_run', detail: 'filtered' }); continue; }
+    if (DEFERRED[t.id]) { results.push({ id: t.id, items: t.items, title: t.title, status: 'not_run', detail: 'deferred: ' + DEFERRED[t.id] }); console.log(`NOT_RUN    ${t.id} (${DEFERRED[t.id]})`); continue; }
     const t0 = Date.now(); let status = 'pass', detail;
     try { detail = (await t.fn(env)) ?? null; } catch (e) { status = e instanceof Unverified ? 'unverified' : 'fail'; detail = e.message + (status === 'fail' ? '\n' + (e.stack ?? '').split('\n').slice(1, 3).join('\n') : ''); }
     results.push({ id: t.id, items: t.items, title: t.title, status, detail, ms: Date.now() - t0 });
     console.log(`${status.toUpperCase().padEnd(10)} ${t.id} ${t.title}${status !== 'pass' ? '\n    ' + String(detail).slice(0, 400) : ''}`);
   }
-  for (const c of ctxs) await c.close().catch(() => {}); await browser.close(); servers.forEach((s) => s.close());
+  for (const c of ctxs) await c.close().catch(() => {}); await browser.close(); servers.forEach((s) => s.close()); if (legacyDir) fs.rmSync(legacyDir, { recursive: true, force: true });
   const sum = Object.fromEntries(['pass', 'fail', 'unverified', 'not_run'].map((k) => [k, results.filter((r) => r.status === k).length]));
   fs.mkdirSync(OUT, { recursive: true });
   const file = path.join(OUT, only.length ? 'partial.json' : outName);

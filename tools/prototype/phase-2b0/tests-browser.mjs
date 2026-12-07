@@ -319,19 +319,19 @@ export function register({ test, assert, eq, Unverified }) {
     const dest = await env.page(await env.ctx(), env.B); const db = env.uniq(); // 取り込み先は別オリジン（localhost:4802）。旧データのオリジンとは localStorage も IndexedDB も共有しない
     await dest.evaluate((db) => window.proto.h.mk(db, { seed: false }), db);
     const R = await dest.evaluate(async ({ db, t1 }) => {
-      const { migrate, store } = window.proto; const repo = window.proto.h.repo(db); const o = {};
+      const { migrate, store, legacy } = window.proto; const repo = window.proto.h.repo(db); const o = {};
       const count = async () => (await store.run(repo.db, ['projects', 'agents'], async (tx) => (await store.req(tx.objectStore('projects').getAll())).length + (await store.req(tx.objectStore('agents').getAll())).length, { mode: 'readonly' })).value;
-      o.fail1 = (await migrate.importV01(repo, t1, { hooks: { failAt: 'before_put' } })).code; o.c1 = await count();
-      o.fail2 = (await migrate.importV01(repo, t1, { hooks: { failAt: 'after_puts' } })).code; o.c2 = await count(); o.stateAfterFail = (await repo.state()).migration;
-      o.ok = await migrate.importV01(repo, t1); o.dup = await migrate.importV01(repo, t1); o.c3 = await count();
+      o.fail1 = (await migrate.importV01(repo, t1, { hooks: { failAt: 'before_put' }, legacy })).code; o.c1 = await count();
+      o.fail2 = (await migrate.importV01(repo, t1, { hooks: { failAt: 'after_puts' }, legacy })).code; o.c2 = await count(); o.stateAfterFail = (await repo.state()).migration;
+      o.ok = await migrate.importV01(repo, t1, { legacy }); o.dup = await migrate.importV01(repo, t1, { legacy }); o.c3 = await count();
       o.badJson = (await migrate.importV01(repo, '{"app":"x"}')).code; o.dupKey = await migrate.importV01(repo, '{"app":"ai-dev-control","app":"y","data":{}}').catch((e) => 'threw:' + e.message.slice(0, 30));
       return o;
     }, { db, t1: e1.text });
-    eq([R.badJson, typeof R.dupKey === 'string' ? 'threw' : R.dupKey?.code ?? 'nonthrow'], ['not_v01_backup', 'threw'], 'invalid / duplicate-key v0.1 files rejected'); eq([R.fail1, R.fail2], ['injected_before_put', 'injected_after_puts'], 'injected aborts'); eq([R.c1, R.c2], [0, 0], 'no trace after interrupted import'); eq(R.stateAfterFail, null, 'no migration record after interrupted import');
+    eq([R.badJson, R.dupKey?.code], ['not_v01_backup', 'bad_json'], 'invalid / duplicate-key v0.1 files rejected'); eq([R.fail1, R.fail2], ['injected_before_put', 'injected_after_puts'], 'injected aborts'); eq([R.c1, R.c2], [0, 0], 'no trace after interrupted import'); eq(R.stateAfterFail, null, 'no migration record after interrupted import');
     assert(R.ok.ok && R.ok.value.status === 'imported', JSON.stringify(R.ok)); eq(R.dup.value.status, 'already_imported', 'duplicate import idempotent'); eq(R.c3, 2, 'counts (1 project + 1 agent) once');
     // 旧側で変更が続いた後の再書き出し → 前回との差分を示して停止（黙って上書き・統合しない）
     const e2 = await v01Export(env, c, async (pg) => { await addProject(pg, 'P2-added-in-old'); });
-    const R2 = await dest.evaluate(({ db, t2 }) => window.proto.migrate.importV01(window.proto.h.repo(db), t2), { db, t2: e2.text });
+    const R2 = await dest.evaluate(({ db, t2 }) => window.proto.migrate.importV01(window.proto.h.repo(db), t2, { legacy: window.proto.legacy }), { db, t2: e2.text });
     eq(R2.value.status, 'needs_remigration', 'new snapshot stops'); eq(R2.value.diff.projects.added.length, 1, 'diff shows 1 added project'); assert(R2.value.previous.snapshotId !== R2.value.incoming.snapshotId, 'snapshot ids differ');
     return { importedCounts: R.ok.value.counts, diff: R2.value.diff.projects, note: '再移行の三者比較による自動統合は別機能（merge3 は Node の純粋試験のみ。ブラウザ・実データ経由の結合試験は未実施）' };
   });

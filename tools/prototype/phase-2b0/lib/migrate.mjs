@@ -5,7 +5,7 @@
 //    書き出し時刻を記録し、再取り込み時は前回との差分を示して止まる（黙って上書き・統合しない）。
 //  - 取り込みは 1 トランザクション。コミット前の中断は痕跡を残さない。同じ ID（SHA-256）の再取り込みは何もしない（冪等）。
 //  - 移行済み DB に別スナップショットが来たら停止して差分を返す（三者比較による再移行は別機能）。
-import { req, run, guard } from './store.mjs';
+import { req, run, guard, advance } from './store.mjs';
 import { parseStrictJson } from './strict-json.mjs';
 import { sha256Hex } from './canonical.mjs';
 
@@ -45,7 +45,7 @@ export async function importV01(repo, text, { hooks = {}, legacy = null } = {}) 
   return run(repo.db, ['meta', ...KINDS], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state'));
     if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');
-    const g = guard(st, repo.ctx, { now: repo.clock }); if (g) return abort(g); // 他の書き込み経路と同じ共通検査（時刻はトランザクション内で評価・失効フラグの回収を含む）
+    const g = guard(st, repo.ctx, { now: repo.clock, seqs: ['changeSeq', 'managedRevision'] }); if (g) return abort(g); // 他の書き込み経路と同じ共通検査（時刻はトランザクション内で評価・失効フラグの回収を含む）
     const cur = {}; for (const k of KINDS) cur[k] = await req(tx.objectStore(k).getAll());
     if (st.migration) {
       if (st.migration.snapshotId === p.snapshotId) return { status: 'already_imported', snapshotId: p.snapshotId };
@@ -56,7 +56,7 @@ export async function importV01(repo, text, { hooks = {}, legacy = null } = {}) 
     for (const k of KINDS) for (const e of p.data[k]) await req(tx.objectStore(k).put(e));
     if (hooks.failAt === 'after_puts') throw Object.assign(new Error('injected'), { code: 'injected_after_puts' }); // 書き込み後・コミット前に中断 → 全体が破棄される
     st.migration = { snapshotId: p.snapshotId, exportedAt: p.exportedAt, importedAt: new Date(repo.clock()).toISOString(), counts: Object.fromEntries(KINDS.map((k) => [k, p.data[k].length])) };
-    st.managedRevision += 1; st.changeSeq += 1; await req(m.put(st));
+    st.managedRevision = advance(st.managedRevision); st.changeSeq = advance(st.changeSeq); await req(m.put(st));
     return { status: 'imported', snapshotId: p.snapshotId, counts: st.migration.counts };
   });
 }

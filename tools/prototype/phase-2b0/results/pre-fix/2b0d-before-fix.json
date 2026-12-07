@@ -1,0 +1,606 @@
+{
+  "phase": "2B-0",
+  "browser": "chromium",
+  "version": "153.0.8010.12",
+  "generatedAt": "2026-12-07T02:41:50.301Z",
+  "summary": {
+    "pass": 2,
+    "fail": 19,
+    "unverified": 0,
+    "not_run": 38,
+    "not_applicable": 0
+  },
+  "waits": {
+    "count": 0,
+    "plannedMs": 0,
+    "measuredMs": 0,
+    "entries": []
+  },
+  "results": [
+    {
+      "id": "H1",
+      "items": [
+        11
+      ],
+      "title": "ハッシュ: 正常16件と、オブジェクト入力の拒否ベクトルを Chromium で検証（rawJson の重複キーは Node 側）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "S1",
+      "items": [
+        3,
+        7,
+        9
+      ],
+      "title": "保存: 文書作成・版・リンク・承認の往復と整合性検査",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "S2",
+      "items": [
+        3,
+        7
+      ],
+      "title": "原子性: 明示 abort（リンク先なし）・不正入力の拒否で全ストア不変。同一 opId の再試行は二重作成しない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "S3",
+      "items": [
+        3,
+        7
+      ],
+      "title": "タブ終了: 作成要求を連打中にページを閉じ、再オープン後に全ストアが整合（完了分は全体で存在、未完了分は痕跡なし）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "A1",
+      "items": [
+        9
+      ],
+      "title": "承認: 二重承認・二重取消・存在しない参照・時計逆行・再承認、改変の検出、2タブの同時承認",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "M1",
+      "items": [
+        6,
+        12
+      ],
+      "title": "複数タブ: managedRevision の競合・古い epoch・遅延下書き保存の拒否・opId 結果確認・完全削除での下書き終了",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "B1",
+      "items": [
+        8
+      ],
+      "title": "バックアップ: 往復（別コンテキストへ復元）・墓標/承認/採番/下書きの保持・異常入力15種を、種別ごとに期待する拒否コードで検証",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "B2",
+      "items": [
+        6,
+        8,
+        12
+      ],
+      "title": "復元: リース・確認後の他タブ保存・古い epoch・期限切れ・旧所有者の解除・復元中の通常保存拒否",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "R1",
+      "items": [
+        8
+      ],
+      "title": "Q-04: 破損 DB は残したまま、正常バックアップを新しい隔離領域へ復元（破損 DB の中身は不変）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "V1",
+      "items": [
+        1,
+        2,
+        13
+      ],
+      "title": "実 v0.1: M2 の印で通常保存が拒否され旧本体が不変。印は原値へ戻せる。対照（印なし）では保存できる",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "V2",
+      "items": [
+        1,
+        13
+      ],
+      "title": "実 v0.1: 印がある状態で「復元」を最後（確認ボタン）まで実行しても旧本体が変わらない。印なしの対照では同じ手順で復元できる。「空で開始」は破損時のみ表示のため対象外",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "V3",
+      "items": [
+        1
+      ],
+      "title": "Q-01: 古いタブ由来の JSON は「ファイルとして完全」でも最新ではない（実 v0.1 の別タブで追加後、古いタブから書き出し）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "G1",
+      "items": [
+        3,
+        5
+      ],
+      "title": "移行: 実 v0.1 の JSON を別オリジンへ取り込み。重複取り込み冪等・中断2種で痕跡なし・別スナップショットは差分付きで停止",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "G2",
+      "items": [
+        4
+      ],
+      "title": "R-b: 互換ファイルを生成し、実 v0.1 の画面の復元で受理される（生成と検証のみ。使用中の旧版データには適用しない）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "C1",
+      "items": [
+        7
+      ],
+      "title": "容量: 複数の制限（12/24/48MiB の tmpfs 上の一時プロファイル）と無制限の対照群で、失敗種別（QuotaExceededError か否か）を記録。失敗後も全ストア整合・入力保持",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "L1",
+      "items": [
+        10
+      ],
+      "title": "メモリ: 上限超過の取り込み拒否（書き込み前）と、V8 ヒープ上限 64MiB で予算超過の書き出しが制御された形で中止される",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "W1",
+      "items": [
+        12
+      ],
+      "title": "API 利用可否: Web Locks・BroadcastChannel・storage.persist/estimate・crypto.subtle・isWellFormed を記録（正しさは state 検査で担保し、これらに依存しない）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "F2",
+      "items": [
+        2
+      ],
+      "title": "M2: 設置・解除の各境界で処理が中断（例外）しても、原値が保全され再実行で収束する（Node・疑似 localStorage。実ブラウザではなく手順の論理検証）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "B3",
+      "items": [
+        8
+      ],
+      "title": "バックアップの規模: 小・中(UTF-8 換算 約15MB)・大(同 約60MB)の書き出し・検証・隔離領域への復元の成否と所要時間",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "A2",
+      "items": [
+        9
+      ],
+      "title": "参照保護: 文書が参照するプロジェクト・タスク・担当者の削除と、存在しない参照を持つ管理データの保存は拒否され、整合性が保たれる",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "V4",
+      "items": [
+        13
+      ],
+      "title": "実 v0.1: 控え（:prev）が壊れた JSON のとき、通常保存の挙動を記録（印なしの対照）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "B4",
+      "items": [
+        8,
+        9
+      ],
+      "title": "復元: 古いバックアップの復元で文書番号を巻き戻さない（高水位統合）・U+FFFD を含む本文の往復・孤立した承認の検出",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1a",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-01: トランザクション待機中にリースが期限切れになった復元はコミットされない（順序制御の反証）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1b",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-02: 同名の隔離領域への並行復元で成功は最大 1 件",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1c",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-02: 敗者の失敗・終了・後処理は勝者のデータを変更しない／失敗した作成者だけが自分の領域を片付ける",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1d",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-01: 確認時の epoch・changeSeq・draftSeq は必須（欠落・型違いは書き込み前に拒否）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1e",
+      "items": [
+        6,
+        12
+      ],
+      "title": "Gate1: 失効後の通常保存は再開でき、失効した復元フラグは回収される（下書きは復元中も保存でき、確認後の下書きは復元を拒否させる）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2a",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-03: 他文書から参照される文書の完全削除は既定で拒否され全ストア不変。許可した場合は墓標に参照元が残り整合",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2b",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-04: 不正な墓標・リンク・承認イベントを含むバックアップは、ダイジェストが整合していても拒否（意味上の整合性検査。ハッシュ一致とは別）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2c",
+      "items": [
+        8,
+        9
+      ],
+      "title": "Gate2: 正常な文書・改訂版・承認・リンク・墓標のバックアップ往復で全可搬ストアの値が一致。仕様上の変化（世代・採番・復元イベント）は別に検証",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2d",
+      "items": [
+        3,
+        8
+      ],
+      "title": "Gate2/B0R-05: 不正な旧版入力は書き込み前に拒否（schemaVersion・型・ID・所属・参照）。拒否は旧版の実パーサ経由（正常入力のみ受理）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2e",
+      "items": [
+        4
+      ],
+      "title": "Gate2/R-b: 互換ファイルは旧版の許可項目だけを出力し、旧版の実パーサ（メモリ上）が受理する。旧版の保存領域には何も書かない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2f",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-05: 操作 ID を種別・入力指紋・世代に結び付ける（同一再試行は二重作成なし／入力違い・種別違いは拒否／照会は新規操作と別／古い世代は新世代を変更しない）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2g",
+      "items": [
+        9
+      ],
+      "title": "Gate2: 承認と取り消しの別タブ競合（並行は観測した 1 順序、両順序は逐次に固定して検証）、リンク行・承認行の直接改変の検出",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3a",
+      "items": [
+        7
+      ],
+      "title": "Gate3/B0R-08: クォータ上書き（CDP）で書き込みを失敗させ、失敗直前・直後の全ストアが一致。適用した制限・使用量・ホスト空き容量を記録。例外種別を区別（制限が適用できなければ未検証）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3b",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-07: V8 ヒープ 128MiB で予算直下は完了、予算直上は既存 DB の変更前に拒否（書き出し・取り込み・復元）。バイト数で判定",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3c",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-07: 取消・例外後に既存データが保全される（検証中の取消・復元トランザクション中の取消・書き出しの取消）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3d",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-08: 不明な試験名・0 件実行（全選択が not_run）は失敗（終了コード 3）。Playwright の待機は予定と実測を区別して記録する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH01a",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01: 作成途中の隔離 DB への一般書き込みは拒否され、作成者の失敗後の後始末でコミット済みデータが失われない",
+      "status": "fail",
+      "detail": "a general write into an unpublished isolated DB must be rejected: {\"writerPut\":\"ok\",\"writerDoc\":\"ok\",\"creator\":\"injected_after_puts\",\"writerSurvived\":false,\"leftover\":false}: expected \"not_published\" got \"ok\"\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:42:5)",
+      "ms": 364
+    },
+    {
+      "id": "DH01b",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01/H02: 公開後は作成者でも削除できず（削除権の失効）、後継世代（復元後の epoch）も古い作成者に削除されない",
+      "status": "fail",
+      "detail": "page.evaluate: AbortError: Version change transaction was aborted in upgradeneeded event handler.\n    at Object.fn (/tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:49:23)\n    at async main (/tmp/prefix/tools/prototype/phase-2b0/run.mjs:90:21)",
+      "ms": 298
+    },
+    {
+      "id": "DH01c",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01: 所有者が作成直後・検証途中・公開直前に終了した領域（模擬）は一般利用できず、期限後の回収で同名を再開できる。公開済みは回収されない",
+      "status": "fail",
+      "detail": "page.evaluate: TypeError: backup.reclaimStale is not a function\n    at eval (eval at evaluate (:370:30), <anonymous>:11:33)\n    at async <anonymous>:381:23\n    at eval (eval at evaluate (:370:30), <anonymous>:11:33)\n    at async <anonymous>:381:23",
+      "ms": 283
+    },
+    {
+      "id": "DH01d",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01: 実ブラウザのタブ強制クローズ（作成直後）後に、別のページから見た隔離 DB は未公開のまま一般利用できず、回収できる（接続終了の模擬とは別の実操作）",
+      "status": "fail",
+      "detail": "page.evaluate: TypeError: backup.reclaimStale is not a function\n    at eval (eval at evaluate (:370:30), <anonymous>:4:33)\n    at async <anonymous>:381:23\n    at eval (eval at evaluate (:370:30), <anonymous>:4:33)\n    at async <anonymous>:381:23",
+      "ms": 505
+    },
+    {
+      "id": "DH01e",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01: deleteDatabase が blocked のとき、削除成功として扱わず、論理的に隔離（reclaiming）されたまま一般書き込みが拒否される",
+      "status": "fail",
+      "detail": "blocked must not be reported as deleted: {\"status\":\"deleted\",\"ok\":null,\"existsWhileBlocked\":true,\"goneAfterClose\":true}: expected [\"blocked\",false] got [\"deleted\",null]\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:128:5)",
+      "ms": 344
+    },
+    {
+      "id": "DH01f",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01: 同名の隔離領域を 5 処理が並行して作成しても成功は 1 件（複数回・遅延を変えて）。敗者は勝者に触れない",
+      "status": "fail",
+      "detail": "winner is published and intact: expected [\"ready\",2] got [null,2]\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:148:7)",
+      "ms": 391
+    },
+    {
+      "id": "DH01g",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01: 公開直前に回収側が割り込んでも公開は成立せず、所有者は失敗として自分の領域を片付ける",
+      "status": "fail",
+      "detail": "the owner must not publish an area that was claimed for reclaim: {\"owner\":{\"ok\":true},\"gone\":false}: expected false got true\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:160:5)",
+      "ms": 3379
+    },
+    {
+      "id": "DH02a",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-H02/INV-03: 検証済みの入力は検証後に変更できず（封印）、複製して改変した偽の検証結果はどの復元入口でも受理されない",
+      "status": "fail",
+      "detail": "プロジェクト削除: validated input cannot be changed after validation: {\"frozen\":false,\"sameAfterTamper\":false,\"freshExists\":true,\"unchanged\":false,\"legit\":false,\"problems\":3}: expected [true,true] got [false,false]\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:194:7)",
+      "ms": 337
+    },
+    {
+      "id": "DH02b",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-H02: ダイジェストを再計算しても意味上不正な入力は、すべての復元入口（検証・隔離領域・既存 DB・バイト列）でコミット前に拒否される",
+      "status": "fail",
+      "detail": "プロジェクト欠落: {\"validate\":\"integrity\",\"detail\":[\"task_project_missing\",\"doc_project_missing\",\"doc_project_missing\"],\"fresh\":\"integrity\",\"freshBytes\":\"integrity\",\"created\":false,\"apply\":\"TypeError\",\"unchanged\":true}: expected [\"integrity\",\"integrity\",\"integrity\",false,\"integrity\",true] got [\"integrity\",\"integrity\",\"integrity\",false,\"TypeError\",true]\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:222:49)",
+      "ms": 342
+    },
+    {
+      "id": "DH02c",
+      "items": [
+        10
+      ],
+      "title": "2B-0D CR-H02/INV-08: すべての復元入口で予算検査が有効（budgetBytes:1 の直接復元・文字列・バイト列・封印済み結果。既定の予算も適用）",
+      "status": "fail",
+      "detail": "applyRestore: every input form is budget-checked and nothing changes: {\"applyText\":\"stale_epoch\",\"applyBytes\":\"stale_epoch\",\"unchanged\":false,\"freshBytes\":\"over_budget\",\"created\":2,\"defaultApply\":\"stale_epoch\",\"defaultFresh\":\"truncated_or_no_final_lf\",\"legitStillWorks\":false}: expected [\"over_budget\",\"over_budget\",\"over_budget\",true] got [null,\"stale_epoch\",\"stale_epoch\",false]\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:241:5)",
+      "ms": 353
+    },
+    {
+      "id": "DH02d",
+      "items": [
+        9,
+        10
+      ],
+      "title": "2B-0D CR-H02: 不正な schemaVersion・最大行超過・不正 UTF-8・期限切れリース・確認後の変更は、拒否後に既存 DB（変更番号を含む全ストアとメタ）を保全する",
+      "status": "fail",
+      "detail": "{\"schema\":\"TypeError\",\"utf8\":\"TypeError\",\"tooManyLines\":\"too_many_lines\",\"lineSize\":\"line_too_large\",\"afterBad\":0,\"expired\":\"lease_lost\",\"afterExpired\":0,\"changed\":\"changed_since_confirmation\",\"afterChanged\":0}: expected [\"unknown_version\",\"invalid_utf8\",\"too_many_lines\",\"line_too_large\",0] got [\"TypeError\",\"TypeError\",\"too_many_lines\",\"line_too_large\",0]\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:265:5)",
+      "ms": 247
+    },
+    {
+      "id": "DH03a",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-H03/INV-04: 参照されるタスクの所属変更・所属不一致の WorkSession・存在しない所属は拒否され、全ストアが不変。正常な変更は拒否されない",
+      "status": "fail",
+      "detail": "moveDocRef must be rejected before commit without partial updates: {\"code\":\"ok\",\"unchanged\":false}: expected [\"task_move_referenced_by_documents\",true] got [\"ok\",false]\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:290:48)",
+      "ms": 293
+    },
+    {
+      "id": "DH03b",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-H03: 別タブからの並行保存（タスクの所属変更と、そのタスクを参照する文書の作成）を、両方の実行順序に固定して試験する。どちらの順序でも参照整合性は壊れない",
+      "status": "fail",
+      "detail": "document first: the later move is refused: {\"first\":\"doc\",\"doc\":\"ok\",\"move\":\"ok\",\"problems\":[\"doc_task_mismatch\"]}: expected [\"ok\",\"task_move_referenced_by_documents\"] got [\"ok\",\"ok\"]\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:316:5)",
+      "ms": 746
+    },
+    {
+      "id": "DH04a",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-H04/INV-05: 変更番号が安全整数の境界（MAX-2・MAX-1・MAX・範囲外・負数・小数）にあるバックアップの復元。範囲外へ加算するものはコミットされない",
+      "status": "fail",
+      "detail": "MAX-2 restores to MAX-1: {\"fresh\":\"ok\",\"changeSeq\":9007199254740990,\"safe\":true,\"apply\":\"TypeError\",\"unchanged\":true}: expected [\"ok\",9007199254740990,true,\"ok\"] got [\"ok\",9007199254740990,true,\"TypeError\"]\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:339:5)",
+      "ms": 308
+    },
+    {
+      "id": "DH04b",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-H04: 復元後の連続採番・並行保存による上限到達・採番失敗後の再試行・文書番号の枯渇・不正な API 入力（NaN・Infinity・負数・小数）",
+      "status": "fail",
+      "detail": "{\"first\":\"ok\",\"afterFirst\":true,\"second\":\"ok\",\"unchanged\":false,\"replay\":true,\"draft\":true,\"problems1\":0,\"concurrent\":[0,\"ok\",\"ok\"],\"problems2\":0,\"docNo\":\"ok\",\"api\":[[\"doc_or_base_missing\",\"revision_missing\"],[\"doc_or_base_missing\",\"revision_missing\"],[\"doc_or_base_missing\",\"revision_missing\"],[\"doc_or_base_missing\",\"revision_missing\"],[\"doc_or_base_missing\",\"revision_missing\"],[\"doc_or_base_missing\",\"revision_missing\"],[\"doc_or_base_missing\",\"revision_missing\"]],\"apiUnchanged\":true}: expected [\"ok\",true,\"sequence_exhausted\",true,\"sequence_exhausted\",true] got [\"ok\",true,\"ok\",false,null,true]\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:370:5)",
+      "ms": 264
+    },
+    {
+      "id": "DM01a",
+      "items": [
+        10
+      ],
+      "title": "2B-0D CR-M01: 最大行は UTF-8 バイトで判定する（ASCII・日本語・絵文字・混在・複数行の、上限直下・一致・直上。maxLine=3000 に対する約 6.3KB の行。不正な Unicode）",
+      "status": "fail",
+      "detail": "japanese: line limit is in UTF-8 bytes (just below / exact / just above): {\"bytes\":6352,\"chars\":2352,\"below\":\"ok\",\"exact\":\"ok\",\"above\":\"ok\",\"charLimit\":\"ok\"}: expected [\"line_too_large\",\"ok\",\"ok\"] got [\"ok\",\"ok\",\"ok\"]\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:401:7)",
+      "ms": 277
+    },
+    {
+      "id": "DM01b",
+      "items": [
+        10
+      ],
+      "title": "2B-0D CR-M01: 日本語・絵文字の本文でも、V8 ヒープ 128MiB で予算直下の復元（バイト列入口）が完了する。メモリ係数は ASCII 最悪ケースで定めた値（ブラウザ全体のピークは測定不能）",
+      "status": "pass",
+      "detail": {
+        "budgetMiB": 128,
+        "heapMiB": 128,
+        "factorBasis": "import 係数 6 は ASCII を最悪として設定（日本語は UTF-16 で UTF-8 バイトあたりのメモリが小さい）。本試験は日本語・絵文字でも予算直下で完了することの確認であり、ブラウザ全体のピークや実機のメモリ圧は測定できていない",
+        "measured": {
+          "japanese": {
+            "export": "ok",
+            "bytes": 17421371,
+            "ratio": 0.78,
+            "restore": "ok"
+          },
+          "emoji": {
+            "export": "ok",
+            "bytes": 17221371,
+            "ratio": 0.77,
+            "restore": "ok"
+          }
+        }
+      },
+      "ms": 2454
+    },
+    {
+      "id": "DM02",
+      "items": [
+        6,
+        10
+      ],
+      "title": "2B-0D CR-M02/INV-07: 取消・失敗・拒否の前後を、メタ（epoch・managedRevision・changeSeq・draftSeq・採番・操作 ID・後継リース）を含む全ストアで比較する（許容するのはリース・復元フラグのみ）",
+      "status": "fail",
+      "detail": "cancel mid-transaction: nothing changes, not even the lease: {\"cancel\":\"TypeError\",\"cancelDiff\":[],\"stale\":\"lease_lost\",\"staleDiff\":[],\"leaseOwner\":true,\"inject\":\"TypeError\",\"injectDiff\":[],\"sensitivity\":[\"meta:draftSeq\",\"drafts\"]}: expected [\"cancelled\",[]] got [\"TypeError\",[]]\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:449:5)",
+      "ms": 269
+    },
+    {
+      "id": "DM03",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-M03/INV-09: 墓標・承認・リンク・版の意味上の不整合（ダイジェスト再計算済み）はすべて拒否され、被参照版の完全削除は許可しても実行されない",
+      "status": "fail",
+      "detail": "assertion failed: approval before revision: expected rejection, got ok []\n    at assert (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:22:49)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:483:61)",
+      "ms": 335
+    },
+    {
+      "id": "DM04",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-M04/INV-06: 破壊操作は確認番号を省略できず、確認後の別タブの変更（保存・下書き）は拒否される。操作結果の照会は書き込みを起こさない",
+      "status": "fail",
+      "detail": "confirmation numbers cannot be omitted: {\"partial\":\"doc_missing\",\"badType\":\"doc_missing\",\"unchanged1\":false,\"draftChanged\":\"doc_missing\",\"unchanged2\":true,\"dataChanged\":\"doc_missing\",\"ok\":false,\"lookupUnknown\":null,\"lookupKnown\":\"doc.create\",\"lookupNoWrite\":true,\"staleLookup\":\"doc.create\",\"staleWrite\":\"restore_in_progress\",\"staleLookupNoWrite\":true,\"resend\":true}: expected [\"confirmation_required\",\"confirmation_required\",\"confirmation_required\",true] got [null,\"doc_missing\",\"doc_missing\",false]\n    at eq (file:///tmp/prefix/tools/prototype/phase-2b0/run.mjs:23:85)\n    at Object.fn (file:///tmp/prefix/tools/prototype/phase-2b0/tests-2b0d.mjs:506:5)",
+      "ms": 305
+    },
+    {
+      "id": "DL01",
+      "items": [],
+      "title": "2B-0D CR-L01: 採用 Gate の集計は、必須試験の未実行・未検証・不存在・不合格を合格にしない（ランナーの終了コードとは別）",
+      "status": "pass",
+      "detail": null,
+      "ms": 1
+    }
+  ]
+}

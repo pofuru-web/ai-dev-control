@@ -5,7 +5,8 @@
 //  - 復元は単一 readwrite トランザクションで「epoch・writable・リースのトークン・復元フラグ・確認時の changeSeq/draftSeq」を再検査してから置換する。
 //    確認後に他タブが保存していたら abort（古い状態を黙って上書きしない）。
 //  - 環境固有（meta の lease/restore/migration、legacyArchive）は可搬形式に含めず、復元でも保持する。
-import { req, run, verifySnapshot, openDb, deleteDb, INITIAL_STATE } from './store.mjs';
+import { req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance } from './store.mjs';
+import { createIsolated, reclaimOwned } from './isolated.mjs';
 import { parseStrictJson } from './strict-json.mjs';
 import { sha256Hex } from './canonical.mjs';
 
@@ -18,6 +19,22 @@ export const LIMITS = { maxBytes: 512 * 1024 * 1024, maxLine: 8 * 1024 * 1024, m
  *  import/復元: バイト列＋復号文字列＋行配列＋解析済みオブジェクト＋IDB 書き込み時の複製で約 6 倍。係数は ASCII（最悪ケース）で測る。 */
 export const MEMORY_FACTORS = { export: 3, import: 6 };
 const utf8Len = (s) => new TextEncoder().encode(s).length;
+/** 復元入口の既定のメモリ予算（UTF-8 バイト）。呼び出し側が budgetBytes を明示しない限りこの値が適用される（「未指定＝無制限」の入口を作らない）。
+ *  無制限にしたい場合（計測など）は Infinity を明示すること。 */
+export const DEFAULT_BUDGET_BYTES = 128 * 1024 * 1024;
+/** 最大行は仕様どおり UTF-8 バイトで判定する（文字列長ではない。日本語は 1 文字 3 バイト）。長さ×3 を超えない行は計算を省く。 */
+/** 行数が多くても安全な最大値（可変長引数の展開はスタックを使い果たすので使わない）。 */
+const maxBy = (rows, f) => rows.reduce((m, r) => Math.max(m, r[f] ?? 0), 0);
+const lineTooLarge = (l, max) => l.length * 3 > max && utf8Len(l) > max;
+
+/** 正準行（ストア順・主キー順）。出力と、読み戻し検証のダイジェストが同じ並びを使う。 */
+const canonicalLines = (data) => PORTABLE.flatMap((s) => data[s].slice().sort((a, b) => (keyOf(s, a) < keyOf(s, b) ? -1 : keyOf(s, a) > keyOf(s, b) ? 1 : 0)).map((v) => JSON.stringify({ store: s, value: v })));
+export const contentDigest = (data) => sha256Hex(canonicalLines(data).join('\n'));
+
+/** 検証済み入力の封印（INV-03）。validateBackup が返す結果だけがここに登録され、書き込み入口はこの登録を要求する。
+ *  登録済みの結果は deep-freeze されており、呼び出し側が検証後に内容を変更できない。複製して改変した偽物は登録されないので受理されない。 */
+const SEALED = new WeakMap();
+const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deepFreeze(v); } return o; };
 
 /** 先にカーソルで推定サイズだけを数える（レコードを保持しない＝メモリを使わない）。予算超過なら getAll せず中止する。 */
 const sizePass = async (tx, budget, signal) => {
@@ -31,6 +48,7 @@ const sizePass = async (tx, budget, signal) => {
 export async function exportBackup(db, { budgetBytes = Infinity, signal = null } = {}) {
   const r = await run(db, ['meta', ...PORTABLE], async (tx) => {
     const st = await req(tx.objectStore('meta').get('state')); const data = {};
+    if (st.lifecycle && st.lifecycle !== 'ready') return { unpublished: true }; // 未公開の隔離領域は不完全なので出力しない
     // 予算超過・取消は読み込み前に中止（完成フッターも出さない）。予算は「推定 UTF-8 バイト × export 係数」で判定する。
     if (Number.isFinite(budgetBytes) && (await sizePass(tx, budgetBytes / MEMORY_FACTORS.export, signal)) * MEMORY_FACTORS.export > budgetBytes) return { over: true };
     if (signal?.aborted) return { cancelled: true };
@@ -38,6 +56,7 @@ export async function exportBackup(db, { budgetBytes = Infinity, signal = null }
     return { st, data };
   }, { mode: 'readonly' });
   if (!r.ok) return { ok: false, code: r.code };
+  if (r.value.unpublished) return { ok: false, code: 'not_published' };
   if (r.value.over) return { ok: false, code: 'over_budget' };
   if (r.value.cancelled) return { ok: false, code: 'cancelled' };
   const { st, data } = r.value;
@@ -58,18 +77,20 @@ export async function validateBackupBytes(bytes, limits = LIMITS, { budgetBytes 
   if (bytes.length * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // 全体を展開する前に拒否
   if (signal?.aborted) return fail('cancelled');
   let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return fail('invalid_utf8'); }
-  return validateBackup(text, limits, { signal });
+  return validateBackup(text, limits, { signal, budgetBytes });
 }
 
 /** 検証のみ（書き込まない）。成功すると { ok, header, data }。 */
-export async function validateBackup(text, limits = LIMITS, { signal = null } = {}) {
+export async function validateBackup(text, limits = LIMITS, { signal = null, budgetBytes = Infinity } = {}) {
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (typeof text !== 'string') return fail('not_text');
-  if (new Blob([text]).size > limits.maxBytes) return fail('too_large'); // UTF-8 バイト数。不正 UTF-8 の検出は、ファイルを読む境界の TextDecoder(fatal) で行う（U+FFFD は正当な利用者文字として許す）
+  const sizeBytes = new Blob([text]).size;
+  if (sizeBytes > limits.maxBytes) return fail('too_large');
+  if (sizeBytes * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // UTF-8 バイト数。不正 UTF-8 の検出は、ファイルを読む境界の TextDecoder(fatal) で行う（U+FFFD は正当な利用者文字として許す）
   if (!text.endsWith('\n')) return fail('truncated_or_no_final_lf');
   const raw = text.split('\n'); raw.pop();
   if (raw.length > limits.maxLines) return fail('too_many_lines');
-  if (raw.some((l) => l.length > limits.maxLine)) return fail('line_too_large');
+  if (raw.some((l) => lineTooLarge(l, limits.maxLine))) return fail('line_too_large');
   if (raw.length < 2) return fail('truncated');
   let header, footer; const recs = [];
   try {
@@ -93,7 +114,10 @@ export async function validateBackup(text, limits = LIMITS, { signal = null } = 
   if (JSON.stringify(counts) !== JSON.stringify(header.counts) || JSON.stringify(counts) !== JSON.stringify(footer.counts)) return fail('count_mismatch');
   const problems = await verifySnapshot(data);
   if (problems.length) return fail('integrity', problems);
-  return { ok: true, header, data };
+  // 行の連番がヘッダの高水位を超えるファイルは自己矛盾（復元後の採番を壊す）。
+  if (Math.max(...['events', 'revisions', 'approvals', 'links', 'opResults'].map((x) => maxBy(data[x], 'createdSeq'))) > header.changeSeq || maxBy(data.drafts, 'updatedSeq') > header.draftSeq) return fail('seq_beyond_header');
+  const res = deepFreeze({ ok: true, header, data }); SEALED.set(res, { sizeBytes, digest: await contentDigest(data) });
+  return res;
 }
 
 /** リース＋復元フラグの取得。fencing: gen が単調増加し、旧所有者のトークンでは解除・書き込みできない。
@@ -101,6 +125,7 @@ export async function validateBackup(text, limits = LIMITS, { signal = null } = 
 export async function acquireRestoreLease(repo, owner, { ttlMs = 30000 } = {}) {
   return run(repo.db, ['meta'], async (tx, abort) => {
     const st = await req(tx.objectStore('meta').get('state')); const now = repo.clock();
+    if (st.lifecycle && st.lifecycle !== 'ready') return abort('not_published');
     if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');
     if (st.lease && now <= st.lease.expiresAt) return abort('lease_held');
     const gen = (st.lease?.gen ?? 0) + 1; const token = crypto.randomUUID();
@@ -116,63 +141,102 @@ export async function releaseRestoreLease(repo, token) {
   });
 }
 
-const isSeq = (n) => Number.isSafeInteger(n) && n >= 0;
-/** 置換。confirmed は確認時点の { epoch, changeSeq, draftSeq }（3 つとも必須。欠落・型違いは書き込み前に拒否）。
- *  signal（AbortSignal）が中止されたらトランザクションを abort し、何も変更しない。コミット後の中止は無効（完了を取消として扱わない）。
+/** 検証済み入力の受理（すべての復元入口の共通の入口）。封印済みの結果、または生の文字列・バイト列（ここで検証する）のみを受け付ける。
+ *  封印されていないオブジェクト（解析結果の複製・手作りの結果）は受理しない。予算は入口ごとに必ず適用する（INV-03・INV-08）。 */
+async function acceptInput(input, { budgetBytes, signal }) {
+  if (input && typeof input === 'object' && !(input instanceof Uint8Array)) {
+    const m = SEALED.get(input); if (!m) return { ok: false, code: 'unvalidated_input' };
+    if (m.sizeBytes * MEMORY_FACTORS.import > budgetBytes) return { ok: false, code: 'over_budget' };
+    return input;
+  }
+  if (input instanceof Uint8Array) return validateBackupBytes(input, LIMITS, { budgetBytes, signal });
+  if (typeof input === 'string') return validateBackup(input, LIMITS, { budgetBytes, signal });
+  return { ok: false, code: 'unvalidated_input' };
+}
+
+/** 復元後の番号の計画（INV-05）。現在値・ファイルのヘッダ・行の最大値の最大 + 1。いずれかが上限に達していれば null（枯渇＝復元しない）。 */
+export function planSeqs(parsed, cur = null) {
+  const d = parsed.data; const mx = (st, f) => maxBy(d[st], f);
+  const cs = Math.max(cur?.changeSeq ?? 0, parsed.header.changeSeq, ...['events', 'revisions', 'approvals', 'links', 'opResults'].map((x) => mx(x, 'createdSeq')));
+  const ds = Math.max(cur?.draftSeq ?? 0, parsed.header.draftSeq, mx('drafts', 'updatedSeq'));
+  if (!canAdvance(cs) || !canAdvance(ds)) return null;
+  if (cur && (!canAdvance(cur.epoch) || !canAdvance(cur.managedRevision))) return null;
+  return { changeSeq: cs + 1, draftSeq: ds + 1 };
+}
+
+/** 置換（既存 DB へ）。input は封印済みの検証結果、または文字列・バイト列。confirmed は確認時点の { epoch, changeSeq, draftSeq }（3 つとも必須）。
+ *  書き込むデータは受理した入力そのもの（封印済み＝検証後に変更不能）。リース・確認番号・番号の上限はトランザクション内で検査する。
+ *  signal が中止されたらトランザクションを abort し、何も変更しない。コミット後の中止は無効（完了を取消として扱わない）。
  *  hooks.afterPuts はテスト用の注入点（置換の途中で呼ばれる）。 */
-export async function applyRestore(repo, parsed, { token, confirmed, signal = null, hooks = {} }) {
+export async function applyRestore(repo, input, { token, confirmed, signal = null, hooks = {}, budgetBytes = DEFAULT_BUDGET_BYTES }) {
   if (!confirmed || !isSeq(confirmed.epoch) || !isSeq(confirmed.changeSeq) || !isSeq(confirmed.draftSeq)) return { ok: false, code: 'confirmation_required' };
+  const parsed = await acceptInput(input, { budgetBytes, signal }); if (!parsed.ok) return parsed;
   return run(repo.db, ['meta', ...PORTABLE], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state')); const now = repo.clock(); // 状態を読んだ後に時刻を評価する
+    if (st.lifecycle && st.lifecycle !== 'ready') return abort('not_published');
     if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');
     if (!st.writable) return abort('not_writable');
     if (!st.lease || st.lease.token !== token || now > st.lease.expiresAt) return abort('lease_lost');
     if (!st.restore || st.restore.token !== token) return abort('restore_flag_lost');
     if (st.epoch !== confirmed.epoch || st.changeSeq !== confirmed.changeSeq || st.draftSeq !== confirmed.draftSeq) return abort('changed_since_confirmation');
+    const plan = planSeqs(parsed, st); if (!plan) return abort('sequence_exhausted'); // 加算が安全整数を超える復元はコミットしない
     if (signal?.aborted) return abort('cancelled');
     const curCtr = await req(tx.objectStore('counters').getAll()); // 採番は高水位統合: max(現在値, ファイル値, 最大 docNo+1)（巻き戻して番号を再利用しない）
     for (const s of PORTABLE) { const o = tx.objectStore(s); await req(o.clear()); for (const v of parsed.data[s]) await req(o.put(v)); if (signal?.aborted) return abort('cancelled'); }
     await hooks.afterPuts?.(); if (signal?.aborted) return abort('cancelled');
     const merged = new Map(parsed.data.counters.map((c) => [c.key, c.value]));
     for (const c of curCtr) merged.set(c.key, Math.max(merged.get(c.key) ?? 0, c.value));
-    for (const d of parsed.data.documents) { const k = 'docSeq:' + d.projectId; merged.set(k, Math.max(merged.get(k) ?? 0, d.docNo + 1)); }
+    for (const d of parsed.data.documents) { const k = 'docSeq:' + d.projectId; const nv = Math.max(merged.get(k) ?? 0, d.docNo + 1); if (!isSeq(nv)) return abort('sequence_exhausted'); merged.set(k, nv); }
     for (const [key, value] of merged) await req(tx.objectStore('counters').put({ key, value }));
-    // 両変更番号は現在・ファイル・復元後の行の最大値より大きくする
-    const maxRow = Math.max(0, ...parsed.data.events.map((e) => e.createdSeq ?? 0), ...parsed.data.revisions.map((r) => r.createdSeq ?? 0), ...parsed.data.approvals.map((a) => a.createdSeq ?? 0));
-    st.changeSeq = Math.max(st.changeSeq, parsed.header.changeSeq, maxRow) + 1;
-    st.draftSeq = Math.max(st.draftSeq, parsed.header.draftSeq) + 1;
-    st.epoch += 1; st.managedRevision += 1; st.lease = null; st.restore = null;
+    st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq;
+    st.epoch = advance(st.epoch); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
     await req(m.put(st)); await req(tx.objectStore('events').put({ id: 'ev_restore_' + st.epoch, createdSeq: st.changeSeq, kind: 'restore', entityId: null }));
     return { epoch: st.epoch, changeSeq: st.changeSeq };
   });
 }
 
 /** 破損した DB は残したまま、正常バックアップを「新しい隔離領域（別名 DB）」へ復元する（Q-04）。元 DB は開かない・変更しない。
- *  所有権: 領域を「作成した」呼び出し（upgradeneeded を受けた 1 者だけ）が所有者。所有者だけが復元し、失敗時に自分の領域だけを削除する。
- *  既存名（他者が作成済み）は target_exists で拒否し、一切触れない・消さない。 */
-export async function restoreIntoFresh(newName, text, { hooks = {}, signal = null, budgetBytes = Infinity } = {}) {
-  // 入力は検証済み結果・文字列・バイト列のいずれか。バイト列は復号前に UTF-8 バイト数と予算で拒否する（領域を作る前）。
-  const v = text instanceof Uint8Array ? await validateBackupBytes(text, LIMITS, { budgetBytes, signal }) : typeof text === 'string' ? await validateBackup(text, LIMITS, { signal }) : text; if (!v.ok) return v;
+ *  段階: 入力の受理（検証・予算）→ 領域の作成（creating）→ データ書き込み（verifying）→ 読み戻して入力とのダイジェスト一致を確認 → 公開（ready）。
+ *  公開前の領域は一般の保存処理から使えない。失敗・取消は、所有者トークンが一致する未公開の領域だけを回収する（公開後は削除権が失効）。
+ *  hooks はテスト用の注入点（既定では何もしない）: afterCreate / afterPuts / failAt / beforePublish / crashAt（'creating'|'verifying'|'pre_publish' で所有者の突然の終了を模擬）。 */
+export async function restoreIntoFresh(newName, input, { hooks = {}, signal = null, budgetBytes = DEFAULT_BUDGET_BYTES } = {}) {
+  const v = await acceptInput(input, { budgetBytes, signal }); if (!v.ok) return v;
   if (signal?.aborted) return { ok: false, code: 'cancelled' };
-  const token = crypto.randomUUID(); let created = false;
-  let db; try { db = await openDb(newName, { creatorToken: token, onCreated: () => { created = true; } }); } catch (e) { return { ok: false, code: created ? 'open_failed_after_create' : 'open_failed', detail: e.message }; }
-  if (!created) { db.close(); return { ok: false, code: 'target_exists' }; }
-  const r = await run(db, ['meta', ...PORTABLE], async (tx, abort) => {
-    const st0 = await req(tx.objectStore('meta').get('state')); if (st0.createdBy !== token) return abort('not_owner');
-    for (const s of PORTABLE) { const o = tx.objectStore(s); for (const x of v.data[s]) await req(o.put(x)); }
-    if (hooks.failAt === 'after_puts') throw Object.assign(new Error('injected'), { code: 'injected_after_puts' });
-    await hooks.afterPuts?.();
-    if (signal?.aborted) return abort('cancelled');
-    const st = INITIAL_STATE(); st.changeSeq = v.header.changeSeq + 1; st.draftSeq = v.header.draftSeq + 1; st.epoch = 1; st.createdBy = token;
-    await req(tx.objectStore('meta').put(st)); return true;
-  });
-  db.close();
-  if (!r.ok) await deleteOwned(newName, token); // 自分が作成した領域だけを片付ける
-  return r.ok ? { ok: true } : { ok: false, code: r.code };
+  const plan = planSeqs(v); if (!plan) return { ok: false, code: 'sequence_exhausted' }; // 領域を作る前に拒否
+  const iso = await createIsolated(newName); if (!iso.ok) return iso;
+  const { db, token } = iso;
+  const crash = (at) => { if (hooks.crashAt === at) { db.close(); return { ok: false, code: 'simulated_owner_death', at }; } return null; };
+  const fail = async (code, detail) => { db.close(); const rc = await reclaimOwned(newName, token); return { ok: false, code, ...(detail ? { detail } : {}), reclaim: rc.status }; };
+  try {
+    await hooks.afterCreate?.({ name: newName });
+    let c = crash('creating'); if (c) return c;
+    // ① データ書き込み。creating → verifying。所有者トークンと lifecycle をトランザクション内で確認する。
+    const r1 = await run(db, ['meta', ...PORTABLE], async (tx, abort) => {
+      const st = await req(tx.objectStore('meta').get('state')); if (st.createdBy !== token || st.lifecycle !== 'creating') return abort('not_owner');
+      for (const s of PORTABLE) { const o = tx.objectStore(s); for (const x of v.data[s]) await req(o.put(x)); }
+      if (hooks.failAt === 'after_puts') throw Object.assign(new Error('injected'), { code: 'injected_after_puts' });
+      await hooks.afterPuts?.();
+      if (signal?.aborted) return abort('cancelled');
+      st.lifecycle = 'verifying'; await req(tx.objectStore('meta').put(st)); return true;
+    });
+    if (!r1.ok) return await fail(r1.code);
+    c = crash('verifying'); if (c) return c;
+    // ② 読み戻し検証: 実際に書かれた内容が、検証した入力と同一であること（INV-03）。
+    const rb = await run(db, PORTABLE, async (tx) => { const o = {}; for (const s of PORTABLE) o[s] = await req(tx.objectStore(s).getAll()); return o; }, { mode: 'readonly' });
+    if (!rb.ok || (await contentDigest(rb.value)) !== SEALED.get(v).digest) return await fail('readback_mismatch');
+    if (signal?.aborted) return await fail('cancelled');
+    c = crash('pre_publish'); if (c) return c;
+    await hooks.beforePublish?.({ name: newName }); // テスト用: 公開直前に回収側を割り込ませる
+    // ③ 公開。verifying → ready を、最終状態の確定と同一トランザクションで行う（回収中に変わっていれば失敗する）。
+    const r2 = await run(db, ['meta'], async (tx, abort) => {
+      const st0 = await req(tx.objectStore('meta').get('state')); if (st0.createdBy !== token || st0.lifecycle !== 'verifying') return abort('not_owner');
+      const st = INITIAL_STATE(); st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq; st.epoch = 1; st.createdBy = token; st.createdAt = st0.createdAt; st.lifecycle = 'ready'; st.generation = 1; st.publishedAt = Date.now();
+      await req(tx.objectStore('meta').put(st)); return true;
+    });
+    if (!r2.ok) return await fail(r2.code);
+    db.close(); return { ok: true };
+  } catch (e) { return await fail('exception', e.message); }
 }
-/** 作成トークンが一致する場合に限り削除する（他者の領域を消さない）。 */
-export async function deleteOwned(name, token) {
-  let db; try { db = await openDb(name, { create: false }); } catch { return false; }
-  const st = (await run(db, ['meta'], async (tx) => req(tx.objectStore('meta').get('state')), { mode: 'readonly' })).value; db.close();
-  if (st?.createdBy !== token) return false; await deleteDb(name); return true;
-}
+/** 作成トークンが一致し、未公開の場合に限り削除する（互換 API。結果の詳細が必要なら reclaimOwned）。公開後は false。 */
+export async function deleteOwned(name, token) { return (await reclaimOwned(name, token)).status === 'deleted'; }
+export { reclaimOwned, reclaimStale } from './isolated.mjs';

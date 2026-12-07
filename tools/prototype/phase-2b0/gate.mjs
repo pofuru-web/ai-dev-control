@@ -1,0 +1,63 @@
+// 採用 Gate の集計（2B-0D CR-L01）。試験ランナーの実行成否とは別に、「採用条件を満たしたか」を条件ごとに判定する。
+// 判定の規則: 条件に必要な試験がすべて pass → pass。1 つでも fail → fail。fail が無く unverified があれば unverified。
+//   必要な試験が not_run または結果に存在しない → not_run。必要な試験がすべて not_applicable → not_applicable。
+// 必須試験の未実行・未検証を合格にしない。結果 JSON に存在しない試験名を必須としている場合も失敗（未知の ID は fail）。
+export const GATE = {
+  1: { title: '安全な復元', conditions: [
+    ['G1-1', '未公開 DB への一般書き込みの拒否', ['DH01a', 'DH01c', 'DH01d']],
+    ['G1-2', '公開後の旧作成者の削除権の失効', ['DH01b', 'DH01c']],
+    ['G1-3', '後継世代の保護', ['DH01b']],
+    ['G1-4', '期限切れ復元の拒否', ['GT1a', 'B2']],
+    ['G1-5', '同名並行復元の安全性', ['GT1b', 'GT1c', 'DH01f']],
+    ['G1-6', '取消・中断後のデータ保全', ['DH01c', 'DH01d', 'DH01e', 'DH01g', 'DM02', 'GT3c']],
+  ] },
+  2: { title: '文書・履歴の保全', conditions: [
+    ['G2-1', '全保存経路の参照整合性', ['DH03a', 'DH03b', 'A2', 'GT2a']],
+    ['G2-2', '検証済み復元入力の同一性', ['DH02a', 'DH02b', 'DH02d', 'GT2b']],
+    ['G2-3', '墓標・承認・固定参照の整合性', ['DM03', 'GT2b', 'A1']],
+    ['G2-4', '操作 ID と世代の保全', ['GT2f', 'DM04']],
+    ['G2-5', '安全整数と採番の保全', ['DH04a', 'DH04b']],
+  ] },
+  3: { title: '容量・メモリ不足', conditions: [
+    ['G3-1', '全復元入口の予算検査', ['DH02c', 'GT3b']],
+    ['G3-2', 'UTF-8 最大行制限', ['DM01a']],
+    ['G3-3', '容量不足時の原子性', ['GT3a']],
+    ['G3-4', '取消・失敗後の全ストア保全', ['DM02', 'GT3c']],
+    ['G3-5', '日本語・絵文字を含む入力の境界', ['DM01a', 'DM01b']],
+    ['G3-6', '試験結果の信頼性（未知 ID・0 件・件数の一致）', ['GT3d', 'DL01']],
+  ] },
+};
+/** 採用判断前に残る、試験で証明していない事項（試験が存在しないため常に未検証/未実施。採用 Gate を「満たした」と読ませない）。 */
+export const RESIDUAL = [
+  ['R-1', 'Firefox・WebKit・Safari の実挙動（IndexedDB・クォータ・接続の扱い）', 'not_run'],
+  ['R-2', 'iPhone 実機・Safari 7 日以上の長期保存', 'not_run'],
+  ['R-3', 'ブラウザプロセスの強制終了・実際のディスク枯渇（ENOSPC）・電源断', 'not_run'],
+  ['R-4', 'ブラウザ全体のメモリピークと実機のメモリ圧', 'not_run'],
+  ['R-5', 'M2（同一オリジン移行）と旧版への実復帰（保留）', 'not_applicable'],
+];
+export function evaluateGate(results) {
+  const by = new Map(results.map((r) => [r.id, r.status]));
+  const verdict = (ids) => {
+    const st = ids.map((i) => by.get(i) ?? 'unknown');
+    if (st.includes('unknown') || st.includes('fail')) return 'fail'; // 結果に無い必須試験（unknown）も失敗
+    if (st.includes('unverified')) return 'unverified';
+    if (st.includes('not_run')) return 'not_run';
+    if (st.every((x) => x === 'not_applicable')) return 'not_applicable';
+    return st.every((x) => x === 'pass' || x === 'not_applicable') ? 'pass' : 'fail';
+  };
+  const gates = {};
+  for (const [n, g] of Object.entries(GATE)) {
+    const conds = g.conditions.map(([id, title, req]) => ({ id, title, required: req, status: verdict(req), missing: req.filter((i) => !by.has(i)) }));
+    gates[n] = { title: g.title, status: conds.every((c) => c.status === 'pass') ? 'pass' : conds.some((c) => c.status === 'fail') ? 'fail' : 'incomplete', conditions: conds };
+  }
+  const technical = Object.values(gates).every((g) => g.status === 'pass') ? 'met' : 'not_met';
+  const residual = RESIDUAL.map(([id, title, status]) => ({ id, title, status }));
+  return { technicalGate: technical, adoptionGate: technical === 'met' && residual.every((x) => x.status === 'pass' || x.status === 'not_applicable') ? 'met' : 'not_met', gates, residual };
+}
+const fmt = (g) => Object.entries(g.gates).map(([n, x]) => `Gate ${n} ${x.title}: ${x.status}\n` + x.conditions.map((c) => `  ${c.id} ${c.status.padEnd(14)} ${c.title}${c.missing.length ? ' (結果に無い試験: ' + c.missing.join(',') + ')' : ''}`).join('\n')).join('\n') + `\n試験で扱う範囲の Gate: ${g.technicalGate} / 採用 Gate 全体: ${g.adoptionGate}（未検証・未実施の残存事項 ${g.residual.filter((x) => x.status !== 'pass' && x.status !== 'not_applicable').length} 件）`;
+export { fmt as formatGate };
+// CLI: node gate.mjs [results.json] → 採用 Gate が未達なら終了コード 5（試験ランナーの終了コードとは独立）
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const fs = await import('node:fs'); const f = process.argv[2] ?? new URL('./results/chromium-2b0d.json', import.meta.url).pathname;
+  const g = evaluateGate(JSON.parse(fs.readFileSync(f, 'utf8')).results); console.log(fmt(g)); process.exit(g.adoptionGate === 'met' ? 0 : 5);
+}

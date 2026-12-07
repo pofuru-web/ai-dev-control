@@ -1,0 +1,44 @@
+// 隔離領域（復元先の別名 DB）のライフサイクル管理（INV-01・INV-02、docs/v0.2/storage-invariants.md）。
+// 状態: creating（作成直後）→ verifying（データ書き込み済み・読み戻し検証中）→ ready（公開）。
+//       失敗は failed（所有者が検知）または reclaiming（回収中・回収保留）。ready 以外は一般の保存処理から使えない（store.mjs の guard）。
+// 設計意図:
+//  - 公開（ready）は meta.lifecycle の永続的な変更で表し、その変更と最終状態の確定を同一トランザクションで行う。
+//  - 削除権は「作成者トークン一致 かつ lifecycle が ready でない」場合のみ。公開後は作成者でも削除できない（INV-02）。
+//  - 物理削除（deleteDatabase）は別 DB の状態更新と原子的ではない。そのため先に lifecycle='reclaiming' を書き込む（論理的な隔離）。
+//    以後は、物理削除が blocked でも、公開処理（verifying→ready）は失敗し、一般書き込みも拒否される。順序を入れ替えてはならない。
+//  - 所有者が途中で終了した領域は reclaimStale が、期限（createdAt からの経過）を過ぎたものだけ回収する。公開済みは回収しない。
+import { openDb, deleteDb, req, run } from './store.mjs';
+
+/** 隔離領域を新規作成する。この呼び出しが作成者（upgradeneeded を受けた 1 者）のときだけ token を返す。既存名は触れずに拒否する。 */
+export async function createIsolated(name) {
+  const token = crypto.randomUUID(); let created = false; let db;
+  try { db = await openDb(name, { creatorToken: token, onCreated: () => { created = true; } }); } catch (e) { return { ok: false, code: created ? 'open_failed_after_create' : 'open_failed', detail: e.message, token: created ? token : null }; }
+  if (!created) { db.close(); return { ok: false, code: 'target_exists' }; }
+  return { ok: true, db, token };
+}
+
+const UNPUBLISHED = (st) => !st?.lifecycle || st.lifecycle !== 'ready';
+
+/** 論理的な隔離（lifecycle='reclaiming'）を永続化してから物理削除を試みる。所有者トークンが一致し、かつ未公開の場合のみ。
+ *  戻り値の status: deleted / blocked（保留。論理的には回収対象のまま）/ error / refused。blocked を削除成功として扱わない。 */
+export async function reclaimOwned(name, token) { return reclaim(name, (st) => (st.createdBy !== token ? 'not_owner' : null)); }
+
+/** 所有者が終了した領域の回収（回収実行者）。未公開で、createdAt から ttlMs を過ぎたものだけ。公開済み・期限内は拒否する。 */
+export async function reclaimStale(name, { ttlMs, now = Date.now() }) {
+  return reclaim(name, (st) => (!Number.isFinite(st.createdAt) || now - st.createdAt <= ttlMs ? 'not_expired' : null));
+}
+
+async function reclaim(name, authorize) {
+  let db; try { db = await openDb(name, { create: false }); } catch { return { ok: false, status: 'refused', code: 'missing' }; }
+  const r = await run(db, ['meta'], async (tx, abort) => {
+    const m = tx.objectStore('meta'); const st = await req(m.get('state'));
+    if (!st) return abort('no_state');
+    if (!UNPUBLISHED(st)) return abort('published'); // 公開後は作成者の削除権は失効している（INV-02）
+    const why = authorize(st); if (why) return abort(why);
+    st.lifecycle = 'reclaiming'; st.reclaimingAt = Date.now(); await req(m.put(st)); return true;
+  });
+  db.close();
+  if (!r.ok) return { ok: false, status: 'refused', code: r.code };
+  const d = await deleteDb(name);
+  return { ok: d.status === 'deleted', status: d.status, code: d.status === 'deleted' ? null : 'deletion_' + d.status };
+}

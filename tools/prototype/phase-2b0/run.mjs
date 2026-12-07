@@ -16,7 +16,7 @@ const ROOT = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
 const OUT = path.join(ROOT, 'tools/prototype/phase-2b0/results');
 const MIME = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const outName = (process.argv.find((a) => a.startsWith('--out=')) ?? '--out=chromium-2b0c.json').slice(6); // 前工程の chromium.json は保持し、今回の結果は別ファイルに書く
+const outName = (process.argv.find((a) => a.startsWith('--out=')) ?? '--out=chromium-2b0d.json').slice(6); // 前工程の chromium.json は保持し、今回の結果は別ファイルに書く
 
 export class Unverified extends Error {}
 export const assert = (c, m) => { if (!c) throw new Error('assertion failed: ' + m); };
@@ -46,10 +46,11 @@ function serve(dir, port, headers = {}) {
 }
 
 /** Phase 2B-0C で実行しない試験（理由つき）。結果は not_run として残し、成功に数えない。前工程の結果は chromium.json に保持。 */
+const NA = (why) => ({ status: 'not_applicable', why });
 const DEFERRED = {
-  V1: 'M2 保留（2B-0C 指示 4 章。M2 の印を旧版領域に置く試験は実施しない）', V2: 'M2 保留', V4: 'M2 保留', F2: 'M2 保留',
-  C1: 'tmpfs の mount は特権操作（権限昇格・システム設定変更の禁止に抵触し得る）のため不使用。GT3 系の CDP クォータ上書きで置換',
-  G2: '前工程 G2 は互換ファイルを旧版（空の合成領域）の画面の復元へ適用しており、2B-0C 指示（R-b 実適用禁止）の範囲外。GT2 系のメモリ上検証へ置換',
+  V1: NA('方式 C への限定により対象外（M2 は保留。M2 の印を旧版領域に置く試験は実施しない）'), V2: NA('M2 保留（方式 C 限定）'), V4: NA('M2 保留（方式 C 限定）'), F2: NA('M2 保留（方式 C 限定）'),
+  C1: NA('tmpfs の mount は特権操作（禁止事項）のため不使用。GT3 系の CDP クォータ上書きで置換'),
+  G2: NA('前工程 G2 は互換ファイルを旧版の保存領域へ実適用しており、R-b 実適用禁止の範囲外。GT2 系のメモリ上検証へ置換'),
 };
 const tests = [];
 export const test = (id, items, title, fn) => tests.push({ id, items, title, fn });
@@ -57,7 +58,7 @@ const results = [];
 const waits = [];
 
 async function main() {
-  for (const f of ['./tests-browser.mjs', './tests-gates.mjs']) await import(f).then((m) => m.register({ test, assert, eq, Unverified }));
+  for (const f of ['./tests-browser.mjs', './tests-gates.mjs', './tests-2b0d.mjs']) await import(f).then((m) => m.register({ test, assert, eq, Unverified }));
   // 不明な試験名・0 件実行は失敗（黙って成功にしない）
   const unknown = only.filter((o) => !tests.some((t) => t.id.startsWith(o)));
   if (unknown.length) { console.error('unknown test id/prefix:', unknown.join(',')); process.exit(3); }
@@ -84,25 +85,25 @@ async function main() {
   globalThis.__adcWait = env.wait;
   for (const t of tests) {
     if (only.length && !only.some((o) => t.id.startsWith(o))) { results.push({ id: t.id, items: t.items, title: t.title, status: 'not_run', detail: 'filtered' }); continue; }
-    if (DEFERRED[t.id]) { results.push({ id: t.id, items: t.items, title: t.title, status: 'not_run', detail: 'deferred: ' + DEFERRED[t.id] }); console.log(`NOT_RUN    ${t.id} (${DEFERRED[t.id]})`); continue; }
+    if (DEFERRED[t.id]) { results.push({ id: t.id, items: t.items, title: t.title, status: DEFERRED[t.id].status, detail: DEFERRED[t.id].why }); console.log(`${DEFERRED[t.id].status.toUpperCase().padEnd(10)} ${t.id} (${DEFERRED[t.id].why})`); continue; }
     const t0 = Date.now(); let status = 'pass', detail;
     try { detail = (await t.fn(env)) ?? null; } catch (e) { status = e instanceof Unverified ? 'unverified' : 'fail'; detail = e.message + (status === 'fail' ? '\n' + (e.stack ?? '').split('\n').slice(1, 3).join('\n') : ''); }
     results.push({ id: t.id, items: t.items, title: t.title, status, detail, ms: Date.now() - t0 });
     console.log(`${status.toUpperCase().padEnd(10)} ${t.id} ${t.title}${status !== 'pass' ? '\n    ' + String(detail).slice(0, 400) : ''}`);
   }
   for (const c of ctxs) await c.close().catch(() => {}); await browser.close(); servers.forEach((s) => s.close()); if (legacyDir) fs.rmSync(legacyDir, { recursive: true, force: true });
-  const sum = Object.fromEntries(['pass', 'fail', 'unverified', 'not_run'].map((k) => [k, results.filter((r) => r.status === k).length]));
+  const sum = Object.fromEntries(['pass', 'fail', 'unverified', 'not_run', 'not_applicable'].map((k) => [k, results.filter((r) => r.status === k).length]));
   fs.mkdirSync(OUT, { recursive: true });
   const file = path.join(OUT, only.length ? 'partial.json' : outName);
-  if (!results.some((r) => r.status !== 'not_run')) { console.error('0 tests executed'); process.exit(3); }
+  if (!results.some((r) => r.status !== 'not_run' && r.status !== 'not_applicable')) { console.error('0 tests executed'); process.exit(3); }
   fs.writeFileSync(file, JSON.stringify({ phase: '2B-0', browser: 'chromium', version: browser.version?.(), generatedAt: new Date().toISOString(), summary: sum, waits: { count: waits.length, plannedMs: waits.reduce((a, w) => a + w.plannedMs, 0), measuredMs: waits.reduce((a, w) => a + w.measuredMs, 0), entries: waits }, results }, null, 2) + '\n');
   console.log(sum, '->', path.relative(ROOT, file));
   // B0R-09: 報告書の件数表記は測定 JSON と一致させる（不一致は終了コード 4）。全件実行時のみ検査する。
   if (!only.length) {
-    const docPath = path.join(ROOT, 'docs/v0.2/phase-2b0c-results.md'); const m = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8').match(/<!--counts:pass=(\d+) fail=(\d+) unverified=(\d+) not_run=(\d+) total=(\d+)-->/) : null;
-    const got = [sum.pass, sum.fail, sum.unverified, sum.not_run, results.length];
+    const docPath = path.join(ROOT, 'docs/v0.2/phase-2b0d-results.md'); const m = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8').match(/<!--counts:pass=(\d+) fail=(\d+) unverified=(\d+) not_run=(\d+) not_applicable=(\d+) total=(\d+)-->/) : null;
+    const got = [sum.pass, sum.fail, sum.unverified, sum.not_run, sum.not_applicable, results.length];
     if (m && JSON.stringify(m.slice(1).map(Number)) !== JSON.stringify(got)) { console.error('report counts differ from measurement JSON:', m.slice(1).join(','), 'vs', got.join(',')); process.exit(4); }
-    if (!m) console.error('note: no counts marker in docs/v0.2/phase-2b0c-results.md');
+    if (!m) console.error('note: no counts marker in docs/v0.2/phase-2b0d-results.md');
   }
   process.exit(sum.fail ? 1 : 0);
 }

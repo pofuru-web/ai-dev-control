@@ -114,7 +114,7 @@ export function register({ test, assert, eq, Unverified }) {
       const repo = window.proto.h.repo(db); const o = {};
       o.save1 = (await repo.saveDraft({ sessionId: 's1', docId: 'doc_d1', baseRevNo: 1, title: 'draft', body: 'draft body' })).ok;
       o.opKnown = (await window.proto.h.doc(repo, 'lost').then(() => repo.opResult('lost')))?.result?.docId ?? null; // 応答を捨てた想定で opId から結果確認
-      o.delNoApproval = await repo.deleteDocFull('doc_d1');
+      o.delNoApproval = await repo.deleteDocFull('doc_d1', { confirmed: await window.proto.h.conf(repo) });
       o.late = await repo.saveDraft({ sessionId: 's1', docId: 'doc_d1', baseRevNo: 1, title: 'late autosave', body: 'late' });
       o.lateNew = await repo.saveDraft({ sessionId: 's1', docId: null, title: 't', body: 'b' });
       o.drafts = (await window.proto.store.run(repo.db, ['drafts'], async (tx) => window.proto.store.req(tx.objectStore('drafts').getAll()), { mode: 'readonly' })).value.length;
@@ -123,7 +123,7 @@ export function register({ test, assert, eq, Unverified }) {
     assert(d.save1, 'draft saved'); eq(d.opKnown, 'doc_lost', 'opResult after commit'); assert(d.delNoApproval.ok, 'delete w/o approvals');
     eq(d.late.code, 'session_ended', 'late autosave after delete'); eq(d.lateNew.code, 'session_ended', 'late autosave (no docId) after delete'); eq(d.drafts, 0, 'no draft resurrected'); eq(d.problems, [], 'integrity after tombstone');
     // 承認済み文書は force なしで削除拒否
-    const g = await p1.evaluate(async (db) => { const repo = window.proto.h.repo(db); await repo.load(); await window.proto.h.doc(repo, 'ap'); await repo.approve({ docId: 'doc_ap', revNo: 1, opId: 'apx' }); return [(await repo.deleteDocFull('doc_ap')).code, (await repo.verifyAll()).length]; }, db);
+    const g = await p1.evaluate(async (db) => { const repo = window.proto.h.repo(db); await repo.load(); await window.proto.h.doc(repo, 'ap'); await repo.approve({ docId: 'doc_ap', revNo: 1, opId: 'apx' }); return [(await repo.deleteDocFull('doc_ap', { confirmed: await window.proto.h.conf(repo) })).code, (await repo.verifyAll()).length]; }, db);
     eq(g, ['has_approvals', 0], 'approved doc not deleted by default');
     const ep = await p1.evaluate(async (db) => { const repo = window.proto.h.repo(db); const { store } = window.proto; await store.run(repo.db, ['meta'], async (tx) => { const st = await store.req(tx.objectStore('meta').get('state')); st.epoch += 1; await store.req(tx.objectStore('meta').put(st)); }); return (await repo.putEntity('agents', { id: 'a9', name: 'x' })).code; }, db);
     eq(ep, 'stale_epoch', 'old epoch rejected');
@@ -133,7 +133,7 @@ export function register({ test, assert, eq, Unverified }) {
     const { h } = window.proto; await h.mk(db); const repo = h.repo(db);
     const a = await h.doc(repo, 'b1', { body: 'あ\r\nい' }); await h.doc(repo, 'b2', { links: [{ kind: 'responds_to', targetDocId: a.value.docId, targetRevNo: 1 }] });
     await repo.approve({ docId: a.value.docId, revNo: 1, opId: 'bap' }); await repo.reviseDoc({ docId: a.value.docId, expectedLatestRevNo: 1, title: 't2', body: 'v2', opId: 'brv' });
-    await h.doc(repo, 'b3'); await repo.deleteDocFull('doc_b3'); await repo.saveDraft({ sessionId: 'sd', docId: 'doc_b1', baseRevNo: 2, title: 'd', body: 'd' });
+    await h.doc(repo, 'b3'); await repo.deleteDocFull('doc_b3', { confirmed: await window.proto.h.conf(repo) }); await repo.saveDraft({ sessionId: 'sd', docId: 'doc_b1', baseRevNo: 2, title: 'd', body: 'd' });
     return true;
   }, db);
 
@@ -433,7 +433,7 @@ export function register({ test, assert, eq, Unverified }) {
         const { h, backup } = window.proto; await h.mk(db); const repo = h.repo(db); const t0 = performance.now();
         for (let i = 0; i < n; i++) { const x = await h.doc(repo, 'z' + i, { body: String(i).repeat(1) + 'あ'.repeat(size / 3 | 0) + i }); if (!x.ok) return { err: x.code }; if (i % 7 === 0) await repo.approve({ docId: x.value.docId, revNo: 1, opId: 'za' + i }); }
         const t1 = performance.now(); const ex = await backup.exportBackup(repo.db); const t2 = performance.now(); const v = await backup.validateBackup(ex.text); const t3 = performance.now();
-        const fr = await backup.restoreIntoFresh(db + '_r', ex.text); const t4 = performance.now();
+        const fr = await backup.restoreIntoFresh(db + '_r', ex.text, { budgetBytes: Infinity }); /* 規模の計測用に予算を明示的に無制限にする */ const t4 = performance.now();
         return { docs: n, bytes: ex.text.length, valid: v.ok, restored: fr.ok, seedMs: Math.round(t1 - t0), exportMs: Math.round(t2 - t1), validateMs: Math.round(t3 - t2), restoreMs: Math.round(t4 - t3) };
       }, { db, n, size }); assert(r.valid && r.restored, label + ' ' + JSON.stringify(r)); out.push({ label, ...r });
     }

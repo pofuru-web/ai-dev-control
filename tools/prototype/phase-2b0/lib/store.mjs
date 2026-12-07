@@ -16,6 +16,15 @@ const KEYPATHS = { meta: 'key', projects: 'id', agents: 'id', tasks: 'id', workS
 
 export const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 export const uuid = () => crypto.randomUUID();
+/** 採番・世代の共通規則（INV-05）。すべての加算は advance() を通す。
+ *  安全整数の上限（Number.MAX_SAFE_INTEGER）を超える値はコミットしない。上限に達した番号は「枯渇」とし、暗黙のリセット・巻き戻し・循環はしない。
+ *  枯渇後の復旧は本試作の対象外（docs/v0.2/storage-invariants.md の枯渇方針）。BigInt 化など保存形式の変更は別承認。 */
+export const MAX_SEQ = Number.MAX_SAFE_INTEGER;
+export const isSeq = (n) => Number.isSafeInteger(n) && n >= 0;
+export const canAdvance = (n) => isSeq(n) && n < MAX_SEQ;
+export const advance = (n) => { if (!canAdvance(n)) throw Object.assign(new Error('sequence_exhausted'), { code: 'sequence_exhausted' }); return n + 1; };
+/** 正の安全整数（版番号など）。API 入力の検査用。 */
+export const isPosInt = (n) => Number.isSafeInteger(n) && n >= 1;
 export const INITIAL_STATE = () => ({ key: 'state', epoch: 1, managedRevision: 0, changeSeq: 0, draftSeq: 0, writable: true, schemaVersion: 3, lease: null, restore: null, migration: null });
 
 /** create=true のとき、この呼び出しが DB を「作成した」場合だけ createdBy に creatorToken を刻む（作成権＝所有権）。
@@ -35,13 +44,16 @@ export function openDb(name, { create = true, creatorToken = null, onCreated = n
       r.transaction.objectStore('approvals').createIndex('byDocRev', ['docId', 'revNo']);
       r.transaction.objectStore('links').createIndex('byTarget', ['targetDocId', 'targetRevNo']);
       r.transaction.objectStore('drafts').createIndex('byDoc', 'docId');
-      r.transaction.objectStore('meta').put({ ...INITIAL_STATE(), ...(creatorToken ? { createdBy: creatorToken } : {}) });
+      // 隔離領域（creatorToken あり）は 'creating' で生まれ、公開（ready）されるまで一般の保存処理から使えない（INV-01）。
+      r.transaction.objectStore('meta').put({ ...INITIAL_STATE(), ...(creatorToken ? { createdBy: creatorToken, lifecycle: 'creating', createdAt: Date.now() } : {}) });
     };
     r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); res(r.result); }; // 他タブの削除・更新を妨げない
     r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked'));
   });
 }
-export const deleteDb = (name) => new Promise((res, rej) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = () => res(); r.onerror = () => rej(r.error); r.onblocked = () => res(); });
+/** DB の物理削除。結果を 3 種に区別する: deleted（完了）/ blocked（他の接続が閉じるまで保留。削除は未完了）/ error。
+ *  blocked を成功として扱わない。呼び出し側は、削除前に論理的な隔離（lifecycle）を済ませておくこと（物理削除は別 DB の状態と原子的ではない）。 */
+export const deleteDb = (name) => new Promise((res) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = () => res({ status: 'deleted' }); r.onerror = () => res({ status: 'error', error: r.error?.name ?? 'error' }); r.onblocked = () => res({ status: 'blocked' }); });
 
 /** トランザクションの実行。fn は (tx, st) を受け取る非同期関数（中で待ってよいのは IDB のリクエストのみ）。結果は oncomplete の後に解決する。 */
 export function run(db, stores, fn, { mode = 'readwrite' } = {}) {
@@ -66,15 +78,19 @@ const leaseLive = (st, now) => !!st.lease && now <= st.lease.expiresAt;
 /** 書き込み前の共通検査。null なら通過、文字列なら拒否の理由コード。
  *  不変条件: 時刻はトランザクションの中（状態を読んだ後）で評価する。トランザクションの待機中に期限が切れた場合に古い時刻で通さないため。
  *  now は関数（時計）を渡す。失効した復元リース・フラグは、書き込みトランザクション内でここが回収する（コミットされた場合のみ永続化）。 */
-export function guard(st, ctx, { draft = false, noEpoch = false, now = Date.now } = {}) {
+export function guard(st, ctx, { draft = false, noEpoch = false, now = Date.now, seqs = null } = {}) {
   const t = typeof now === 'function' ? now() : now; now = t;
   if (st.restore && !leaseLive(st, now)) { st.restore = null; st.lease = null; }
+  // 公開前・回収対象の隔離領域は、下書きを含むすべての一般書き込みから拒否する（INV-01。この検査を移動・省略しないこと）。
+  if (st.lifecycle && st.lifecycle !== 'ready') return 'not_published';
   if (!noEpoch && (!ctx || st.epoch !== ctx.epoch)) return 'stale_epoch'; // ctx 未読込（load 前）も拒否
   if (!draft && !st.writable) return 'not_writable';
   if (!draft && st.restore && leaseLive(st, now)) return 'restore_in_progress';
+  // 加算する番号が上限に達していれば、書き込み前に拒否する（INV-05）。
+  if ((seqs ?? [draft ? 'draftSeq' : 'changeSeq']).some((k) => !canAdvance(st[k]))) return 'sequence_exhausted';
   return null;
 }
-const bump = (st, { data = true, draft = false } = {}) => { if (data) st.changeSeq += 1; if (draft) st.draftSeq += 1; return st; };
+const bump = (st, { data = true, draft = false } = {}) => { if (data) st.changeSeq = advance(st.changeSeq); if (draft) st.draftSeq = advance(st.draftSeq); return st; };
 
 export class Repo {
   constructor(db, { clock = () => Date.now() } = {}) { this.db = db; this.clock = clock; this.ctx = null; }
@@ -83,12 +99,25 @@ export class Repo {
 
   // ---- 管理データ（v0.1 の 4 エンティティ）。managedRevision（全体の楽観的排他）と epoch を検査する
   async putEntity(kind, obj) {
+    if (!MANAGED.includes(kind) || !obj || typeof obj.id !== 'string' || !obj.id) return { ok: false, code: 'bad_input' };
     return this.#managed([kind, 'documents', 'tasks', 'projects', 'agents', 'workSessions'], async (tx, _st, abort) => {
-      // 参照整合性は書き込みと同じトランザクションで検査する（IndexedDB に外部キーは無い）
-      if (kind === 'tasks' && !(await req(os(tx, 'projects').get(obj.projectId)))) return abort('project_missing');
+      // 参照整合性は書き込みと同じトランザクションで検査する（IndexedDB に外部キーは無い。事後検査には頼らない。INV-04）。
+      const get = (s, id) => (typeof id === 'string' ? req(os(tx, s).get(id)) : Promise.resolve(undefined));
+      if (kind === 'tasks') {
+        if (!(await get('projects', obj.projectId))) return abort('project_missing');
+        const prev = await get('tasks', obj.id);
+        if (prev && prev.projectId !== obj.projectId) {
+          // 所属変更は、そのタスクを参照する文書・WorkSession が無い場合に限る（参照先の自動移動・履歴の書き換えはしない）
+          if ((await req(os(tx, 'documents').getAll())).some((d) => d.taskId === obj.id && !d.deletedAt)) return abort('task_move_referenced_by_documents');
+          if ((await req(os(tx, 'workSessions').getAll())).some((w) => w.taskId === obj.id)) return abort('task_move_referenced_by_worksessions');
+        }
+      }
       if (kind === 'workSessions') {
-        if (!(await req(os(tx, 'projects').get(obj.projectId))) || !(await req(os(tx, 'agents').get(obj.agentId)))) return abort('reference_missing');
-        if (obj.taskId && !(await req(os(tx, 'tasks').get(obj.taskId)))) return abort('reference_missing');
+        if (!(await get('projects', obj.projectId)) || !(await get('agents', obj.agentId))) return abort('reference_missing');
+        if (obj.taskId) {
+          const t = await get('tasks', obj.taskId); if (!t) return abort('reference_missing');
+          if (t.projectId !== obj.projectId) return abort('task_project_mismatch'); // 所属の食い違う WorkSession を作らない
+        }
       }
       await req(os(tx, kind).put(obj)); return obj.id;
     });
@@ -110,10 +139,10 @@ export class Repo {
   }
   async #managed(stores, fn) {
     const r = await run(this.db, [...new Set([...stores, 'meta', 'events'])], async (tx, abort) => {
-      const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock }); if (g) return abort(g);
+      const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: ['changeSeq', 'managedRevision'] }); if (g) return abort(g);
       if (st.managedRevision !== this.ctx.managedRevision) return abort('stale_managed_revision');
       const v = await fn(tx, st, abort); if (v === undefined) return undefined;
-      st.managedRevision += 1; bump(st); await putState(tx, st);
+      st.managedRevision = advance(st.managedRevision); bump(st); await putState(tx, st);
       return { value: v, managedRevision: st.managedRevision };
     });
     if (r.ok && r.value) this.ctx.managedRevision = r.value.managedRevision;
@@ -148,6 +177,7 @@ export class Repo {
       const seq = st.changeSeq + 1;
       if (!(await this.#checkLinks(tx, links, seq, abort))) return undefined;
       const c = (await req(os(tx, 'counters').get('docSeq:' + projectId))) ?? { key: 'docSeq:' + projectId, value: 1 };
+      if (!canAdvance(c.value)) return abort('sequence_exhausted'); // 文書番号も上限を超えて加算しない
       const docNo = c.value; await req(os(tx, 'counters').put({ key: c.key, value: docNo + 1 }));
       const header = { id: docId, projectId, taskId, docNo, type: docType, title, currentRevisionNo: 1, authorAgentId, sensitive: false, status: 'active' };
       await req(os(tx, 'documents').add(header));
@@ -160,6 +190,7 @@ export class Repo {
     });
   }
   async reviseDoc({ docId, expectedLatestRevNo, title, body, git = null, links = [], opId }) {
+    if (!canAdvance(expectedLatestRevNo) || expectedLatestRevNo < 1 || typeof opId !== 'string' || !opId) return { ok: false, code: 'bad_input' }; // NaN・小数・負数・上限は書き込み前に拒否
     const cur = (await run(this.db, ['documents', 'revisions'], async (tx) => ({ d: await req(os(tx, 'documents').get(docId)), r: await req(os(tx, 'revisions').get([docId, expectedLatestRevNo])) }), { mode: 'readonly' })).value;
     if (!cur?.d || !cur.r) return { ok: false, code: 'doc_or_base_missing' };
     const revNo = expectedLatestRevNo + 1;
@@ -185,6 +216,7 @@ export class Repo {
   }
   /** 承認・取り消し。ハッシュは先に別トランザクションで読んで再計算し、書き込みトランザクションで「版が存在し contentHash が同じ」を再確認する。 */
   async #approvalOp(kind, { docId, revNo, approvalId, opId }) {
+    if (!isPosInt(revNo) || typeof opId !== 'string' || !opId) return { ok: false, code: 'bad_input' };
     const pre = (await run(this.db, ['revisions'], async (tx) => req(os(tx, 'revisions').get([docId, revNo])), { mode: 'readonly' })).value;
     if (!pre) return { ok: false, code: 'revision_missing' };
     const { contentHash, hashVersion, createdSeq, opId: _o, ...fields } = pre; void _o; void createdSeq;
@@ -238,24 +270,28 @@ export class Repo {
   /** 文書の完全削除（例外操作）。既定で拒否するもの: ①承認がある文書（force で解除）②他の文書の版からリンクで参照されている文書（allowReferenced で解除）。
    *  墓標には、削除した各版の {revNo, hashVersion, contentHash, createdSeq} と参照元を残す（本文は消す。再ハッシュはできないので墓標との照合になる）。
    *  承認イベント・採番は残し、対象の下書きセッションを同じトランザクションで終了する。 */
-  async deleteDocFull(docId, { force = false, allowReferenced = false, confirmedSeq = null } = {}) {
+  async deleteDocFull(docId, { force = false, confirmed = null, allowReferenced = false } = {}) {
+    // 破壊操作は確認番号（epoch・changeSeq・draftSeq の 3 つ）を省略できない。確認後に別タブが保存・下書き更新していれば拒否する（M04）。
+    if (!confirmed || !isSeq(confirmed.epoch) || !isSeq(confirmed.changeSeq) || !isSeq(confirmed.draftSeq)) return { ok: false, code: 'confirmation_required' };
+    // 被参照版の完全削除（墓標による参照保全）は仕様が未確定のため、試作では常に拒否する（M03）。allowReferenced は受け付けない。
+    if (allowReferenced) return { ok: false, code: 'allow_referenced_unsupported' };
     return run(this.db, ['meta', 'documents', 'revisions', 'links', 'approvals', 'drafts', 'endedDrafts', 'events'], async (tx, abort) => {
-      const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock }); if (g) return abort(g);
-      if (confirmedSeq !== null && st.changeSeq !== confirmedSeq) return abort('changed_since_confirmation');
+      const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: ['changeSeq', 'draftSeq'] }); if (g) return abort(g);
+      if (st.epoch !== confirmed.epoch || st.changeSeq !== confirmed.changeSeq || st.draftSeq !== confirmed.draftSeq) return abort('changed_since_confirmation');
       const d = await req(os(tx, 'documents').get(docId)); if (!d || d.deletedAt) return abort('doc_missing');
       const aps = await req(os(tx, 'approvals').index('byDocRev').getAll(IDBKeyRange.bound([docId, 0], [docId, 1e9])));
       if (aps.length && !force) return abort('has_approvals');
       const allLinks = await req(os(tx, 'links').getAll());
       const docs = new Map((await req(os(tx, 'documents').getAll())).map((x) => [x.id, x]));
       const referencedBy = allLinks.filter((l) => l.targetDocId === docId && l.docId !== docId && docs.get(l.docId) && !docs.get(l.docId).deletedAt).map((l) => ({ docId: l.docId, revNo: l.revNo, targetRevNo: l.targetRevNo }));
-      if (referencedBy.length && !allowReferenced) return abort('referenced_by_links');
+      if (referencedBy.length) return abort('referenced_by_links');
       const revs = (await req(os(tx, 'revisions').getAll())).filter((r) => r.docId === docId).sort((a, b) => a.revNo - b.revNo);
       const tombstone = { revisions: revs.map((r) => ({ revNo: r.revNo, hashVersion: r.hashVersion, contentHash: r.contentHash, createdSeq: r.createdSeq })), referencedBy };
       for (const r of revs) await req(os(tx, 'revisions').delete([r.docId, r.revNo]));
       for (const l of allLinks.filter((x) => x.docId === docId)) await req(os(tx, 'links').delete(l.id));
       for (const dr of await req(os(tx, 'drafts').index('byDoc').getAll(docId))) { await req(os(tx, 'drafts').delete(dr.id)); await req(os(tx, 'endedDrafts').put({ id: dr.id })); }
       await req(os(tx, 'documents').put({ id: docId, projectId: d.projectId, docNo: d.docNo, type: d.type, deletedAt: new Date(this.clock()).toISOString(), tombstone }));
-      const seq = st.changeSeq + 1;
+      const seq = advance(st.changeSeq);
       await req(os(tx, 'events').add({ id: 'ev_del_' + docId, createdSeq: seq, kind: 'doc.delete', entityId: docId }));
       bump(st, { draft: true }); await putState(tx, st); return { revisionsDeleted: revs.length };
     });
@@ -302,7 +338,13 @@ export async function verifySnapshot(all) {
   const proj = ids('projects'), task = new Map((all.tasks ?? []).map((t) => [t.id, t])), agent = ids('agents');
   const docs = new Map((all.documents ?? []).map((d) => [d.id, d]));
   for (const t of all.tasks ?? []) if (!proj.has(t.projectId)) P('task_project_missing', t.id);
-  for (const w of all.workSessions ?? []) if (!proj.has(w.projectId) || !agent.has(w.agentId) || (w.taskId && !task.has(w.taskId))) P('worksession_ref', w.id);
+  for (const w of all.workSessions ?? []) {
+    if (!proj.has(w.projectId) || !agent.has(w.agentId) || (w.taskId && !task.has(w.taskId))) P('worksession_ref', w.id);
+    else if (w.taskId && task.get(w.taskId).projectId !== w.projectId) P('worksession_task_mismatch', w.id); // H03: 所属の食い違う WorkSession
+  }
+  // 番号類は安全整数の範囲内（INV-05）。範囲外の値は、復元で次の加算が不正確になるため意味上の不正として拒否する。
+  for (const [st, f] of [['revisions', 'createdSeq'], ['approvals', 'createdSeq'], ['links', 'createdSeq'], ['events', 'createdSeq'], ['opResults', 'createdSeq'], ['drafts', 'updatedSeq'], ['counters', 'value']]) for (const r of all[st] ?? []) if (!isSeq(r[f])) P('seq_invalid', st + ':' + (r.id ?? r.key ?? r.opId ?? r.docId));
+  for (const d of all.documents ?? []) if (!isPosInt(d.docNo)) P('seq_invalid', 'documents:' + d.id);
   const revByDoc = new Map();
   for (const r of all.revisions ?? []) { if (!revByDoc.has(r.docId)) revByDoc.set(r.docId, []); revByDoc.get(r.docId).push(r); }
   for (const d of docs.values()) {
@@ -322,11 +364,13 @@ export async function verifySnapshot(all) {
     // 削除済みの対象は墓標の版情報で検査する（本文は無いが、版番号と作成連番は残っている）
     const ts = t.deletedAt ? t.tombstone?.revisions?.find((x) => x.revNo === l.targetRevNo)?.createdSeq : seqByRev.get(l.targetDocId + '#' + l.targetRevNo);
     if (ts === undefined) P('link_target_rev_missing', l.id); else if (!(ts < l.createdSeq)) P('link_not_older', l.id);
+    { const own = seqByRev.get(l.docId + '#' + l.revNo); if (own === undefined || own !== l.createdSeq) P('link_seq_mismatch', l.id); } // リンクは版の一部。版と同じ作成連番でなければならない
     if (t.deletedAt && !(t.tombstone?.referencedBy ?? []).some((x) => x.docId === l.docId && x.revNo === l.revNo)) P('tombstone_missing_reference', l.id);
     const k = l.docId + '#' + l.revNo; if (!linksBySrc.has(k)) linksBySrc.set(k, []); linksBySrc.get(k).push({ kind: l.kind, targetDocId: l.targetDocId, targetRevNo: l.targetRevNo });
   }
   for (const r of all.revisions ?? []) {
     if (!docs.has(r.docId)) { P('revision_orphan', r.docId + '#' + r.revNo); continue; }
+    { const d = docs.get(r.docId); if (!d.deletedAt && (r.projectId !== d.projectId || (r.taskId ?? null) !== (d.taskId ?? null) || r.revNo > d.currentRevisionNo)) P('revision_doc_mismatch', r.docId + '#' + r.revNo); }
     const { contentHash, hashVersion, createdSeq, opId, ...f } = r; void hashVersion; void createdSeq; void opId;
     try { if ((await hashRevision({ ...f, links: linksBySrc.get(r.docId + '#' + r.revNo) ?? [] })) !== contentHash) P('hash_mismatch', r.docId + '#' + r.revNo); } catch { P('hash_uncomputable', r.docId + '#' + r.revNo); }
   }
@@ -337,8 +381,8 @@ export async function verifySnapshot(all) {
     for (const p of foldApprovals(evs).problems) P('approval_' + p.code, p.id);
     const [docId] = k.split('#'); const d = docs.get(docId);
     if (!d) { for (const a of evs) P('approval_orphan', a.id); continue; }
-    if (!d.deletedAt) { for (const a of evs) if (revHash.get(k) !== a.contentHash) P('approval_hash_mismatch', a.id); }
-    else { const tr = d.tombstone?.revisions?.find((x) => x.revNo === Number(k.split('#')[1])); for (const a of evs) if (!tr || tr.contentHash !== a.contentHash) P('approval_tombstone_mismatch', a.id); }
+    if (!d.deletedAt) { for (const a of evs) { if (revHash.get(k) !== a.contentHash) P('approval_hash_mismatch', a.id); if (!(a.createdSeq > (seqByRev.get(k) ?? Infinity))) P('approval_before_revision', a.id); } }
+    else { const tr = d.tombstone?.revisions?.find((x) => x.revNo === Number(k.split('#')[1])); for (const a of evs) { if (!tr || tr.contentHash !== a.contentHash) P('approval_tombstone_mismatch', a.id); else if (!(a.createdSeq > tr.createdSeq)) P('approval_before_revision', a.id); } }
   }
   const maxNo = new Map(); for (const d of docs.values()) maxNo.set(d.projectId, Math.max(maxNo.get(d.projectId) ?? 0, d.docNo));
   const ctr = new Map((all.counters ?? []).map((c) => [c.key, c.value]));

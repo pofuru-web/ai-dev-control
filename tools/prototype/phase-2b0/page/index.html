@@ -17,6 +17,8 @@ const h = {
     return true;
   },
   repo: (n) => repos[n],
+  /** 破壊操作の確認番号（現在の epoch・changeSeq・draftSeq）を取得する。 */
+  async conf(repo) { const s = await repo.state(); return { epoch: s.epoch, changeSeq: s.changeSeq, draftSeq: s.draftSeq }; },
   doc: (repo, opId, extra = {}) => repo.createDoc({ projectId: 'p1', taskId: 't1', docType: 'instruction', title: 'T ' + opId, body: 'B ' + opId, opId, ...extra }),
 };
 // 旧版の実パーサ（run.mjs が一時変換して配信。メモリ上の検証専用）。無ければ null

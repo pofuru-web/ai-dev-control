@@ -106,19 +106,20 @@ export function register({ test, assert, eq, Unverified }) {
   const prep2 = async (env) => { const c = await env.ctx(); const p = await env.page(c); await p.evaluate(SETUP + SNAP + ';0'); return { c, p }; };
   const redigestFn = `window.__redig = async (text, mut) => { const lines = text.split('\\n'); lines.pop(); const footer = JSON.parse(lines.pop()); const L = mut(lines); const b = L.join('\\n') + '\\n'; footer.sha256 = await window.proto.canon.sha256Hex(b); return b + JSON.stringify(footer) + '\\n'; };`;
 
-  test('GT2a', [9], 'Gate2/B0R-03: 他文書から参照される文書の完全削除は既定で拒否され全ストア不変。許可した場合は墓標に参照元が残り整合', async (env) => {
+  test('GT2a', [9], 'Gate2/B0R-03・2B-0D CR-M03: 他文書から参照される文書の完全削除は常に拒否され全ストア不変（allowReferenced は未確定仕様のため試作では受け付けない）。参照されない文書の削除は墓標が残り整合', async (env) => {
     const { p } = await prep2(env); const db = env.uniq();
     const r = await p.evaluate(async (db) => {
       const { h, backup } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {};
       const a = await h.doc(repo, 'ra'); await h.doc(repo, 'rb', { links: [{ kind: 'responds_to', targetDocId: a.value.docId, targetRevNo: 1 }] });
-      const before = await window.__snap(db); o.refused = (await repo.deleteDocFull(a.value.docId)).code; o.refusedForce = (await repo.deleteDocFull(a.value.docId, { force: true })).code; o.unchanged = (await window.__snap(db)) === before;
-      o.allowed = (await repo.deleteDocFull(a.value.docId, { allowReferenced: true })).ok; o.problems = (await repo.verifyAll()).map((x) => x.code);
-      const doc = JSON.parse(await window.__snap(db)).documents.find((d) => d.id === a.value.docId); o.tombstone = doc.tombstone; o.rt = (await backup.validateBackup((await backup.exportBackup(repo.db)).text)).ok;
+      const before = await window.__snap(db); o.refused = (await repo.deleteDocFull(a.value.docId, { confirmed: await window.proto.h.conf(repo) })).code; o.refusedForce = (await repo.deleteDocFull(a.value.docId, { confirmed: await window.proto.h.conf(repo), force: true })).code; o.unchanged = (await window.__snap(db)) === before;
+      o.allowed = (await repo.deleteDocFull(a.value.docId, { confirmed: await window.proto.h.conf(repo), allowReferenced: true })).code; o.stillUnchanged = (await window.__snap(db)) === before; // 2B-0D: 許可しても削除されない
+      const free = await h.doc(repo, 'rfree'); o.freeDel = (await repo.deleteDocFull(free.value.docId, { confirmed: await window.proto.h.conf(repo) })).ok; o.problems = (await repo.verifyAll()).map((x) => x.code);
+      const doc = JSON.parse(await window.__snap(db)).documents.find((d) => d.id === free.value.docId); o.tombstone = doc.tombstone; o.rt = (await backup.validateBackup((await backup.exportBackup(repo.db)).text)).ok;
       return o;
     }, db);
     eq([r.refused, r.refusedForce, r.unchanged], ['referenced_by_links', 'referenced_by_links', true], 'referenced delete refused, nothing changed (force does not bypass references)');
-    eq([r.allowed, r.problems, r.rt], [true, [], true], 'explicitly allowed deletion stays consistent and round-trips');
-    assert(r.tombstone.referencedBy.length === 1 && r.tombstone.revisions[0].revNo === 1 && /^[0-9a-f]{64}$/.test(r.tombstone.revisions[0].contentHash) && r.tombstone.revisions[0].createdSeq > 0, 'tombstone keeps revNo/hash/createdSeq/references: ' + JSON.stringify(r.tombstone));
+    eq([r.allowed, r.stillUnchanged, r.freeDel, r.problems, r.rt], ['allow_referenced_unsupported', true, true, [], true], 'allowReferenced is refused and changes nothing; an unreferenced deletion stays consistent and round-trips');
+    assert(r.tombstone.referencedBy.length === 0 && r.tombstone.revisions[0].revNo === 1 && /^[0-9a-f]{64}$/.test(r.tombstone.revisions[0].contentHash) && r.tombstone.revisions[0].createdSeq > 0, 'tombstone keeps revNo/hash/createdSeq/references: ' + JSON.stringify(r.tombstone));
   });
 
   test('GT2b', [9], 'Gate2/B0R-04: 不正な墓標・リンク・承認イベントを含むバックアップは、ダイジェストが整合していても拒否（意味上の整合性検査。ハッシュ一致とは別）', async (env) => {
@@ -126,7 +127,7 @@ export function register({ test, assert, eq, Unverified }) {
     const r = await p.evaluate(async (db) => {
       const { h, backup } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {};
       const a = await h.doc(repo, 'ta'); await h.doc(repo, 'tb', { links: [{ kind: 'related', targetDocId: a.value.docId, targetRevNo: 1 }] }); const c = await h.doc(repo, 'tc');
-      await repo.approve({ docId: c.value.docId, revNo: 1, opId: 'tap' }); await repo.deleteDocFull(c.value.docId, { force: true });
+      await repo.approve({ docId: c.value.docId, revNo: 1, opId: 'tap' }); await repo.deleteDocFull(c.value.docId, { confirmed: await window.proto.h.conf(repo), force: true });
       const text = (await backup.exportBackup(repo.db)).text; o.baseOk = (await backup.validateBackup(text)).ok;
       const edit = (store, pred, fn) => (L) => { const i = L.findIndex((l) => l.includes(`"store":"${store}"`) && pred(JSON.parse(l).value)); const rec = JSON.parse(L[i]); fn(rec.value); L[i] = JSON.stringify(rec); return L; };
       const cases = {
@@ -150,7 +151,7 @@ export function register({ test, assert, eq, Unverified }) {
       const { h, backup, store } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {};
       const a = await h.doc(repo, 'ca'); await h.doc(repo, 'cb', { links: [{ kind: 'responds_to', targetDocId: a.value.docId, targetRevNo: 1 }] }); const c = await h.doc(repo, 'cc');
       await repo.approve({ docId: a.value.docId, revNo: 1, opId: 'cap' }); await repo.reviseDoc({ docId: a.value.docId, expectedLatestRevNo: 1, title: 'v2', body: 'v2', opId: 'crv' });
-      await repo.saveDraft({ sessionId: 'cd', docId: a.value.docId, baseRevNo: 2, title: 'd', body: 'd' }); await repo.deleteDocFull(c.value.docId);
+      await repo.saveDraft({ sessionId: 'cd', docId: a.value.docId, baseRevNo: 2, title: 'd', body: 'd' }); await repo.deleteDocFull(c.value.docId, { confirmed: await window.proto.h.conf(repo) });
       const ex = await backup.exportBackup(repo.db); o.restoredFresh = (await backup.restoreIntoFresh(iso, ex.text)).ok;
       const d2 = await store.openDb(iso, { create: false }); const norm = async (d) => { const x = await store.run(d, backup.PORTABLE, async (tx) => { const m = {}; for (const n of backup.PORTABLE) m[n] = JSON.stringify((await store.req(tx.objectStore(n).getAll())).sort((u, v) => (JSON.stringify(u) < JSON.stringify(v) ? -1 : 1))); return m; }, { mode: 'readonly' }); return x.value; };
       const A = await norm(repo.db), B = await norm(d2); o.diffStores = backup.PORTABLE.filter((n) => A[n] !== B[n]); d2.close();
@@ -222,7 +223,7 @@ export function register({ test, assert, eq, Unverified }) {
       const stale = new window.proto.store.Repo(repo.db); await stale.load();
       const text = (await backup.exportBackup(repo.db)).text; const v = await backup.validateBackup(text); const s1 = await repo.state(); const L = await backup.acquireRestoreLease(repo, 'g', { ttlMs: 60000 });
       await backup.applyRestore(repo, v, { token: L.value.token, confirmed: { epoch: s1.epoch, changeSeq: s1.changeSeq, draftSeq: s1.draftSeq } });
-      const before = await window.__snap(db); o.staleNew = (await h.doc(stale, 'o2')).code; o.staleDraft = (await stale.saveDraft({ sessionId: 'x', title: 't', body: 'b' })).code; o.staleDelete = (await stale.deleteDocFull('doc_o1')).code;
+      const before = await window.__snap(db); o.staleNew = (await h.doc(stale, 'o2')).code; o.staleDraft = (await stale.saveDraft({ sessionId: 'x', title: 't', body: 'b' })).code; o.staleDelete = (await stale.deleteDocFull('doc_o1', { confirmed: await h.conf(stale) })).code;
       o.staleReplay = (await h.doc(stale, 'o1', { body: 'same' })).value?.replayed === true; // 記録済み操作の再照会は読み取りのみ
       o.staleUnchanged = (await window.__snap(db)) === before; return o;
     }, db);

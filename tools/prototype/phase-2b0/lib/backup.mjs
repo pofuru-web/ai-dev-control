@@ -204,7 +204,7 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     for (const [key, value] of merged) await req(tx.objectStore('counters').put({ key, value }));
     st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq;
     st.epoch = advance(st.epoch); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
-    await req(m.put(st)); await req(tx.objectStore('events').put({ id: 'evrestore/' + st.epoch, createdSeq: st.changeSeq, kind: 'restore', entityId: null }));
+    await req(m.put(st)); await req(tx.objectStore('events').put({ id: 'evrestore/' + st.epoch + '/' + st.changeSeq, createdSeq: st.changeSeq, kind: 'restore', entityId: null })); /* 復元ファイル内の同種の行を上書きしないよう、epoch と changeSeq の組で一意にする */
     await req(tx.objectStore('ghSnapshots').clear()); // 古い GitHub キャッシュは復元後の状態と一致しないため無効化する（成功時のみ。失敗・取消はトランザクションごと破棄）
     // 取消が成立する最後の境界: ここ（最後の書き込み要求の発行後・コミット前）で確認する。これ以後の取消はコミット済みの結果を巻き戻さない。
     if (!syncHook(hooks.beforeCommit, abort)) return undefined; if (signal?.aborted) return abort('cancelled');

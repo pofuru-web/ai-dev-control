@@ -17,7 +17,7 @@ export function register({ test, assert, eq }) {
   const prep = async (env) => { const c = await env.ctx(); const p = await env.page(c); await p.evaluate(SETUP + HELP + ';0'); return { c, p }; };
 
   // ===================== DR2-H01: 復元取消時の部分コミット =====================
-  test('EH01a', [6], '2B-0E DR2-H01: トランザクション内で外部の非同期処理を待たせても部分コミットを ok:true で返さない（Codex 反例の再現条件）。run() は早期コミットを検出して報告する', async (env) => {
+  test('EH01a', [6], '2B-0E DR2-H01: 報告された反例の操作順（待機フック→読み取り完了→取消）を applyRestore に与えても部分コミットを ok:true で返さない（非同期フックは書き込み前に拒否）。run() 単体では、早期コミットを人工的に作り、検出と報告を確認する', async (env) => {
     const { p } = await prep(env); const db = env.uniq();
     const r = await p.evaluate(async (db) => {
       const { backup, store } = window.proto; const text = await window.__mkBackup(db); const o = {};
@@ -57,7 +57,7 @@ export function register({ test, assert, eq }) {
       name = await mk(); c = await window.__ctxFor(name);
       out.abnormal = await settle(name, c, await backup.applyRestore(c.repo, v, { token: c.token, confirmed: c.conf, hooks: { afterPuts: () => { throw Object.assign(new Error('boom'), { code: 'boom' }); } } }));
       // リース失効との競合: 待機中に取消と失効が両方起きる。どちらが先でも、コミットされず不変
-      name = await mk(); c = await window.__ctxFor(name); ac = new AbortController(); let now = 0; c.repo.clock = () => now; const L2 = await backup.acquireRestoreLease(c.repo, 'x', { ttlMs: 1 }).catch(() => null); void L2;
+      name = await mk(); c = await window.__ctxFor(name); ac = new AbortController(); let now = 0; c.repo.clock = () => now; 
       const b2 = window.__blocker(); const held2 = b2.hold(c.repo.db); await b2.startedP; const q2 = backup.applyRestore(c.repo, v, { token: c.token, confirmed: c.conf, signal: ac.signal }); await new Promise((res) => setTimeout(res, 0)); now = 10 ** 13; ac.abort(); b2.release(); await held2;
       out.leaseRace = await settle(name, c, await q2);
       // 通常保存との競合: 復元（取消済み）が待ち行列にあるところへ管理データの保存が続く。復元はコミットされず、保存は復元中の拒否または成功のどちらでも整合
@@ -213,15 +213,15 @@ export function register({ test, assert, eq }) {
       o.statuses = rs.map((x) => x.status); o.lifecycle = (await store.run(held, ['meta'], async (tx) => store.req(tx.objectStore('meta').get('state')), { mode: 'readonly' })).value.lifecycle;
       let settled = false; const succ = backup.restoreIntoFresh(name, text).then((x) => { settled = true; return x; }); await new Promise((res) => setTimeout(res, 100)); o.successorPendingWhileBlocked = !settled; // 削除が保留の間、同名の後継は作られない
       held.close(); const s = await T(succ, 5000, 'successor'); o.successor = s.ok; const st = await window.__lifecycle(name); o.successorState = st.lifecycle; o.successorIsNew = st.createdBy !== oldToken;
-      o.lateOwner = (await backup.reclaimOwned(name, oldToken)).code; o.lateStale = (await backup.reclaimStale(name, { ttlMs: 0, now: Date.now() + 99999 })).code; o.survives = await window.__exists(name);
+      o.lateOwner = (await backup.reclaimOwned(name, oldToken)).code; o.lateStale = (await backup.reclaimStale(name, { ttlMs: 0, now: Date.now() + 99999 })).code; o.survives = await window.__exists(name); o.badTtl = [(await backup.reclaimStale(name, {})).code, (await backup.reclaimStale(name, { ttlMs: NaN })).code, (await backup.reclaimStale(name, { ttlMs: 0, now: NaN })).code];
       // リース gen
       const repo = await window.__openRepo(name); const gens = []; let L = await backup.acquireRestoreLease(repo, 'a', { ttlMs: 60000 }); gens.push(L.value.gen); await backup.releaseRestoreLease(repo, L.value.token);
       L = await backup.acquireRestoreLease(repo, 'b', { ttlMs: 60000 }); gens.push(L.value.gen); const s0 = await repo.state();
       await backup.applyRestore(repo, text, { token: L.value.token, confirmed: { epoch: s0.epoch, changeSeq: s0.changeSeq, draftSeq: s0.draftSeq } }); await repo.load(); L = await backup.acquireRestoreLease(repo, 'c', { ttlMs: 60000 }); gens.push(L.value.gen); o.gens = gens; return o;
     }, { db, name });
-    assert(r.statuses.every((x) => x === 'blocked' || x === 'refused'), 'concurrent reclaims are blocked, never reported as deleted: ' + JSON.stringify(r.statuses));
+    assert(r.statuses.every((x) => x === 'blocked') && r.statuses.length === 3, 'concurrent reclaims are blocked, never reported as deleted: ' + JSON.stringify(r.statuses));
     eq([r.lifecycle, r.successorPendingWhileBlocked, r.successor, r.successorState, r.successorIsNew], ['reclaiming', true, true, 'ready', true], JSON.stringify(r));
-    assert(['not_owner', 'published'].includes(r.lateOwner) && r.lateStale === 'published' && r.survives === true, 'a delayed old-owner reclaim and a stale reclaim are refused and cannot touch the successor: ' + JSON.stringify([r.lateOwner, r.lateStale, r.survives]));
+    eq(r.badTtl, ['invalid_ttl', 'invalid_ttl', 'invalid_ttl'], 'reclaimStale rejects missing/NaN ttl and now (no bypass)'); assert(['not_owner', 'published'].includes(r.lateOwner) && r.lateStale === 'published' && r.survives === true, 'a delayed old-owner reclaim and a stale reclaim are refused and cannot touch the successor: ' + JSON.stringify([r.lateOwner, r.lateStale, r.survives]));
     assert(r.gens[0] < r.gens[1] && r.gens[1] < r.gens[2], 'lease gen is strictly increasing across release and restore: ' + JSON.stringify(r.gens));
   });
 
@@ -254,7 +254,7 @@ export function register({ test, assert, eq }) {
         else if (op === 8) { // 取消つき復元: 取消成立 → 全ストア不変（P-11）、コミットと戻り値の一致（P-12）
           const text = (await backup.exportBackup(repo.db)).text; const v = await backup.validateBackup(text); const c = await window.__ctxFor(db); const ac = new AbortController(); const at = ['midWrite', 'beforeCommit', 'beforeStart'][rnd(3)]; if (at === 'beforeStart') ac.abort();
           const hooks = at === 'midWrite' ? { afterPuts: () => ac.abort() } : at === 'beforeCommit' ? { beforeCommit: () => ac.abort() } : {}; const res = await backup.applyRestore(c.repo, v, { token: c.token, confirmed: c.conf, signal: ac.signal, hooks });
-          const after = await window.__snapAll(db); const adv = after.meta[0].epoch !== c.epoch0; if (res.ok !== adv) bad.push({ step: i, why: 'result/state mismatch' }); if (!res.ok && window.__sameAll(c.snap0, after).length) bad.push({ step: i, why: 'cancelled restore changed stores' });
+          const after = await window.__snapAll(db); const adv = after.meta[0].epoch !== c.epoch0; if (res.ok !== adv) bad.push({ step: i, why: 'result/state mismatch' }); if (!res.ok && window.__sameAll(c.snap0, after).length) bad.push({ step: i, why: 'cancelled restore changed stores' }); if (!res.ok && res.code !== 'cancelled') bad.push({ step: i, why: 'unexpected failure ' + res.code });
           await backup.releaseRestoreLease(c.repo, c.token); await repo.load(); note = 'restore_cancel_' + at; }
         else if (op === 9) { const text = (await backup.exportBackup(repo.db)).text; const c = await window.__ctxFor(db); const res = await backup.applyRestore(c.repo, text, { token: c.token, confirmed: c.conf }); if (!res.ok) bad.push({ step: i, why: 'restore failed ' + res.code }); await repo.load(); note = 'restore'; }
         else { // 取消つき隔離復元: 取消が成立したら公開されない（P-13）。キャッシュ（P-15）

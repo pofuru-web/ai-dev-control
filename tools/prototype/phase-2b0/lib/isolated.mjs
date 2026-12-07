@@ -25,7 +25,9 @@ const UNPUBLISHED = (st) => typeof st?.createdBy === 'string' && !!st.createdBy 
 export async function reclaimOwned(name, token) { if (typeof token !== 'string' || !token) return { ok: false, status: 'refused', code: 'not_owner' }; return reclaim(name, (st) => (st.createdBy !== token ? 'not_owner' : null)); }
 
 /** 所有者が終了した領域の回収（回収実行者）。未公開で、createdAt から ttlMs を過ぎたものだけ。公開済み・期限内は拒否する。 */
-export async function reclaimStale(name, { ttlMs, now = Date.now() }) {
+export async function reclaimStale(name, { ttlMs, now = Date.now() } = {}) {
+  // 期限・時刻が有限の数でないと比較が常に偽になり、生存中の所有者の領域を回収してしまう（NaN 迂回。DR2-M02 と同型）
+  if (!Number.isFinite(ttlMs) || ttlMs < 0 || !Number.isFinite(now)) return { ok: false, status: 'refused', code: 'invalid_ttl' };
   return reclaim(name, (st) => (!Number.isFinite(st.createdAt) || now - st.createdAt <= ttlMs ? 'not_expired' : null));
 }
 
@@ -35,7 +37,7 @@ async function reclaim(name, authorize) {
   // 遅れて開いた接続は必ず閉じる。blocked は論理的には回収対象のままで、削除成功とは扱わない。
   let db; const opening = openDb(name, { create: false }); let late = false;
   try { db = await Promise.race([opening, new Promise((_, rej) => setTimeout(() => { late = true; rej(new Error('open_pending')); }, OPEN_WAIT_MS))]); }
-  catch { if (late) { opening.then((d) => d.close(), () => {}); return { ok: false, status: 'blocked', code: 'deletion_blocked' }; } return { ok: false, status: 'refused', code: 'missing' }; }
+  catch (e) { if (late) { opening.then((d) => d.close(), () => {}); return { ok: false, status: 'blocked', code: 'deletion_blocked' }; } return e?.name === 'AbortError' ? { ok: false, status: 'refused', code: 'missing' } : { ok: false, status: 'error', code: 'open_failed' }; }
   const r = await run(db, ['meta'], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state'));
     if (!st) return abort('no_state');

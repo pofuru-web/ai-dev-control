@@ -16,7 +16,7 @@
   },
   "EH02": {
    "preFixResult": "fail",
-   "classification": "semantic（区切り文字入り操作 ID の承認履歴が検証で拒否される）"
+   "classification": "失敗（理由コードは個別未確認。approval_orphan の可能性）"
   },
   "EH03": {
    "preFixResult": "fail",

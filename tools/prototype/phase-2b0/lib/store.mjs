@@ -6,6 +6,7 @@
 //  - トランザクション内で await してよいのは IndexedDB のリクエストだけ（crypto.subtle などを待つと自動コミットされる）。
 //    ハッシュは必ずトランザクションの外で先に計算する。
 //  - 「保存した」と言ってよいのは tx.oncomplete の後だけ。結果は opResults に opId で残し、下書きが消えた後でも確認できる（Q-05）。
+import { physicalOf } from './catalog.mjs';
 import { hashRevision, sha256Hex } from './canonical.mjs';
 import { foldApprovals, checkAppend } from './approval.mjs';
 
@@ -29,7 +30,12 @@ export const INITIAL_STATE = () => ({ key: 'state', leaseGen: 0, epoch: 1, manag
 
 /** create=true のとき、この呼び出しが DB を「作成した」場合だけ createdBy に creatorToken を刻む（作成権＝所有権）。
  *  同名の並行 open では upgradeneeded が走るのは 1 回だけなので、作成者は常に高々 1 人になる。 */
-export function openDb(name, { create = true, creatorToken = null, onCreated = null } = {}) {
+export async function openDb(name, opts = {}) {
+  // 論理名 → 現在の物理名（DR-H01）。隔離領域の作成（creatorToken あり）は、呼び出し側が確保した物理名をそのまま開く
+  const physical = opts.creatorToken ? name : ((await physicalOf(name)) ?? name);
+  return openPhysical(physical, opts);
+}
+export function openPhysical(name, { create = true, creatorToken = null, onCreated = null } = {}) {
   return new Promise((res, rej) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => {
@@ -53,6 +59,7 @@ export function openDb(name, { create = true, creatorToken = null, onCreated = n
 }
 /** DB の物理削除。結果を 3 種に区別する: deleted（完了）/ blocked（他の接続が閉じるまで保留。削除は未完了）/ error。
  *  blocked を成功として扱わない。呼び出し側は、削除前に論理的な隔離（lifecycle）を済ませておくこと（物理削除は別 DB の状態と原子的ではない）。 */
+/** 物理名を直接削除する低水準 API。論理名は受け付けない（呼び出しは reclaim 経由に限る） */
 export const deleteDb = (name, { waitMs = 1500 } = {}) => new Promise((res) => {
   // 先行する削除が保留中だと、後続の削除要求では onblocked が来ないことがある。無期限に待たず、期限で blocked を返す（削除要求自体は保留のまま残る）。
   let done = false; const fin = (v) => { if (!done) { done = true; clearTimeout(timer); res(v); } }; const timer = setTimeout(() => fin({ status: 'blocked' }), waitMs);

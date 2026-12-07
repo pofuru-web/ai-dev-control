@@ -257,4 +257,4 @@ export async function restoreIntoFresh(newName, input, { hooks = {}, signal = nu
 }
 /** 作成トークンが一致し、未公開の場合に限り削除する（互換 API。結果の詳細が必要なら reclaimOwned）。公開後は false。 */
 export async function deleteOwned(name, token) { return (await reclaimOwned(name, token)).status === 'deleted'; }
-export { reclaimOwned, reclaimStale } from './isolated.mjs';
+export { reclaimOwned, reclaimStale, sweepGarbage } from './isolated.mjs';

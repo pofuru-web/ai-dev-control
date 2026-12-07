@@ -7,14 +7,17 @@
 //  - 物理削除（deleteDatabase）は別 DB の状態更新と原子的ではない。そのため先に lifecycle='reclaiming' を書き込む（論理的な隔離）。
 //    以後は、物理削除が blocked でも、公開処理（verifying→ready）は失敗し、一般書き込みも拒否される。順序を入れ替えてはならない。
 //  - 所有者が途中で終了した領域は reclaimStale が、期限（createdAt からの経過）を過ぎたものだけ回収する。公開済みは回収しない。
-import { openDb, deleteDb, req, run } from './store.mjs';
+import { openPhysical, deleteDb, req, run } from './store.mjs';
+import * as catalog from './catalog.mjs';
 
 /** 隔離領域を新規作成する。この呼び出しが作成者（upgradeneeded を受けた 1 者）のときだけ token を返す。既存名は触れずに拒否する。 */
 export async function createIsolated(name) {
-  const token = crypto.randomUUID(); let created = false; let db;
-  try { db = await openDb(name, { creatorToken: token, onCreated: () => { created = true; } }); } catch (e) { return { ok: false, code: created ? 'open_failed_after_create' : 'open_failed', detail: e.message, token: created ? token : null }; }
-  if (!created) { db.close(); return { ok: false, code: 'target_exists' }; }
-  return { ok: true, db, token };
+  // 論理名と同名の通常 DB が既にあれば触れず拒否する（名前の横取りを防ぐ）。物理名は世代ごとに一意で、再利用しない（DR-H01）。
+  if ((await indexedDB.databases()).some((d) => d.name === name)) return { ok: false, code: 'target_exists' };
+  const token = crypto.randomUUID(); const physical = catalog.newPhysical(name); let created = false; let db;
+  const c = await catalog.claim(name, physical, token); if (!c.ok) return { ok: false, code: c.code };
+  try { db = await openPhysical(physical, { creatorToken: token, onCreated: () => { created = true; } }); } catch (e) { await catalog.release(name, physical); return { ok: false, code: created ? 'open_failed_after_create' : 'open_failed', detail: e.message, token: created ? token : null }; }
+  return { ok: true, db, token, physical };
 }
 
 // 隔離領域として作られ（createdBy と lifecycle がある）、かつ ready でないものだけが回収対象。lifecycle の無い通常の DB は決して対象にしない。
@@ -35,7 +38,8 @@ const OPEN_WAIT_MS = 1500;
 async function reclaim(name, authorize) {
   // 先行する削除が保留（他の接続が開いたまま）だと、後続の open も同じ待ち行列で完了しない。無期限に待たず、期限を過ぎたら blocked を返す（DR2-M05）。
   // 遅れて開いた接続は必ず閉じる。blocked は論理的には回収対象のままで、削除成功とは扱わない。
-  let db; const opening = openDb(name, { create: false }); let late = false;
+  const ent = await catalog.entryOf(name); const physical = ent?.physical ?? name; // 論理名に対応する現在の世代だけを対象にする
+  let db; const opening = openPhysical(physical, { create: false }); let late = false;
   try { db = await Promise.race([opening, new Promise((_, rej) => setTimeout(() => { late = true; rej(new Error('open_pending')); }, OPEN_WAIT_MS))]); }
   catch (e) { if (late) { opening.then((d) => d.close(), () => {}); return { ok: false, status: 'blocked', code: 'deletion_blocked' }; } return e?.name === 'AbortError' ? { ok: false, status: 'refused', code: 'missing' } : { ok: false, status: 'error', code: 'open_failed' }; }
   const r = await run(db, ['meta'], async (tx, abort) => {
@@ -47,6 +51,15 @@ async function reclaim(name, authorize) {
   });
   db.close();
   if (!r.ok) return { ok: false, status: 'refused', code: r.code };
-  const d = await deleteDb(name);
-  return { ok: d.status === 'deleted', status: d.status, code: d.status === 'deleted' ? null : 'deletion_' + d.status };
+  // 論理的な隔離（lifecycle）は永続化済み。次に論理名の対応を外す（以後、後継は同名を即座に使える）→ 旧物理名だけを削除する。
+  // 旧物理名は再利用されないので、保留中・遅延した削除要求は後継世代に到達しない。
+  await catalog.release(name, physical);
+  const d = await deleteDb(physical); if (d.status === 'deleted') await catalog.settle(physical);
+  return { ok: d.status === 'deleted', status: d.status, code: d.status === 'deleted' ? null : 'deletion_' + d.status, physical };
+}
+
+/** 削除が済んでいない旧世代の物理 DB を、再度削除する（blocked の後始末）。後継世代の物理名は garbage に入らない */
+export async function sweepGarbage() {
+  const out = []; for (const g of await catalog.garbage()) { const d = await deleteDb(g.physical); if (d.status === 'deleted') await catalog.settle(g.physical); out.push({ physical: g.physical, status: d.status }); }
+  return out;
 }

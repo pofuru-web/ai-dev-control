@@ -11,7 +11,8 @@ export const SETUP = `
       const r = await store.run(d, store.ALL_STORES, async (tx) => { const o = {}; for (const n of store.ALL_STORES) o[n] = await store.req(tx.objectStore(n).getAll()); return o; }, { mode: 'readonly' }); d.close(); return r.value; };
     window.__lifecycle = async (name) => { const { store } = window.proto; const d = await store.openDb(name, { create: false });
       const r = await store.run(d, ['meta'], async (tx) => store.req(tx.objectStore('meta').get('state')), { mode: 'readonly' }); d.close(); return r.value; };
-    window.__exists = async (name) => (await indexedDB.databases()).some((d) => d.name === name);
+    window.__exists = async (name) => { const ph = (await window.proto.catalog.physicalOf(name)) ?? name; return (await indexedDB.databases()).some((d) => d.name === ph); }; /* 論理名が現在指す物理 DB の有無（DR-H01） */
+    window.__physExists = async (ph) => (await indexedDB.databases()).some((d) => d.name === ph);
     window.__openRepo = async (name) => { const { store } = window.proto; const d = await store.openDb(name, { create: false }); const r = new store.Repo(d); await r.load(); return r; };
     window.__forge = async (text, fn) => {
       const lines = text.split('\\n'); lines.pop(); const header = JSON.parse(lines[0]); const recs = lines.slice(1, -1).map((l) => JSON.parse(l));

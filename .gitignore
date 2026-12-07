@@ -7,3 +7,8 @@ dist
 test-results
 playwright-report
 *.tsbuildinfo
+
+# 試験ランナーの一時出力（正式測定結果は results/chromium-*.json と results/pre-fix/ のみ）
+tools/prototype/phase-2b0/results/partial.json
+tools/prototype/phase-2b0/results/tmp-*.json
+tools/prototype/phase-2b0/results/pre-*.json

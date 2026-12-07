@@ -5,6 +5,7 @@ import * as store from '../lib/store.mjs';
 import * as canon from '../lib/canonical.mjs';
 import * as backup from '../lib/backup.mjs';
 import * as migrate from '../lib/migrate.mjs';
+import * as catalog from '../lib/catalog.mjs';
 const repos = {};
 const h = {
   /** 合成データの Repo を作る（project p1 / agent a1 / task t1）。 */
@@ -23,6 +24,6 @@ const h = {
 };
 // 旧版の実パーサ（run.mjs が一時変換して配信。メモリ上の検証専用）。無ければ null
 const legacy = await import('/__legacy/lib/backup.js').catch(() => null);
-window.proto = { store, canon, backup, migrate, legacy, h, ready: true };
+window.proto = { store, canon, backup, migrate, catalog, legacy, h, ready: true };
 </script>
 <body>prototype harness

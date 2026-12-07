@@ -53,7 +53,11 @@ export function openDb(name, { create = true, creatorToken = null, onCreated = n
 }
 /** DB の物理削除。結果を 3 種に区別する: deleted（完了）/ blocked（他の接続が閉じるまで保留。削除は未完了）/ error。
  *  blocked を成功として扱わない。呼び出し側は、削除前に論理的な隔離（lifecycle）を済ませておくこと（物理削除は別 DB の状態と原子的ではない）。 */
-export const deleteDb = (name) => new Promise((res) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = () => res({ status: 'deleted' }); r.onerror = () => res({ status: 'error', error: r.error?.name ?? 'error' }); r.onblocked = () => res({ status: 'blocked' }); });
+export const deleteDb = (name, { waitMs = 1500 } = {}) => new Promise((res) => {
+  // 先行する削除が保留中だと、後続の削除要求では onblocked が来ないことがある。無期限に待たず、期限で blocked を返す（削除要求自体は保留のまま残る）。
+  let done = false; const fin = (v) => { if (!done) { done = true; clearTimeout(timer); res(v); } }; const timer = setTimeout(() => fin({ status: 'blocked' }), waitMs);
+  const r = indexedDB.deleteDatabase(name); r.onsuccess = () => fin({ status: 'deleted' }); r.onerror = () => fin({ status: 'error', error: r.error?.name ?? 'error' }); r.onblocked = () => fin({ status: 'blocked' });
+});
 
 /** トランザクションの実行。fn は (tx, st) を受け取る非同期関数（中で待ってよいのは IDB のリクエストのみ）。結果は oncomplete の後に解決する。 */
 export function run(db, stores, fn, { mode = 'readwrite' } = {}) {

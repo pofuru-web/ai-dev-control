@@ -29,8 +29,13 @@ export async function reclaimStale(name, { ttlMs, now = Date.now() }) {
   return reclaim(name, (st) => (!Number.isFinite(st.createdAt) || now - st.createdAt <= ttlMs ? 'not_expired' : null));
 }
 
+const OPEN_WAIT_MS = 1500;
 async function reclaim(name, authorize) {
-  let db; try { db = await openDb(name, { create: false }); } catch { return { ok: false, status: 'refused', code: 'missing' }; }
+  // 先行する削除が保留（他の接続が開いたまま）だと、後続の open も同じ待ち行列で完了しない。無期限に待たず、期限を過ぎたら blocked を返す（DR2-M05）。
+  // 遅れて開いた接続は必ず閉じる。blocked は論理的には回収対象のままで、削除成功とは扱わない。
+  let db; const opening = openDb(name, { create: false }); let late = false;
+  try { db = await Promise.race([opening, new Promise((_, rej) => setTimeout(() => { late = true; rej(new Error('open_pending')); }, OPEN_WAIT_MS))]); }
+  catch { if (late) { opening.then((d) => d.close(), () => {}); return { ok: false, status: 'blocked', code: 'deletion_blocked' }; } return { ok: false, status: 'refused', code: 'missing' }; }
   const r = await run(db, ['meta'], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state'));
     if (!st) return abort('no_state');

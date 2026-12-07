@@ -47,7 +47,9 @@ const sizePass = async (tx, budget, signal) => {
   }
   return n;
 };
-export async function exportBackup(db, { budgetBytes = Infinity, signal = null } = {}) {
+export async function exportBackup(db, { budgetBytes, signal = null } = {}) {
+  if (budgetBytes !== undefined && !validBudget(budgetBytes)) return { ok: false, code: 'invalid_budget' };
+  if (budgetBytes === undefined) budgetBytes = Infinity; /* 既定（未指定）のみ無制限。明示した Infinity・NaN は拒否 */
   const r = await run(db, ['meta', ...PORTABLE], async (tx) => {
     const st = await req(tx.objectStore('meta').get('state')); const data = {};
     if (st.lifecycle && st.lifecycle !== 'ready') return { unpublished: true }; // 未公開の隔離領域は不完全なので出力しない
@@ -73,12 +75,12 @@ export async function exportBackup(db, { budgetBytes = Infinity, signal = null }
 /** バイト列の入力（ファイル）用。復号の「前」に UTF-8 バイト数でサイズ・予算を検査し、不正な UTF-8 は fatal 復号で拒否する。
  *  文字列長ではなくバイト数で判定する（日本語は 1 文字 3 バイト・UTF-16 では 1 単位）。取消は復号・解析の前と、行解析の区切りで確認する。 */
 const clampLimits = (l) => Object.fromEntries(Object.entries(LIMITS).map(([k, max]) => [k, Number.isFinite(l?.[k]) ? Math.min(l[k], max) : max])); // 呼び出し側は上限を厳しくできるが、緩められない（INV-08）
-export async function validateBackupBytes(bytes, limits = LIMITS, { budgetBytes = Infinity, signal = null } = {}) {
+export async function validateBackupBytes(bytes, limits = LIMITS, { budgetBytes, signal = null } = {}) {
   limits = clampLimits(limits);
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (!(bytes instanceof Uint8Array)) return fail('not_bytes');
   if (bytes.length > limits.maxBytes) return fail('too_large');
-  if (budgetBytes !== Infinity && !validBudget(budgetBytes)) return fail('invalid_budget');
+  if (budgetBytes === undefined) budgetBytes = Infinity; else if (!validBudget(budgetBytes)) return fail('invalid_budget'); /* 未指定のみ無制限 */
   if (bytes.length * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // 全体を展開する前に拒否
   if (signal?.aborted) return fail('cancelled');
   let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return fail('invalid_utf8'); }
@@ -86,11 +88,11 @@ export async function validateBackupBytes(bytes, limits = LIMITS, { budgetBytes 
 }
 
 /** 検証のみ（書き込まない）。成功すると { ok, header, data }。 */
-export async function validateBackup(text, limits = LIMITS, { signal = null, budgetBytes = Infinity } = {}) {
+export async function validateBackup(text, limits = LIMITS, { signal = null, budgetBytes } = {}) {
   limits = clampLimits(limits);
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (typeof text !== 'string') return fail('not_text');
-  if (budgetBytes !== Infinity && !validBudget(budgetBytes)) return fail('invalid_budget');
+  if (budgetBytes === undefined) budgetBytes = Infinity; else if (!validBudget(budgetBytes)) return fail('invalid_budget'); /* 未指定のみ無制限 */
   const sizeBytes = new Blob([text]).size;
   if (sizeBytes > limits.maxBytes) return fail('too_large');
   if (sizeBytes * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // UTF-8 バイト数。不正 UTF-8 の検出は、ファイルを読む境界の TextDecoder(fatal) で行う（U+FFFD は正当な利用者文字として許す）

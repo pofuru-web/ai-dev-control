@@ -21,3 +21,8 @@ Phase 2B-0C では特権操作を使わない（容量試験は CDP のクォー
 
 ## 他ブラウザ（未実施。家主の手動手順）
 Firefox・WebKit・Safari・iPhone はこのコンテナでは実行していない。`page/index.html` は静的ファイルなので、ルートを静的サーバで配信し、そのブラウザで開いて DevTools から `await proto.h.mk('x')` などを呼ぶか、`run.mjs` の試験を移植する。**結果の貼り付けは合成データのみ**。未検証のブラウザは「対応」と書かない。
+
+## Phase 2B-0D（保存基盤の不変条件）
+- 設計記録: `docs/v0.2/storage-invariants.md`。試験: `tests-2b0d.mjs`（DH01〜DH04・DM01〜DM04・DL01）。結果: `results/chromium-2b0d.json`（前工程の `chromium-2b0c.json`・`chromium.json` と `results/pre-fix/` は保持）。
+- 採用 Gate の集計: `node gate.mjs`（ランナーの成否とは別。未達なら終了コード 5）。ランナーは `pass / fail / unverified / not_run / not_applicable` を区別する。
+- 隔離 DB は `lib/isolated.mjs` のライフサイクル（creating→verifying→ready／reclaiming）で管理。復元の入口は検証済みの封印された入力のみ受理し、予算の既定は 128MiB。

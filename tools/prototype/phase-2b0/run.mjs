@@ -3,6 +3,7 @@
 // 各試験の結果は pass / fail / unverified / not_run のいずれか。予期しない例外は fail（unverified に隠さない）。
 // unverified は「その試験が必要とする条件（例: 容量制限の適用）を再現できなかった」場合に限り、試験自身が明示して返す。
 // 終了コード: fail が 1 件でもあれば 1、unverified/not_run のみなら 0 だが結果 JSON に必ず残る。
+import { evaluateGate, formatGate } from './gate.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -96,8 +97,10 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const file = path.join(OUT, only.length ? 'partial.json' : outName);
   if (!results.some((r) => r.status !== 'not_run' && r.status !== 'not_applicable')) { console.error('0 tests executed'); process.exit(3); }
-  fs.writeFileSync(file, JSON.stringify({ phase: '2B-0', browser: 'chromium', version: browser.version?.(), generatedAt: new Date().toISOString(), summary: sum, waits: { count: waits.length, plannedMs: waits.reduce((a, w) => a + w.plannedMs, 0), measuredMs: waits.reduce((a, w) => a + w.measuredMs, 0), entries: waits }, results }, null, 2) + '\n');
+  fs.writeFileSync(file, JSON.stringify({ phase: '2B-0', browser: 'chromium', version: browser.version?.(), generatedAt: new Date().toISOString(), summary: sum, adoptionGate: only.length ? null : evaluateGate(results), waits: { count: waits.length, plannedMs: waits.reduce((a, w) => a + w.plannedMs, 0), measuredMs: waits.reduce((a, w) => a + w.measuredMs, 0), entries: waits }, results }, null, 2) + '\n');
   console.log(sum, '->', path.relative(ROOT, file));
+  // CR-L01: ランナーの成否（fail の有無）と採用 Gate の達成は別。ランナーが成功でも採用 Gate が未達なら明示する。
+  if (!only.length) console.log('--- 採用 Gate（試験の実行成否とは別の集計）---\n' + formatGate(evaluateGate(results)));
   // B0R-09: 報告書の件数表記は測定 JSON と一致させる（不一致は終了コード 4）。全件実行時のみ検査する。
   if (!only.length) {
     const docPath = path.join(ROOT, 'docs/v0.2/phase-2b0d-results.md'); const m = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8').match(/<!--counts:pass=(\d+) fail=(\d+) unverified=(\d+) not_run=(\d+) not_applicable=(\d+) total=(\d+)-->/) : null;

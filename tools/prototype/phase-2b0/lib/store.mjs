@@ -44,8 +44,9 @@ export const INITIAL_STATE = () => ({ key: 'state', leaseGen: 0, epoch: 1, manag
  *  同名の並行 open では upgradeneeded が走るのは 1 回だけなので、作成者は常に高々 1 人になる。 */
 export async function openDb(name, opts = {}) {
   // 論理名 → 現在の物理名（DR-H01）。隔離領域の作成（creatorToken あり）は、呼び出し側が確保した物理名をそのまま開く
-  const physical = opts.creatorToken ? name : ((await physicalOf(name)) ?? name);
-  return openPhysical(physical, opts);
+  const mapped = opts.creatorToken ? null : await physicalOf(name);
+  // 対応表で解決した物理名は、回収済みなら再作成しない（遅れて来た開き手が退役済みの物理 DB を作り直さない）
+  return openPhysical(mapped ?? name, mapped ? { ...opts, create: false } : opts);
 }
 export function openPhysical(name, { create = true, creatorToken = null, onCreated = null } = {}) {
   return new Promise((res, rej) => {
@@ -306,6 +307,7 @@ export class Repo {
     });
   }
   async endDraft(sessionId) {
+    if (typeof sessionId !== 'string' || recordTooLarge('endedDrafts', { id: sessionId })) return { ok: false, code: 'bad_input' };
     return run(this.db, ['meta', 'drafts', 'endedDrafts'], async (tx, abort) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { draft: true, now: this.clock }); if (g) return abort(g);
       await req(os(tx, 'drafts').delete(sessionId)); await req(os(tx, 'endedDrafts').put({ id: sessionId }));
@@ -318,7 +320,8 @@ export class Repo {
   /** 文書の完全削除（例外操作）。既定で拒否するもの: ①承認がある文書（force で解除）②他の文書の版からリンクで参照されている文書（allowReferenced で解除）。
    *  墓標には、削除した各版の {revNo, hashVersion, contentHash, createdSeq} と参照元を残す（本文は消す。再ハッシュはできないので墓標との照合になる）。
    *  承認イベント・採番は残し、対象の下書きセッションを同じトランザクションで終了する。 */
-  async deleteDocFull(docId, { force = false, confirmed = null, allowReferenced = false } = {}) {
+  async deleteDocFull(docId, { force = false, confirmed: confirmed0 = null, allowReferenced = false } = {}) {
+    const confirmed = confirmed0 === null ? null : this.#freeze(confirmed0); // 確認番号も最初の非同期境界の前に確定する
     // 破壊操作は確認番号（epoch・changeSeq・draftSeq の 3 つ）を省略できない。確認後に別タブが保存・下書き更新していれば拒否する（M04）。
     if (!confirmed || !isSeq(confirmed.epoch) || !isSeq(confirmed.changeSeq) || !isSeq(confirmed.draftSeq)) return { ok: false, code: 'confirmation_required' };
     // 被参照版の完全削除（墓標による参照保全）は仕様が未確定のため、試作では常に拒否する（M03）。allowReferenced は受け付けない。

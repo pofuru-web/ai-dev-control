@@ -5,7 +5,7 @@
 //  - 復元は単一 readwrite トランザクションで「epoch・writable・リースのトークン・復元フラグ・確認時の changeSeq/draftSeq」を再検査してから置換する。
 //    確認後に他タブが保存していたら abort（古い状態を黙って上書きしない）。
 //  - 環境固有（meta の lease/restore/migration、legacyArchive）は可搬形式に含めず、復元でも保持する。
-import { req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance, MAX_RECORD_LINE_BYTES } from './store.mjs';
+import { req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance, MAX_RECORD_LINE_BYTES, freezeInput } from './store.mjs';
 import { createIsolated, reclaimOwned } from './isolated.mjs';
 import { parseStrictJson } from './strict-json.mjs';
 import { sha256Hex } from './canonical.mjs';
@@ -193,6 +193,7 @@ export function planSeqs(parsed, cur = null) {
  *  signal が中止されたらトランザクションを abort し、何も変更しない。コミット後の中止は無効（完了を取消として扱わない）。
  *  hooks.afterPuts はテスト用の注入点（置換の途中で呼ばれる）。 */
 export async function applyRestore(repo, input, { token, confirmed, signal = null, hooks = {}, budgetBytes = DEFAULT_BUDGET_BYTES, [MEASURE]: measure }) {
+  confirmed = (() => { try { return confirmed ? freezeInput(confirmed) : confirmed; } catch { return null; } })(); // 最初の非同期境界の前に確定
   if (!confirmed || !isSeq(confirmed.epoch) || !isSeq(confirmed.changeSeq) || !isSeq(confirmed.draftSeq)) return { ok: false, code: 'confirmation_required' };
   const parsed = await acceptInput(input, { budgetBytes, signal, [MEASURE]: measure }); if (!parsed.ok) return parsed;
   return run(repo.db, ['meta', 'ghSnapshots', ...PORTABLE], async (tx, abort) => {

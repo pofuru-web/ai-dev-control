@@ -5,21 +5,21 @@
 export const GATE = {
   1: { title: '安全な復元', conditions: [
     ['G1-1', '未公開 DB への一般書き込みの拒否', ['DH01a', 'DH01c', 'DH01d']],
-    ['G1-2', '公開後の旧作成者の削除権の失効', ['DH01b', 'DH01c']],
+    ['G1-2', '公開後の旧作成者の削除権の失効', ['DH01b', 'DH01c', 'DH01h']],
     ['G1-3', '後継世代の保護', ['DH01b']],
     ['G1-4', '期限切れ復元の拒否', ['GT1a', 'B2']],
     ['G1-5', '同名並行復元の安全性', ['GT1b', 'GT1c', 'DH01f']],
     ['G1-6', '取消・中断後のデータ保全', ['DH01c', 'DH01d', 'DH01e', 'DH01g', 'DM02', 'GT3c']],
   ] },
   2: { title: '文書・履歴の保全', conditions: [
-    ['G2-1', '全保存経路の参照整合性', ['DH03a', 'DH03b', 'A2', 'GT2a']],
-    ['G2-2', '検証済み復元入力の同一性', ['DH02a', 'DH02b', 'DH02d', 'GT2b']],
+    ['G2-1', '全保存経路の参照整合性', ['DH03a', 'DH03b', 'DH03c', 'A2', 'GT2a']],
+    ['G2-2', '検証済み復元入力の同一性', ['DH02a', 'DH02b', 'DH02d', 'DH02e', 'GT2b']],
     ['G2-3', '墓標・承認・固定参照の整合性', ['DM03', 'GT2b', 'A1']],
     ['G2-4', '操作 ID と世代の保全', ['GT2f', 'DM04']],
-    ['G2-5', '安全整数と採番の保全', ['DH04a', 'DH04b']],
+    ['G2-5', '安全整数と採番の保全', ['DH04a', 'DH04b', 'DH04c']],
   ] },
   3: { title: '容量・メモリ不足', conditions: [
-    ['G3-1', '全復元入口の予算検査', ['DH02c', 'GT3b']],
+    ['G3-1', '全復元入口の予算検査', ['DH02c', 'DH02e', 'GT3b']],
     ['G3-2', 'UTF-8 最大行制限', ['DM01a']],
     ['G3-3', '容量不足時の原子性', ['GT3a']],
     ['G3-4', '取消・失敗後の全ストア保全', ['DM02', 'GT3c']],
@@ -42,8 +42,8 @@ export function evaluateGate(results) {
     if (st.includes('unknown') || st.includes('fail')) return 'fail'; // 結果に無い必須試験（unknown）も失敗
     if (st.includes('unverified')) return 'unverified';
     if (st.includes('not_run')) return 'not_run';
-    if (st.every((x) => x === 'not_applicable')) return 'not_applicable';
-    return st.every((x) => x === 'pass' || x === 'not_applicable') ? 'pass' : 'fail';
+    if (st.includes('not_applicable')) return 'not_applicable'; // 必須試験が対象外なら、条件の証拠が欠けている（pass とは数えない）
+    return st.every((x) => x === 'pass') ? 'pass' : 'fail';
   };
   const gates = {};
   for (const [n, g] of Object.entries(GATE)) {

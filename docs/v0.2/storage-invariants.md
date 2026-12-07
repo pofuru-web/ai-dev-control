@@ -6,7 +6,7 @@
 
 | ID | 不変条件 | 強制箇所 | トランザクション境界 | 違反時の挙動 | 回帰試験 | 独立反証試験 |
 |---|---|---|---|---|---|---|
-| INV-01 | 隔離 DB は ready になるまで一般の保存処理から使えない（creating→verifying→ready／failed／reclaiming） | `store.mjs:guard`（lifecycle）、`backup.mjs:restoreIntoFresh`、`isolated.mjs` | データ書き込み（creating→verifying）、読み戻し、公開（verifying→ready）は別トランザクション。公開は最終状態の確定と同一トランザクション | `not_published`。export も `not_published`。公開前の領域は回収対象 | DH01a・c | DH01d（実タブ強制クローズ）、DH01g |
+| INV-01 | 隔離 DB は ready になるまで一般の保存処理から使えない（creating→verifying→ready／reclaiming。failed は予約値で未使用） | `store.mjs:guard`（lifecycle）、`backup.mjs:restoreIntoFresh`、`isolated.mjs` | データ書き込み（creating→verifying）、読み戻し、公開（verifying→ready）は別トランザクション。公開は最終状態の確定と同一トランザクション | `not_published`。export も `not_published`。公開前の領域は回収対象 | DH01a・c | DH01d（実タブ強制クローズ）、DH01g |
 | INV-02 | 削除権は作成者トークン一致かつ未公開の間のみ。公開後は作成者も削除不可。古い処理は後継世代を削除できない | `isolated.mjs:reclaim`（lifecycle と token をトランザクション内で検査し `reclaiming` を永続化してから物理削除） | 論理的な隔離（meta の書き込み）→ 物理削除（deleteDatabase）。この 2 つは原子的ではないため順序固定 | `published`／`not_owner`／`not_expired` で拒否。blocked は削除成功と扱わず `reclaiming` のまま | DH01b・e | DH01c・g |
 | INV-03 | 検証した入力と書き込む入力は同一 | `backup.mjs`: 封印（`SEALED` WeakMap＋deep-freeze）、`acceptInput`、読み戻しダイジェスト `contentDigest` | 検証（トランザクション外）→ 書き込み → 読み戻し → 公開 | `unvalidated_input`／`readback_mismatch` | DH02a | DH02b |
 | INV-04 | プロジェクト・タスク・WorkSession・文書・版・リンク・承認・墓標の参照が常に整合 | `Repo.putEntity`/`deleteEntity`/`createDoc` 等が同一トランザクション内で検査。`verifySnapshot`（保存後検査・復元検査）は補助 | 検査と書き込みは同一の readwrite トランザクション（事後検査に依存しない） | `task_move_referenced_by_*`、`task_project_mismatch` など。全ストア不変 | DH03a、A2 | DH03b（実行順序を固定した並行） |
@@ -44,7 +44,7 @@
 ```
  createIsolated ──> creating ──(データ書き込み tx)──> verifying ──(読み戻し一致・公開 tx)──> ready
                       │                                  │                                     │
-                      └──────────── 失敗/取消/終了 ───────┴──> failed / reclaiming ──> (物理削除: deleted / blocked / error)
+                      └──────────── 失敗/取消/終了 ───────┴──> reclaiming ──> (物理削除: deleted / blocked / error)
 ```
 - 作成者だけが creating→verifying→ready を進められる（`createdBy` トークンと lifecycle をトランザクション内で確認）。
 - `reclaiming` は論理的な隔離。物理削除（`deleteDatabase`）は別 DB の状態更新と原子的でないため、必ず先に書く。blocked のときも一般書き込みと公開は拒否され続け、他の接続が閉じた後に削除が完了する。
@@ -72,5 +72,5 @@
 - 上限: `Number.MAX_SAFE_INTEGER`。値は MAX に**達してよい**が、MAX を超える加算は拒否（`sequence_exhausted`）。入力値の検査（`isSeq`）と加算後の検査（`canAdvance`）の両方を行う。
 - 復元後の changeSeq／draftSeq = max(現在値, ヘッダ, 行の最大値) + 1。計算できない（上限）場合は書き込み前に拒否。番号は巻き戻さない・リセットしない・循環しない。
 - **枯渇時の復旧方針（未実装・要承認）**: 枯渇した保存領域は書き込み不能のまま（読み取りと書き出しは可能）。復旧は、書き出し→新しい保存領域（新しい番号系列）へ復元する方式を想定するが、保存形式（BigInt 化・番号系列の世代）の変更を伴うため 2B-0D の承認範囲外。
-- 操作 ID: 同一世代・同一入力の再送は記録済み結果（書き込みなし）。異なる入力・種別は `op_conflict`。旧世代の書き込みは `stale_epoch`。旧世代の結果照会は記録を返す（読み取りのみ）。復元後の照会の扱いは、現行の仕様（復元で opResults も置換）に従う。
+- 操作 ID: 同一入力・同一種別の再送は、**世代（epoch）や公開状態を問わず**記録済み結果を返す（書き込みなし。`replayed:true`）。照合は guard より前に行うため、復元後・文書削除後でも古い記録が返る。これは「世代に結び付く」ものではなく、2B-0D は現行仕様の挙動として試験している（GT2f・DM04）。異なる入力・種別は `op_conflict`、旧世代からの新規書き込みは `stale_epoch`。**仕様判断が必要**: 旧世代・削除後の再送を `stale_epoch` 等にするか（選択肢 A: 記録の世代を比較して拒否／B: 現行維持し結果に記録世代を付ける）。影響: A は復元後の再送が使えなくなる、B は呼び出し側が記録世代を見る必要がある。家主の判断待ち。
 - 破壊操作（完全削除）は確認番号 {epoch, changeSeq, draftSeq} を必須とし、確認後に保存・下書き更新があれば `changed_since_confirmation`。

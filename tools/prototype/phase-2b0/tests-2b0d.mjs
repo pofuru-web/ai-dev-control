@@ -475,13 +475,17 @@ export function register({ test, assert, eq }) {
         'revision doc mismatch': ({ recs }) => { recs.find((x) => x.store === 'revisions' && x.value.docId === 'doc_ma').value.projectId = 'elsewhere'; },
         'seq beyond header': ({ recs }) => { recs.find((x) => x.store === 'events').value.createdSeq = 9999; },
       };
-      o.cases = {}; for (const [k, f] of Object.entries(cases)) { const bad = await window.__forge(text, f); const v = await backup.validateBackup(bad); o.cases[k] = [v.ok ? 'ok' : v.code, (v.detail ?? []).map((x) => x.code).slice(0, 2)]; }
+      o.cases = {}; for (const [k, f] of Object.entries(cases)) { const bad = await window.__forge(text, f); const v = await backup.validateBackup(bad); o.cases[k] = [v.ok ? 'ok' : v.code, [...new Set((v.detail ?? []).map((x) => x.code))]]; }
       const before = await window.__snapAll(db); o.refAllow = (await repo.deleteDocFull(a.value.docId, { allowReferenced: true, force: true, confirmed: await h.conf(repo) })).code; o.refPlain = (await repo.deleteDocFull(a.value.docId, { force: true, confirmed: await h.conf(repo) })).code;
       o.refUnchanged = window.__sameAll(before, await window.__snapAll(db)).length === 0; o.problems = (await repo.verifyAll()).length; return o;
     }, db);
     eq([r.del, r.base], [true, true], 'baseline with a tombstone and approvals is valid');
-    for (const [k, [code, det]] of Object.entries(r.cases)) assert(code === 'integrity' || code === 'seq_beyond_header', `${k}: expected rejection, got ${code} ${JSON.stringify(det)}`);
+    const WANT = { 'tombstone hash': 'tombstone_invalid_revision', 'tombstone hashVersion': 'tombstone_invalid_revision', 'tombstone rev gap': 'tombstone_invalid_revision', 'tombstone seq': 'tombstone_invalid_revision', 'tombstone with live revision': 'tombstone_with_live_revisions', 'tombstone approval hash': 'approval_tombstone_mismatch', 'approval before revision': 'approval_before_revision', 'approval orphan doc': 'approval_orphan', 'revoke other revision': 'approval_revoke_unknown_ref', 'link seq mismatch': 'link_seq_mismatch', 'revision doc mismatch': 'revision_doc_mismatch', 'seq beyond header': null };
+    for (const [k, [code, det]] of Object.entries(r.cases)) { // 各ケースは、狙った検査の理由コードで拒否されること（偶然別の検査で落ちた場合は失敗）
+      if (WANT[k] === null) eq(code, 'seq_beyond_header', k); else { eq(code, 'integrity', k); assert(det.includes(WANT[k]), `${k}: expected problem ${WANT[k]}, got ${JSON.stringify(det)}`); }
+    }
     eq([r.refAllow, r.refPlain, r.refUnchanged, r.problems], ['allow_referenced_unsupported', 'referenced_by_links', true, 0], 'referenced revisions cannot be deleted (even with every override), nothing changes');
+    return r.cases;
   });
 
   // ===================== CR-M04: 操作 ID と破壊操作の確認 =====================
@@ -516,10 +520,72 @@ export function register({ test, assert, eq }) {
     const allPass = evaluateGate(mk(Object.fromEntries([...all].map((i) => [i, 'pass']))));
     eq([allPass.technicalGate, allPass.adoptionGate], ['met', 'not_met'], 'even if every required test passes, residual unverified items keep the adoption gate unmet');
     const one = (id, status) => evaluateGate(mk({ ...Object.fromEntries([...all].map((i) => [i, 'pass'])), [id]: status }));
-    for (const st of ['fail', 'unverified', 'not_run', 'not_applicable']) assert(one('DH01a', st).technicalGate === 'not_met' || st === 'not_applicable', 'a non-pass required test must not satisfy the gate: ' + st);
+    for (const st of ['fail', 'unverified', 'not_run', 'not_applicable']) eq(one('DH01a', st).technicalGate, 'not_met', 'a non-pass required test must not satisfy the gate: ' + st);
     eq(one('DH01a', 'not_run').gates[1].conditions[0].status, 'not_run', 'not_run stays not_run');
     const missing = evaluateGate(mk(Object.fromEntries([...all].filter((i) => i !== 'DH04a').map((i) => [i, 'pass']))));
     eq([missing.technicalGate, missing.gates[2].conditions.find((c) => c.id === 'G2-5').status], ['not_met', 'fail'], 'a required test that is absent from the results is a failure, not a pass');
     eq(evaluateGate([]).technicalGate, 'not_met', 'zero results never satisfy the gate');
+  });
+
+  // ===================== サブエージェントレビュー（2B-0D）への追加試験 =====================
+  test('DH01h', [6], '2B-0D レビュー対応 INV-02: 隔離領域でない通常の DB（lifecycle なし）・トークン未指定・公開済み DB は、回収・削除 API の対象にならない', async (env) => {
+    const { p } = await prep(env); const db = env.uniq();
+    const r = await p.evaluate(async (db) => {
+      const { h, backup } = window.proto; await h.mk(db); const o = {}; const before = JSON.stringify(await window.__snapAll(db));
+      o.undef = (await backup.reclaimOwned(db, undefined)).status; o.empty = (await backup.reclaimOwned(db, '')).status; o.owned = await backup.deleteOwned(db, undefined);
+      o.stale = (await backup.reclaimStale(db, { ttlMs: 0, now: Date.now() + 99999 })).code; o.exists = await window.__exists(db); o.same = JSON.stringify(await window.__snapAll(db)) === before; return o;
+    }, db);
+    eq([r.undef, r.empty, r.owned, r.stale, r.exists, r.same], ['refused', 'refused', false, 'not_isolated', true, true], JSON.stringify(r));
+  });
+
+  test('DH02e', [10], '2B-0D レビュー対応 INV-08: 呼び出し側の limits で上限を緩められない（Infinity・部分指定でも既定の上限が効く）', async (env) => {
+    const { p } = await prep(env); const db = env.uniq();
+    const r = await p.evaluate(async (db) => {
+      const { h, backup } = window.proto; await h.mk(db); const repo = h.repo(db); await h.doc(repo, 'lm', { body: 'x'.repeat(9 * 1024 * 1024) });
+      const text = (await backup.exportBackup(repo.db)).text; const enc = new TextEncoder().encode(text);
+      return { inf: (await backup.validateBackup(text, { maxBytes: Infinity, maxLine: Infinity, maxLines: Infinity })).code ?? 'ok', empty: (await backup.validateBackup(text, {})).code ?? 'ok', bytes: (await backup.validateBackupBytes(enc, { maxLine: Infinity })).code ?? 'ok', tighter: (await backup.validateBackup(text, { maxLine: 100 })).code ?? 'ok' };
+    }, db);
+    eq([r.inf, r.empty, r.bytes, r.tighter], ['line_too_large', 'line_too_large', 'line_too_large', 'line_too_large'], '8MiB max line is enforced regardless of the caller limits: ' + JSON.stringify(r));
+  });
+
+  test('DH03c', [9], '2B-0D レビュー対応 INV-04/09: deleteEntity は管理データ 4 種以外（文書・版など）を削除できない。key・連番の重複を含むバックアップは検証で拒否される', async (env) => {
+    const { p } = await prep(env); const db = env.uniq();
+    const r = await p.evaluate(async (db) => {
+      const { h, backup } = window.proto; await h.mk(db); const repo = h.repo(db); const a = await h.doc(repo, 'za'); const before = JSON.stringify(await window.__snapAll(db)); const o = {};
+      o.doc = (await repo.deleteEntity('documents', a.value.docId)).code; o.rev = (await repo.deleteEntity('revisions', 'x')).code; o.badId = (await repo.deleteEntity('tasks', 5)).code; o.same = JSON.stringify(await window.__snapAll(db)) === before;
+      const text = (await backup.exportBackup(repo.db)).text;
+      const dupSeq = await window.__forge(text, ({ recs }) => { const r1 = recs.find((x) => x.store === 'revisions').value; recs.push({ type: 'rec', store: 'revisions', value: { ...r1, revNo: 2 } }); recs.find((x) => x.store === 'documents').value.currentRevisionNo = 2; });
+      o.dupSeq = (await backup.validateBackup(dupSeq)); o.dupCodes = (o.dupSeq.detail ?? []).map((x) => x.code); o.dupSeq = o.dupSeq.code;
+      const noKey = await window.__forge(text, ({ recs }) => { delete recs.find((x) => x.store === 'projects').value.id; }); o.noKey = (await backup.validateBackup(noKey)).code; return o;
+    }, db);
+    eq([r.doc, r.rev, r.badId, r.same], ['bad_input', 'bad_input', 'bad_input', true], JSON.stringify(r));
+    eq(r.dupSeq, 'integrity', 'duplicate createdSeq rejected at validation'); assert(r.dupCodes.includes('seq_duplicate'), 'seq_duplicate expected: ' + JSON.stringify(r.dupCodes));
+    eq(r.noKey, 'integrity', 'a record without a key is rejected at validation');
+  });
+
+  test('DH04c', [9], '2B-0D レビュー対応 INV-05: epoch・managedRevision・draftSeq が上限にある状態（試験用に meta を直接設定）の拒否と、文書番号・カウンタの上限', async (env) => {
+    const { p } = await prep(env); const db = env.uniq(); const base = env.uniq();
+    const r = await p.evaluate(async ({ db, base }) => {
+      const { backup, store } = window.proto; const text = await window.__mkBackup(db); const MAX = Number.MAX_SAFE_INTEGER; const o = {};
+      const setState = async (name, f) => { const d = await store.openDb(name, { create: false }); await store.run(d, ['meta'], async (tx) => { const st = await store.req(tx.objectStore('meta').get('state')); f(st); await store.req(tx.objectStore('meta').put(st)); }); d.close(); };
+      const mkDb = async (name, f) => { await backup.restoreIntoFresh(name, text); await setState(name, f); return window.__openRepo(name); };
+      // epoch が上限: 復元は書き込み前に拒否され、全ストア不変
+      let repo = await mkDb(base + '_e', (st) => { st.epoch = MAX; }); let s0 = await repo.state(); let L = await backup.acquireRestoreLease(repo, 'o', { ttlMs: 60000 }); let snap = JSON.stringify(await window.__snapAll(base + '_e'));
+      o.epoch = (await backup.applyRestore(repo, text, { token: L.value.token, confirmed: { epoch: s0.epoch, changeSeq: s0.changeSeq, draftSeq: s0.draftSeq } })).code; o.epochSame = JSON.stringify(await window.__snapAll(base + '_e')) === snap;
+      // managedRevision が上限: 管理データの保存・移行が拒否される
+      repo = await mkDb(base + '_m', (st) => { st.managedRevision = MAX; }); await repo.load(); o.managed = (await repo.putEntity('projects', { id: 'pm', name: 'm' })).code;
+      // draftSeq が上限: 下書き・下書き終了・完全削除が拒否され、データの保存は続けられる
+      repo = await mkDb(base + '_d', (st) => { st.draftSeq = MAX; }); const dc = (id) => repo.createDoc({ projectId: 'p1', taskId: 't1', docType: 'instruction', title: 't', body: id, opId: id });
+      o.draft = (await repo.saveDraft({ sessionId: 's', title: 't', body: 'b' })).code; o.endDraft = (await repo.endDraft('s')).code; o.data = (await dc('okdata')).ok;
+      const conf = await repo.state(); o.del = (await repo.deleteDocFull('doc_okdata', { confirmed: { epoch: conf.epoch, changeSeq: conf.changeSeq, draftSeq: conf.draftSeq } })).code;
+      // 文書番号・カウンタが上限のバックアップ: カウンタ MAX は受理されるが加算で枯渇、docNo が MAX の文書は（カウンタが MAX+1 を要するため）拒否
+      const cMax = await window.__forge(text, ({ recs }) => { recs.find((x) => x.store === 'counters' && x.value.key === 'docSeq:p1').value.value = MAX; }); o.counterMax = (await backup.validateBackup(cMax)).ok;
+      const dnMax = await window.__forge(text, ({ recs }) => { recs.find((x) => x.store === 'documents').value.docNo = MAX; }); const v = await backup.validateBackup(dnMax); o.docNoMax = v.code; o.docNoCodes = (v.detail ?? []).map((x) => x.code);
+      return o;
+    }, { db, base });
+    eq([r.epoch, r.epochSame], ['sequence_exhausted', true], 'epoch at MAX: restore refused, nothing changed: ' + JSON.stringify(r));
+    eq(r.managed, 'sequence_exhausted', 'managedRevision at MAX refuses managed saves');
+    eq([r.draft, r.endDraft, r.data, r.del], ['sequence_exhausted', 'sequence_exhausted', true, 'sequence_exhausted'], 'draftSeq at MAX refuses drafts and full delete but not data saves');
+    eq([r.counterMax, r.docNoMax], [true, 'integrity'], 'counter at MAX is accepted (and exhausts on use, DH04b); a docNo at MAX is rejected: ' + JSON.stringify(r.docNoCodes));
   });
 }

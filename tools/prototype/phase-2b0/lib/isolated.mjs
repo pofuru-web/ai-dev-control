@@ -1,6 +1,6 @@
 // 隔離領域（復元先の別名 DB）のライフサイクル管理（INV-01・INV-02、docs/v0.2/storage-invariants.md）。
 // 状態: creating（作成直後）→ verifying（データ書き込み済み・読み戻し検証中）→ ready（公開）。
-//       失敗は failed（所有者が検知）または reclaiming（回収中・回収保留）。ready 以外は一般の保存処理から使えない（store.mjs の guard）。
+//       失敗・取消は reclaiming（回収中・回収保留）へ移る（failed は予約値で、現在の実装は書かない）。ready 以外は一般の保存処理から使えない（store.mjs の guard）。
 // 設計意図:
 //  - 公開（ready）は meta.lifecycle の永続的な変更で表し、その変更と最終状態の確定を同一トランザクションで行う。
 //  - 削除権は「作成者トークン一致 かつ lifecycle が ready でない」場合のみ。公開後は作成者でも削除できない（INV-02）。
@@ -17,11 +17,12 @@ export async function createIsolated(name) {
   return { ok: true, db, token };
 }
 
-const UNPUBLISHED = (st) => !st?.lifecycle || st.lifecycle !== 'ready';
+// 隔離領域として作られ（createdBy と lifecycle がある）、かつ ready でないものだけが回収対象。lifecycle の無い通常の DB は決して対象にしない。
+const UNPUBLISHED = (st) => typeof st?.createdBy === 'string' && !!st.createdBy && ['creating', 'verifying', 'failed', 'reclaiming'].includes(st.lifecycle);
 
 /** 論理的な隔離（lifecycle='reclaiming'）を永続化してから物理削除を試みる。所有者トークンが一致し、かつ未公開の場合のみ。
  *  戻り値の status: deleted / blocked（保留。論理的には回収対象のまま）/ error / refused。blocked を削除成功として扱わない。 */
-export async function reclaimOwned(name, token) { return reclaim(name, (st) => (st.createdBy !== token ? 'not_owner' : null)); }
+export async function reclaimOwned(name, token) { if (typeof token !== 'string' || !token) return { ok: false, status: 'refused', code: 'not_owner' }; return reclaim(name, (st) => (st.createdBy !== token ? 'not_owner' : null)); }
 
 /** 所有者が終了した領域の回収（回収実行者）。未公開で、createdAt から ttlMs を過ぎたものだけ。公開済み・期限内は拒否する。 */
 export async function reclaimStale(name, { ttlMs, now = Date.now() }) {
@@ -33,7 +34,7 @@ async function reclaim(name, authorize) {
   const r = await run(db, ['meta'], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state'));
     if (!st) return abort('no_state');
-    if (!UNPUBLISHED(st)) return abort('published'); // 公開後は作成者の削除権は失効している（INV-02）
+    if (!UNPUBLISHED(st)) return abort(st.lifecycle === 'ready' ? 'published' : 'not_isolated'); // 公開後は作成者の削除権が失効（INV-02）。隔離領域でない DB は対象外
     const why = authorize(st); if (why) return abort(why);
     st.lifecycle = 'reclaiming'; st.reclaimingAt = Date.now(); await req(m.put(st)); return true;
   });

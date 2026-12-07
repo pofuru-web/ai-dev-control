@@ -70,7 +70,9 @@ export async function exportBackup(db, { budgetBytes = Infinity, signal = null }
 
 /** バイト列の入力（ファイル）用。復号の「前」に UTF-8 バイト数でサイズ・予算を検査し、不正な UTF-8 は fatal 復号で拒否する。
  *  文字列長ではなくバイト数で判定する（日本語は 1 文字 3 バイト・UTF-16 では 1 単位）。取消は復号・解析の前と、行解析の区切りで確認する。 */
+const clampLimits = (l) => Object.fromEntries(Object.entries(LIMITS).map(([k, max]) => [k, Number.isFinite(l?.[k]) ? Math.min(l[k], max) : max])); // 呼び出し側は上限を厳しくできるが、緩められない（INV-08）
 export async function validateBackupBytes(bytes, limits = LIMITS, { budgetBytes = Infinity, signal = null } = {}) {
+  limits = clampLimits(limits);
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (!(bytes instanceof Uint8Array)) return fail('not_bytes');
   if (bytes.length > limits.maxBytes) return fail('too_large');
@@ -82,6 +84,7 @@ export async function validateBackupBytes(bytes, limits = LIMITS, { budgetBytes 
 
 /** 検証のみ（書き込まない）。成功すると { ok, header, data }。 */
 export async function validateBackup(text, limits = LIMITS, { signal = null, budgetBytes = Infinity } = {}) {
+  limits = clampLimits(limits);
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (typeof text !== 'string') return fail('not_text');
   const sizeBytes = new Blob([text]).size;

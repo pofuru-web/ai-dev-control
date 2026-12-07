@@ -17,7 +17,7 @@
 ## 再現手順
 ```bash
 npm ci
-PW_CHROMIUM_PATH=/path/to/chromium node tools/prototype/phase-2b0/run.mjs        # 全件（59 件）。結果は results/chromium-2b0d.json
+PW_CHROMIUM_PATH=/path/to/chromium node tools/prototype/phase-2b0/run.mjs        # 全件（63 件）。結果は results/chromium-2b0d.json
 node tools/prototype/phase-2b0/gate.mjs                                           # 採用 Gate の集計（未達なら終了コード 5）
 ```
 修正前との比較: `git worktree add --detach /tmp/prefix 19eda1e` に `tests-2b0d.mjs`・`gate.mjs`・`run.mjs`・`page/index.html` を複写し、`lib/backup.mjs` の隔離領域作成直後に `await hooks.afterCreate?.({ name: newName });` だけを追加して `run.mjs D` を実行（結果は `results/pre-fix/2b0d-before-fix.json`）。

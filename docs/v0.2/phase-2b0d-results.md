@@ -1,21 +1,21 @@
 # Phase 2B-0D 結果（保存基盤の不変条件・データ保全集中修正）
 
-<!--counts:pass=53 fail=0 unverified=0 not_run=0 not_applicable=6 total=59-->
+<!--counts:pass=57 fail=0 unverified=0 not_run=0 not_applicable=6 total=63-->
 
 測定 JSON: [`results/chromium-2b0d.json`](../../tools/prototype/phase-2b0/results/chromium-2b0d.json)（Chromium・合成データ・一時プロファイルのみ）。採用 Gate の集計は同 JSON の `adoptionGate` と `node tools/prototype/phase-2b0/gate.mjs`。
 設計記録: [storage-invariants.md](storage-invariants.md)。レビュー原票・対応表: [reviews/phase-2b-0cr-codex-review.md](reviews/phase-2b-0cr-codex-review.md)。
 
 ## 1. 件数の読み方（B0R-09 と同じ区別）
 
-- 試験 59 件: pass 53・fail 0・unverified 0・not_run 0・not_applicable 6（M2 試験 V1・V2・V4・F2、置換済みの C1・G2。理由は JSON に保持）。pass は「ランナー上の試験が通った」ことで、**採用条件の達成とは別**（§3）。
-- 内訳: 前工程から引き継いだ 38 件のうち 32 件が pass（前工程と同じ試験・同じ合格条件を、更新した API で再実行）、6 件は not_applicable（前工程は not_run と表記。今回は方式 C への限定によるものとして区別）。新規 21 件（DH01a〜g、DH02a〜d、DH03a・b、DH04a・b、DM01a・b、DM02、DM03、DM04、DL01）はすべて pass。
+- 試験 63 件: pass 57・fail 0・unverified 0・not_run 0・not_applicable 6（M2 試験 V1・V2・V4・F2、置換済みの C1・G2。理由は JSON に保持）。pass は「ランナー上の試験が通った」ことで、**採用条件の達成とは別**（§3）。
+- 内訳: 前工程から引き継いだ 38 件のうち 32 件が pass（前工程と同じ試験・同じ合格条件を、更新した API で再実行）、6 件は not_applicable（前工程は not_run と表記。今回は方式 C への限定によるものとして区別）。新規 25 件（DH01a〜h、DH02a〜e、DH03a〜c、DH04a〜c、DM01a・b、DM02、DM03、DM04、DL01。うち DH01h・DH02e・DH03c・DH04c はサブエージェントレビュー後の追加）はすべて pass。
 - 既存試験の変更（弱体化ではなく仕様追随）: ①`deleteDocFull` の確認番号必須化に伴い、呼び出しに確認番号を追加（B1 系・A1・A2・GT2a・GT2f ほか）。②GT2a は「許可すれば被参照版を削除できる」を「許可しても拒否される」に変更（CR-M03: 仕様未確定のため拒否側に倒した。意図した仕様変更で、検査項目は増やした）。③B3 は予算の既定値（128MiB）導入に伴い、規模計測のため `budgetBytes: Infinity` を明示。
 - 文字列長と UTF-8 バイト: 最大行・予算・サイズはすべて UTF-8 バイト（DM01a で境界を確認）。
 - 待機: ページ内の `setTimeout` による条件待ち（接続を閉じた後の削除完了など）は Playwright 側の待機記録（`waits`）には計上されない。
 
 ## 2. 修正前後の比較（修正前 = `19eda1e`）
 
-同じ試験を修正前のコード（`git worktree` に展開）に当てた結果: [`results/pre-fix/2b0d-before-fix.json`](../../tools/prototype/phase-2b0/results/pre-fix/2b0d-before-fix.json)（21 件中 fail 19・pass 2）。修正前のコードには、試験が使う注入点（`hooks.afterCreate`）だけを追加した（挙動は変えない）。**修正前の失敗が新 API の欠落による例外だけの場合は、元の不具合の再現として扱わない。**
+同じ試験を修正前のコード（`git worktree` に展開）に当てた結果: [`results/pre-fix/2b0d-before-fix.json`](../../tools/prototype/phase-2b0/results/pre-fix/2b0d-before-fix.json)（レビュー前の 21 件を実行: fail 19・pass 2。レビュー後に追加した 4 件は修正前に未実行）。修正前のコードには、試験が使う注入点（`hooks.afterCreate`）だけを追加した（挙動は変えない）。**修正前の失敗が新 API の欠落による例外だけの場合は、元の不具合の再現として扱わない。**
 
 | 試験 | 修正前の失敗の種類 | 内容 |
 |---|---|---|
@@ -108,4 +108,22 @@
 
 ## 8. 自己レビュー・サブエージェントレビュー
 
-（追記予定: サブエージェントによる読み取り専用の独立レビューの結果と対応。これは Codex の相互独立レビューではない。）
+同一組織内のサブエージェントによる読み取り専用の静的レビュー（Codex の相互独立レビューではない。試験は実行していない）。13 件の指摘と対応:
+
+| # | 指摘 | 対応 |
+|---|---|---|
+| 1 High | `deleteEntity` に kind の許可リストが無く、文書ヘッダを単独削除できた | 管理データ 4 種のみ許可。DH03c |
+| 2 High | `reclaimOwned(通常DB, undefined)` が lifecycle の無い通常 DB を削除できた | 隔離領域（createdBy と未公開の lifecycle）のみ対象、トークン必須。DH01h |
+| 3 Medium | 呼び出し側の `limits` で上限を緩められた | 既定の上限を超えて緩められないよう丸める。DH02e |
+| 4 Medium | 操作 ID の再送は guard・世代より前に照合され、復元後・削除後も記録を返す（文書の「世代に結び付く」は過大） | 文書を実態に修正し、選択肢 A/B を提示して**家主の判断待ち**（storage-invariants.md §6）。挙動は変更せず |
+| 5 Medium | DM03 が理由コードを検査していない | ケースごとに期待する理由コードを検査 |
+| 6 Medium | 必須試験が not_applicable でも条件が pass になり得た | 必須試験に not_applicable を含む条件は pass としない。DL01 を強化 |
+| 7 Medium | G2-5 が epoch・managedRevision・draftSeq・docNo の上限を扱っていない | DH04c を追加（epoch・managedRevision・draftSeq の上限、カウンタ・docNo の上限） |
+| 8 Medium | コミット済み JSON に `adoptionGate` が無かった | 最終実行で再生成 |
+| 9 Low | 検証を通るが書き込みで失敗する入力（重複 createdSeq、key 欠落） | `seq_duplicate`・`key_invalid` を検査に追加。DH03c |
+| 10 Low | drafts.docId・endedDrafts・events.entityId・opResults の参照、`ghSnapshots` を検査しない | **未対応**（残存。保存結果の整合性に影響する可能性は低いが、完全な参照検査ではない） |
+| 11 Low | `failed` 状態の記述が実装と不一致など | 文書・コメントを「予約値・未使用」に修正。`deleteDb`・低水準 API の公開は残存リスクとして既記載。`applyRestore` 後の `repo.ctx` 未更新も既記載 |
+| 12 Low | 回収 TTL にハートビートが無く、遅い所有者が回収され得る（安全な失敗） | 残存（実装中の課題） |
+| 13 Low | DH03b が固定待機で順序を決めている（負荷時に不安定になり得る） | 残存（順序の固定は待機に依存。実行ごとに結果は同じだった） |
+
+サブエージェントが「問題なし」とした点: 封印と非同期検証中の改変、回収と公開の直列化、予算と最大行、採番の共通関数、参照整合性の既存経路、アプリ自身の export の誤拒否は見つからず。

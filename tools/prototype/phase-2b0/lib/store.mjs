@@ -123,6 +123,7 @@ export class Repo {
     });
   }
   async deleteEntity(kind, id) {
+    if (!MANAGED.includes(kind) || typeof id !== 'string' || !id) return { ok: false, code: 'bad_input' }; // 管理データ 4 種以外（文書など）はこの経路で削除させない
     return this.#managed(['projects', 'agents', 'tasks', 'workSessions', 'documents'], async (tx, st, abort) => {
       if (kind === 'projects') {
         const docs = await req(os(tx, 'documents').index('byProject').getAll(id));
@@ -387,6 +388,8 @@ export async function verifySnapshot(all) {
   const maxNo = new Map(); for (const d of docs.values()) maxNo.set(d.projectId, Math.max(maxNo.get(d.projectId) ?? 0, d.docNo));
   const ctr = new Map((all.counters ?? []).map((c) => [c.key, c.value]));
   for (const [pid, n] of maxNo) if ((ctr.get('docSeq:' + pid) ?? 0) < n + 1) P('counter_behind', pid); // 採番は最大 docNo + 1 以上（高水位）
+  { const seen = new Set(); for (const r of all.revisions ?? []) { if (seen.has(r.createdSeq)) P('seq_duplicate', r.docId + '#' + r.revNo); seen.add(r.createdSeq); } } // 版の作成連番は一意（一意索引に合わせる）
+  for (const s of ['projects', 'agents', 'tasks', 'workSessions', 'documents', 'links', 'approvals', 'events', 'drafts']) for (const r of all[s] ?? []) if (typeof r.id !== 'string' || !r.id) P('key_invalid', s);
   const keySeen = new Set(); for (const d of all.documents ?? []) { const k = d.projectId + ':' + d.docNo; if (keySeen.has(k)) P('docNo_duplicate', d.id); keySeen.add(k); }
   return problems;
 }

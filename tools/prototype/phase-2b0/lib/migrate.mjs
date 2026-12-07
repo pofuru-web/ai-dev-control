@@ -9,6 +9,10 @@ import { req, run, guard, advance } from './store.mjs';
 import { parseStrictJson } from './strict-json.mjs';
 import { sha256Hex } from './canonical.mjs';
 
+/** 旧版ファイルの取り込み・互換ファイル出力の上限（バックアップ検証の既定予算 128MiB と同じ。超過は安全側で拒否） */
+export const MAX_LEGACY_BYTES = 128 * 1024 * 1024;
+const utf8Len = (t) => new TextEncoder().encode(t).length;
+
 const KINDS = ['projects', 'agents', 'tasks', 'workSessions'];
 /** v0.1 が受理するエンティティの許可項目（src/types の定義）。R-b の互換ファイルはこの項目だけを出力する（新側の追加項目を漏らさない）。 */
 export const LEGACY_FIELDS = {
@@ -22,6 +26,8 @@ const project = (kind, e) => Object.fromEntries(LEGACY_FIELDS[kind].filter((k) =
 /** 旧版入力の検証。重複キー拒否の厳密 JSON → app・schemaVersion（ちょうど 2。未知・欠落・文字列は拒否）→ 旧版の実パーサ（型・ID・所属・参照）。
  *  旧版の実パーサはメモリ上で呼ぶだけで、旧版の保存領域には何も書かない。パーサが無い環境では安全側（拒否）。 */
 export async function parseV01(text, { legacy = null } = {}) {
+  if (typeof text !== 'string') return { ok: false, code: 'bad_input' };
+  if (text.length > MAX_LEGACY_BYTES || utf8Len(text) > MAX_LEGACY_BYTES) return { ok: false, code: 'over_budget' };
   let j; try { j = parseStrictJson(text); } catch { return { ok: false, code: 'bad_json' }; }
   if (j?.app !== 'ai-dev-control' || typeof j.data !== 'object' || j.data === null || Array.isArray(j.data)) return { ok: false, code: 'not_v01_backup' };
   if (j.data.schemaVersion !== 2) return { ok: false, code: 'unsupported_schema_version' };
@@ -66,6 +72,7 @@ export async function importV01(repo, text, { hooks = {}, legacy = null } = {}) 
 export async function buildCompatFile(repo, { legacy = null, now = new Date(repo.clock()) } = {}) {
   const r = await run(repo.db, KINDS, async (tx) => { const o = {}; for (const k of KINDS) o[k] = (await req(tx.objectStore(k).getAll())).map((e) => project(k, e)); return o; }, { mode: 'readonly' });
   const text = JSON.stringify({ app: 'ai-dev-control', exportedAt: now.toISOString(), data: { schemaVersion: 2, ...r.value } }, null, 2);
+  if (text.length > MAX_LEGACY_BYTES || utf8Len(text) > MAX_LEGACY_BYTES) return { ok: false, code: 'over_budget' };
   if (!legacy?.parseBackup) return { ok: false, code: 'legacy_parser_unavailable' };
   const v = legacy.parseBackup(text); if (!v.ok) return { ok: false, code: 'legacy_invalid', detail: v.error };
   return { ok: true, text };

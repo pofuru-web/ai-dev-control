@@ -1,0 +1,67 @@
+{
+ "base": "b0101ec2918eacaaa0e711579925396dd25b1a72",
+ "after": "この記録の作成時点の作業ブランチ HEAD（最終報告に終了 SHA）",
+ "method": "git worktree add --detach /tmp/prefix b0101ec… に、run.mjs・gate.mjs・tests-*.mjs・page/index.html を複写して実行。lib は無修正。一時コピーへの変更: page/index.html から catalog の import を外し、tests-2b0d.mjs の __exists を物理名＝論理名にした（修正前に存在しない API への追随のみ。注入点の追加はなし）。Codex の原反証条件は未取得のため、ここの条件は追加指示書の記述から作った独立の試験であり、原反証とは異なる",
+ "tests": {
+  "EC01": {
+   "preFixResult": "fail",
+   "classification": "api_absence（catalog・sweepGarbage が修正前に無い。公開 API の範囲では後継 DB 消失を再現できなかった。機構は EC01r）",
+   "firstFailure": "page.evaluate: TypeError: Cannot read properties of undefined (reading 'physicalOf')"
+  },
+  "EC01b": {
+   "preFixResult": "fail",
+   "classification": "api_absence（catalog が修正前に無い）",
+   "firstFailure": "page.evaluate: TypeError: Cannot read properties of undefined (reading 'physicalOf')"
+  },
+  "EC01r": {
+   "preFixResult": "pass",
+   "classification": "機構の再現（IndexedDB の素の動作。修正前後で同じ結果＝同名の物理名の再利用が危険であることの独立した確認。製品コードの結果ではない）",
+   "firstFailure": ""
+  },
+  "EC02": {
+   "preFixResult": "fail",
+   "classification": "semantic（呼び出し後の変更で links が空で保存され、hash_mismatch・改訂/承認の失敗・バックアップ往復の失敗）",
+   "firstFailure": "stored content equals the frozen input and the fingerprint matches: {\"create\":true,\"saved\":[\"T0\",\"B0\"],\"links\":[],\"replay\":true,\"revise\":false,\"approve\":false,\"entity\":true,\"draft\":true,\"saved2\":[null,null,\"D0\",false],\"problems\":[\"hash_mismatch\"],\"fresh\":false,\"freshProblems\":null,\"bytes\":\"rejected:integrity\"}: expected [true,[\"T0\",\"B0\"],[[\"responds_to\",\"doc_tgt\",1]],true] got [true,[\"T0\",\"B0\"],[]"
+  },
+  "EC03": {
+   "preFixResult": "fail",
+   "classification": "semantic（区切り文字入り ID の正常な承認履歴が approval_orphan で拒否され、検証・隔離復元が失敗）",
+   "firstFailure": "round trip of composite-key candidates: {\"ent\":[true,true,true,true],\"problems\":[\"approval_orphan\",\"approval_orphan\"],\"valid\":false,\"fresh\":false,\"freshProblems\":null,\"refused\":[\"referenced\",\"referenced_by_documents\",\"referenced\",\"task_move_referenced_by_documents\"],\"unchanged\":true,\"problemsAfter\":2,\"deleteReferenced\":\"allow_referenced_unsupported\",\"race\":[true,\"link_target_missing\"],\"problemsEnd"
+  },
+  "EC04": {
+   "preFixResult": "fail",
+   "classification": "semantic（docSeq=0 を含むバックアップが counter_invalid ではなく counter_behind のみで扱われる＝系列の有効範囲の検査が無い）",
+   "firstFailure": "assertion failed: zero: counter value rejected, got [\"counter_behind\"]"
+  },
+  "EC05": {
+   "preFixResult": "fail",
+   "classification": "semantic（8MiB の ASCII 本文を保存・出力でき、検証で line_too_large となる＝正常保存から復元不能）",
+   "firstFailure": "ascii exactly 8MiB: refused before anything is written: {\"label\":\"ascii exactly 8MiB\",\"save\":\"ok\",\"export\":\"ok\",\"validate\":\"line_too_large\"}: expected [\"record_too_large\",true] got [\"ok\",null]"
+  },
+  "EC05b": {
+   "preFixResult": "pass",
+   "classification": "修正前も pass（複数の大きな文書の合計は、各行が上限内のため）",
+   "firstFailure": ""
+  },
+  "EH05": {
+   "preFixResult": "fail",
+   "classification": "semantic（NaN・Infinity・小数・巨大値等が予算検査を迂回）",
+   "firstFailure": "apply: every invalid budget is rejected: [null,\"stale_epoch\",\"over_budget\",\"over_budget\",\"over_budget\",\"over_budget\",\"over_budget\",\"over_budget\",\"stale_epoch\",\"stale_epoch\",\"stale_epoch\"]: expected [\"invalid_budget\",\"invalid_budget\",\"invalid_budget\",\"invalid_budget\",\"invalid_budget\",\"invalid_budget\",\"invalid_budget\",\"invalid_budget\",\"invalid_budget\",\"invalid_budget\",\"invalid_budget\"] got [null,\"st"
+  },
+  "PB1": {
+   "preFixResult": "fail",
+   "classification": "semantic（予算の迂回を含む。他の性質は修正前も成立）",
+   "firstFailure": "P-03/04/05/09 held for 100 seeds × 100 ops (10000 operations): expected [] got [{\"seed\":1,\"step\":9,\"prop\":\"budget bypass\",\"expected\":\"invalid_budget\",\"ops\":[4,2,1,5,4,5,0,5],\"repro\":\"ADC_PBT_SEEDS=1 node tools/prototype/phase-2b0/run.mjs PB1\"},{\"seed\":1,\"step\":11,\"prop\":\"budget bypass\",\"expected\":\"invalid_budget\",\"ops\":[1,5,4,5,0,5,5,5],\"repro\":\"ADC_PBT_SEEDS=1 node tools/prototype/phase-2b0/run.m"
+  },
+  "PB2": {
+   "preFixResult": "fail",
+   "classification": "semantic（無効な下書き基底版が保存される・復元後に旧キャッシュが残る。5 シードのみ実行）",
+   "firstFailure": "P-01/02/06〜15 held for 5 seeds × 50 ops (15 operations): expected [] got [{\"seed\":1,\"step\":2,\"prop\":\"P-08 rejected op must be rejected: P-14 invalid draft base\",\"expected\":\"rejected\",\"actual\":\"ok\",\"ops\":[\"k11\",\"k8\",\"k7\"],\"repro\":\"ADC_PBT_SEEDS=1 node tools/prototype/phase-2b0/run.mjs PB2\"},{\"seed\":2,\"step\":1,\"prop\":\"P-15 old cache cleared after restore\",\"expected\":0,\"actual\":1,\"ops\":[\"k13\",\"k14\"],"
+  },
+  "ST1": {
+   "preFixResult": "fail",
+   "classification": "api_absence（createIsolatedForTest・catalog が修正前に無い）",
+   "firstFailure": "page.evaluate: TypeError: window.proto.backup.createIsolatedForTest is not a function"
+  }
+ }
+}

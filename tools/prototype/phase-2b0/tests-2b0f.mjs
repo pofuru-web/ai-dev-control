@@ -170,6 +170,23 @@ export function register({ test, assert, eq }) {
     eq([r.tight, r.tightCreated, r.edge], ['over_budget', 0, true], 'one byte below the import budget is refused before any area is created; the exact budget works');
   });
 
+
+  test('EC01r', [6], 'DR-H01 の機構: 同じ物理名の再利用は、保留中の削除要求が後継のデータを消し得る（IndexedDB の素の動作）。世代ごとに一意な物理名なら同じ手順でも消えない（原反証との差: Codex の原手順は未取得。ここは危険の機構の独立した再現）', async (env) => {
+    const { p } = await prep(env); await p.evaluate(WAIT); const base = env.uniq();
+    const r = await p.evaluate(async ({ base }) => {
+      const openRaw = (name) => new Promise((res, rej) => { const q = indexedDB.open(name, 1); q.onupgradeneeded = () => q.result.createObjectStore('s', { keyPath: 'k' }); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+      const del = (name) => { let st = 'pending'; const q = indexedDB.deleteDatabase(name); q.onsuccess = () => { st = 'deleted'; }; return { status: () => st }; };
+      const scenario = async (nameOld, nameNew) => {
+        const held = await openRaw(nameOld); const d1 = del(nameOld); /* 旧世代の削除要求: 別接続が開いたままなので保留 */
+        const openS = openRaw(nameNew); /* 後継の作成。同じ物理名なら削除要求の後ろに並ぶ */ const d2 = del(nameOld); /* 旧世代から遅れて届く 2 つ目の削除要求 */
+        held.close(); const s = await openS; await new Promise((res, rej) => { const t = s.transaction('s', 'readwrite'); t.objectStore('s').put({ k: 'keep', v: 1 }); t.oncomplete = res; t.onerror = () => rej(t.error); }); s.close();
+        await window.__until(async () => d1.status() === 'deleted' && d2.status() === 'deleted'); const names = (await indexedDB.databases()).map((x) => x.name); return { survives: names.includes(nameNew), d1: d1.status(), d2: d2.status() };
+      };
+      const same = base + '_same'; const reuse = await scenario(same, same); const gen = await scenario(base + '_old', base + '_old~' + crypto.randomUUID()); return { reuse, gen };
+    }, { base });
+    eq([r.reuse.survives, r.gen.survives], [false, true], 'physical-name reuse loses the successor to a delayed delete request; unique generation names keep it: ' + JSON.stringify(r));
+  });
+
   // ===================== 状態遷移（許可・拒否の表）=====================
   test('ST1', [6, 9], '状態遷移: 保存領域の各状態（未作成・creating・verifying・ready・reclaiming（blocked）・削除済み・復元中・リース失効・採番枯渇）× 操作（一般保存・下書き・出力・復元・作成・回収）の許可/拒否の表。拒否された操作は全ストア不変。重大な遷移（公開済みの回収・未公開への書き込み）は拒否', async (env) => {
     const { p } = await prep(env); await p.evaluate(WAIT); const db = env.uniq(); const base = env.uniq();

@@ -5,7 +5,7 @@
 //  - 復元は単一 readwrite トランザクションで「epoch・writable・リースのトークン・復元フラグ・確認時の changeSeq/draftSeq」を再検査してから置換する。
 //    確認後に他タブが保存していたら abort（古い状態を黙って上書きしない）。
 //  - 環境固有（meta の lease/restore/migration、legacyArchive）は可搬形式に含めず、復元でも保持する。
-import { req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance, MAX_RECORD_LINE_BYTES, freezeInput, PORTABLE_STORES, portableBytes, totalLimit } from './store.mjs';
+import { req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance, MAX_RECORD_LINE_BYTES, freezeInput, valueProblem, PORTABLE_STORES, portableBytes, totalLimit } from './store.mjs';
 import { createIsolated, reclaimOwned } from './isolated.mjs';
 import * as catalog from './catalog.mjs';
 import { parseStrictJson } from './strict-json.mjs';
@@ -75,7 +75,7 @@ export async function exportBackup(db, opts = {}) {
   // 総量契約: 出力できるのは、既定の復元で戻せる大きさまで（保存側の上限 MAX_TOTAL_BYTES と同じ。超過データは読み取りだけ可能で、出力は断る）
   if (lines.reduce((n, l) => n + utf8Len(l) + 1, 0) > totalLimit()) return { ok: false, code: 'exceeds_total_limit' };
   if (lines.some((l) => lineTooLarge(l, MAX_RECORD_LINE_BYTES))) return { ok: false, code: 'record_too_large' }; // 復元できない出力を作らない（データは読み取り可能なまま。保存契約より前に作られたレコード向け）
-  const header = JSON.stringify({ type: 'header', format: 'adc-backup', formatVersion: 3, schemaVersion: 3, hashVersion: 1, stores: PORTABLE, counts, changeSeq: st.changeSeq, draftSeq: st.draftSeq });
+  const header = JSON.stringify({ type: 'header', format: 'adc-backup', formatVersion: 3, schemaVersion: 3, hashVersion: 1, stores: PORTABLE, counts, changeSeq: st.changeSeq, draftSeq: st.draftSeq, epoch: st.epoch }); // epoch は加算的な任意項目（旧ファイルには無い）。新規隔離復元が元 DB の世代より後の世代を確立するために使う
   const body = header + '\n' + lines.map((l) => l + '\n').join('');
   const digest = await sha256Hex(body); // 非同期ハッシュはトランザクション終了後
   return { ok: true, text: body + JSON.stringify({ type: 'footer', complete: true, counts, sha256: digest }) + '\n', snapshot: { epoch: st.epoch, changeSeq: st.changeSeq, draftSeq: st.draftSeq } };
@@ -135,6 +135,7 @@ export async function validateBackup(text, limits = LIMITS, opts = {}) {
   const counts = Object.fromEntries(PORTABLE.map((s) => [s, 0])); const data = Object.fromEntries(PORTABLE.map((s) => [s, []])); const seen = new Set();
   for (const r of recs) {
     if (r.type !== 'rec' || !PORTABLE.includes(r.store) || typeof r.value !== 'object' || r.value === null) return fail('bad_record');
+    { const vp = valueProblem(r.value); if (vp) return fail('unsupported_value', vp); } // 保存値の契約を復元入口でも適用する（1e999→Infinity、-0、丸められる整数は、次の出力で別の値になる。FR-H03）
     const k = r.store + '|' + keyOf(r.store, r.value); if (seen.has(k)) return fail('duplicate_primary_key', k); seen.add(k);
     counts[r.store]++; data[r.store].push(r.value);
   }
@@ -182,7 +183,8 @@ async function acceptInput(input, { budgetBytes, signal, [MEASURE]: measure }) {
     if (m.sizeBytes * MEMORY_FACTORS.import > budgetBytes) return { ok: false, code: 'over_budget' };
     // 測定用に封印された結果（F3）は、通常制約（総量・予算の上限）を検査していない。封印の「真正さ」は通常制約の充足を意味しないので、通常の入口では制約を再検査する。
     // 封印の印は WeakMap の内部記録で、呼び出し側が属性を付けても偽造できない。測定入口（MEASURE）だけが測定用の封印を受理する。
-    if (m.measure && measure !== true && (m.total > totalLimit() || m.sizeBytes > MAX_BUDGET_BYTES)) return { ok: false, code: 'measurement_seal_rejected' };
+    if (measure !== true && (m.total > totalLimit() || m.sizeBytes > MAX_BUDGET_BYTES)) // 測定用の封印だけでなく、封印した時点の上限（測定モード・縮小上限）が今と違う場合に備え、全ての封印を通常の入口で再検査する
+     return { ok: false, code: 'measurement_seal_rejected' };
     return input;
   }
   if (input instanceof Uint8Array) return validateBackupBytes(input, LIMITS, { budgetBytes, signal, [MEASURE]: measure });
@@ -228,10 +230,10 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     for (const c of curCtr) merged.set(c.key, Math.max(merged.get(c.key) ?? 0, c.value));
     for (const d of parsed.data.documents) { const k = 'docSeq:' + d.projectId; const nv = Math.max(merged.get(k) ?? 0, d.docNo + 1); if (!isSeq(nv)) return abort('sequence_exhausted'); merged.set(k, nv); }
     for (const [key, value] of merged) await req(tx.objectStore('counters').put({ key, value }));
-    for (const o of curOps) await req(tx.objectStore('opResults').put(o));
+    { const inBackup = new Map(parsed.data.opResults.map((x) => [x.opId, JSON.stringify(x)])); for (const o of curOps) await req(tx.objectStore('opResults').put(inBackup.get(o.opId) === JSON.stringify(o) ? o : { ...o, retired: true })); } // 履歴の印: 対象が復元で無くなっても整合性検査の対象外
     st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq;
     // 新しい実行世代: 現在より、またバックアップ内の記録より後（FR-H02）
-    st.epoch = advance(Math.max(st.epoch, ...parsed.data.opResults.map((r) => (isSeq(r.epoch) ? r.epoch : 0)))); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
+    st.epoch = advance(Math.max(st.epoch, isSeq(parsed.header.epoch) ? parsed.header.epoch : 0, ...parsed.data.opResults.map((r) => (isSeq(r.epoch) ? r.epoch : 0)))); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
     await req(m.put(st)); await req(tx.objectStore('events').put({ id: 'evrestore/' + st.epoch + '/' + st.changeSeq, createdSeq: st.changeSeq, kind: 'restore', entityId: null })); /* 復元ファイル内の同種の行を上書きしないよう、epoch と changeSeq の組で一意にする */
     // 復元イベントを加えた後の総量も契約内であること。超えるなら全体を巻き戻す（復元は一切反映されない。履歴の自動削除はしない）
     if ((await portableBytes(tx)) > totalLimit()) return abort('capacity_exceeded');
@@ -251,7 +253,7 @@ export async function restoreIntoFresh(newName, input, { hooks = {}, signal = nu
   if (signal?.aborted) return { ok: false, code: 'cancelled' };
   const plan = planSeqs(v); if (!plan) return { ok: false, code: 'sequence_exhausted' }; // 領域を作る前に拒否
   // 新しい隔離領域の実行世代（FR-H02）: 元の DB の世代をそのまま使わない。バックアップ内の結果が記録された最大の世代より後に確立する（旧世代の操作は再送も再実行も拒否される）。
-  const freshEpoch = v.data.opResults.reduce((m, r) => Math.max(m, isSeq(r.epoch) ? r.epoch : 0), 1) + 1;
+  const freshEpoch = v.data.opResults.reduce((m, r) => Math.max(m, isSeq(r.epoch) ? r.epoch : 0), isSeq(v.header.epoch) ? v.header.epoch : 1) + 1;
   if (!canAdvance(freshEpoch)) return { ok: false, code: 'sequence_exhausted' };
   const iso = await createIsolated(newName); if (!iso.ok) return iso;
   const { db, token } = iso;

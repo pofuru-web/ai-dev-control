@@ -81,6 +81,7 @@ export function register({ test, assert, eq }) {
       o.restorePre = (await window.__ip(repo, pre)).ok; const r2 = await window.__openRepo(db); const s = await window.__snapAll(db);
       const again = await h.doc(r2, 'op1'); o.again = again.ok ? (again.value.replayed ? 'REPLAYED' : 'EXECUTED') : again.code; o.unchanged = JSON.stringify(s) === JSON.stringify(await window.__snapAll(db));
       o.history = (await r2.opResult('op1'))?.kind ?? null; // 履歴は切り捨てない
+      o.verifyAfter = (await r2.verifyAll()).length; const ex1 = await backup.exportBackup(r2.db); o.reexport = ex1.ok && (await backup.validateBackup(ex1.text)).ok; // 履歴（対象の無い旧結果）を持つ状態も整合・出力・再検証できる（内部レビュー）
       o.restorePost = (await window.__ip(r2, post)).ok; const r3 = await window.__openRepo(db); const again2 = await h.doc(r3, 'op1'); o.again2 = again2.ok ? 'ok' : again2.code;
       o.restoreTwice = (await window.__ip(r3, post)).ok; const r4 = await window.__openRepo(db); o.again3 = (await h.doc(r4, 'op1')).code;
       repo.ctx = stale; o.oldTab = (await h.doc(repo, 'op1')).code; // 復元前に読み込んだ旧タブ
@@ -88,7 +89,7 @@ export function register({ test, assert, eq }) {
       const diff = await r4.createDoc({ projectId: 'p1', taskId: 't1', docType: 'instruction', title: 'changed', body: 'x', opId: tagged }); o.conflict = diff.code; // 同一 ID・異なる入力
       o.problems = (await r4.verifyAll()).length; void store; return o;
     }, { db });
-    eq([r.first, r.restorePre, r.again, r.unchanged, r.history], [true, true, 'stale_operation', true, 'doc.create'], '実行前のバックアップの復元後に同じ操作 ID は拒否され、履歴は保持される: ' + JSON.stringify(r));
+    eq([r.first, r.restorePre, r.again, r.unchanged, r.history], [true, true, 'stale_operation', true, 'doc.create'], '実行前のバックアップの復元後に同じ操作 ID は拒否され、履歴は保持される: ' + JSON.stringify(r)); eq([r.verifyAfter, r.reexport], [0, true], '履歴を保持した状態も整合し、再出力・再検証できる');
     eq([r.restorePost, r.again2, r.restoreTwice, r.again3, r.oldTab], [true, 'stale_operation', true, 'stale_operation', 'stale_epoch'], '実行後の復元・復元の繰り返し・旧タブでも旧操作は拒否: ' + JSON.stringify(r));
     eq([r.taggedOk, r.sameGenReplay, r.conflict, r.problems], [true, true, 'op_conflict', 0], '現在の世代の冪等な再送と、同一 ID・異なる入力の拒否は維持される');
   });
@@ -139,9 +140,11 @@ export function register({ test, assert, eq }) {
       const f = await backup.restoreIntoFresh(db + '_v', ex.text); o.restore = f.ok; const a = await window.__snapAll(db); const b = await window.__snapAll(db + '_v'); const strip = (x) => { const y = JSON.parse(JSON.stringify(x)); delete y.meta; delete y.ghSnapshots; return y; };
       const sa = strip(a), sb = strip(b); o.stores = Object.keys(sa).filter((k) => JSON.stringify(sa[k]) !== JSON.stringify(sb[k])); // 差が出たストア（全可搬ストアを比較。除外は meta・ghSnapshots のみ）
       const t = b.tasks.find((x) => x.id === 'okt'); o.exact = JSON.stringify(t.extra) === JSON.stringify(legit) && t.title === 'タイトル😀';
+      o.forgedRestore = []; const baseText = ex.text; for (const lit of ['1e999', '-0', '9007199254740993']) { const lines = baseText.split('\n'); lines.pop(); const i = lines.findIndex((l) => l.includes('"store":"tasks"')); lines[i] = lines[i].replace(/"title":"[^"]*"/, '"title":' + lit); const body = lines.slice(0, -1).join('\n') + '\n'; const text = body + JSON.stringify({ ...JSON.parse(lines.at(-1)), sha256: await window.proto.canon.sha256Hex(body) }) + '\n'; const v = await backup.validateBackup(text); o.forgedRestore.push(v.ok ? 'ok' : v.code); }
       return o;
     }, { db });
     for (const [k, v] of Object.entries(r.bad)) assert(v.every((c) => c === 'bad_input' || c === 'throw:bad_input'), '非対応の値 ' + k + ' は拒否: ' + JSON.stringify(v)); assert(r.badSame, '拒否後も全ストア不変');
+    eq(r.forgedRestore, ['unsupported_value', 'unsupported_value', 'unsupported_value'], '復元入口でも保存値の契約を適用（1e999・-0・丸められる整数を含むファイルは検証で拒否）: ' + JSON.stringify(r.forgedRestore));
     eq([r.p1, r.d1, r.dr, r.export, r.restore], [true, true, true, true, true], '正当な値は保存・出力・復元できる: ' + JSON.stringify(r)); eq(r.stores, [], '全可搬ストアが往復で同値（差のあるストア無し）'); assert(r.exact, '値は変化しない（日本語・絵文字・エスケープ・null・入れ子）');
   });
 
@@ -189,16 +192,17 @@ export function register({ test, assert, eq }) {
       const ap = await mk('ap1'); await repo.approve({ docId: ap, revNo: 1, opId: 'ap1a' }); cases.push(['approved(force)', ap, true]); cases.push(['longid', await mk(idLong)]);
       const tgt = await mk('tg1'); await repo.createDoc({ projectId: 'p1', docType: 'instruction', title: 'ref', body: 'r', links: [{ kind: 'responds_to', targetDocId: tgt, targetRevNo: 1 }], opId: 'ref1' }); cases.push(['referenced', tgt]);
       for (const [label, id, force] of cases) {
-        for (const tight of [false, true]) {
+        for (const tight of [true, false]) { // まず「総量 = 現在値」を上限にして試す（縮小する削除は成功し、増加する削除は拒否されるはず）。拒否されたら上限なしで再試行
           const B = await window.__total(db); if (tight) store.testOnly.setTotalLimit(B); const before = await window.__snapAll(db); const conf = await h.conf(repo);
           const res = await repo.deleteDocFull(id, { confirmed: conf, ...(force ? { force: true } : {}) }); const A = await window.__total(db); store.testOnly.setTotalLimit(null);
-          const o = { label, tight, B, A, code: window.__code(res) }; o.unchanged = JSON.stringify(before) === JSON.stringify(await window.__snapAll(db)); o.rule = res.ok ? (!tight || A <= B) : o.unchanged; out.push(o); if (res.ok) break;
+          const o = { label, tight, B, A, code: window.__code(res) }; o.unchanged = JSON.stringify(before) === JSON.stringify(await window.__snapAll(db)); o.rule = res.ok ? (!tight || A <= B) : o.unchanged; if (tight && res.ok) o.tightShrinkOk = A < B; out.push(o); if (res.ok) break;
         }
       }
       out.push({ label: 'problems', n: (await repo.verifyAll()).length }); return out;
     }, { db });
     for (const o of r) { if (o.label === 'problems') { eq(o.n, 0, '全ケース後も整合'); continue; } assert(o.rule, '容量契約の判定（成功なら上限内・拒否なら全ストア不変）: ' + JSON.stringify(o)); if (o.label === 'referenced') eq(o.code, 'referenced_by_links', 'S-02: 被参照版の完全削除は拒否: ' + JSON.stringify(o)); }
     assert(r.filter((o) => o.label === 'multi' && o.code === 'ok').length === 1, '複数版の削除は成功: ' + JSON.stringify(r));
+    assert(r.some((o) => o.tight && o.code === 'ok' && o.tightShrinkOk), '総量ちょうどを上限にした状態で、縮小する完全削除が成功した（上限での判定を実際に通した）: ' + JSON.stringify(r.filter((o) => o.tight)));
   });
 
   // ===================== G-G05 / F2: 復旧契約（統合シナリオ） =====================
@@ -233,13 +237,14 @@ export function register({ test, assert, eq }) {
       const nm = db + '_s'; const f = await backup.restoreIntoFresh(nm, sealed); o.fresh = window.__code(f); o.noDb = !(await indexedDB.databases()).some((d) => d.name.startsWith(nm)); o.registry = (await window.proto.catalog.physicalOf(nm)) === null;
       const before = await window.__snapAll(db); o.ip = window.__code(await window.__ip(repo, sealed)); o.ipSame = window.__sameAll(before, await window.__snapAll(db), ['lease', 'restore', 'leaseGen']).length === 0;
       o.forged = [window.__code(await backup.restoreIntoFresh(nm + 'f', { ...sealed })), window.__code(await backup.restoreIntoFresh(nm + 'g', Object.assign(structuredClone(sealed), { measure: false })))];
+      store.testOnly.measurementMode(true); const normalSealed = await backup.validateBackup(ex.text); store.testOnly.measurementMode(false); o.normalSealUnderMeasure = [normalSealed.ok, window.__code(await backup.restoreIntoFresh(nm + 'u', normalSealed))]; // 測定モード中に「通常」の検証で作った封印も、モード解除後の通常復元で再検査される（内部レビュー）
       o.measureStill = window.__code(await backup.measurement.restoreIntoFresh(nm + 'm', sealed)); // 測定入口は測定用の封印を受理する（測定機能自体は維持）
       const small = await window.__mkBackup(db + '_ok'); const okSealed = await backup.validateBackup(small); o.normalReuse = [window.__code(await backup.restoreIntoFresh(nm + 'n1', okSealed)), window.__code(await backup.restoreIntoFresh(nm + 'n2', okSealed))];
       return o;
     }, { db });
     eq([r.mExport, r.sealed, r.normalValidate, r.normalExport], ['ok', true, 'total_too_large', 'exceeds_total_limit'], '前提: 通常 API は拒否する入力を測定経路は封印できる: ' + JSON.stringify(r));
     eq([r.fresh, r.noDb, r.registry, r.ip, r.ipSame], ['measurement_seal_rejected', true, true, 'measurement_seal_rejected', true], '測定用封印は通常復元で拒否され、DB を作らず既存 DB 不変: ' + JSON.stringify(r)); eq(r.forged, ['unvalidated_input', 'unvalidated_input'], '偽造した封印は無効');
-    eq([r.measureStill, r.normalReuse], ['ok', ['ok', 'ok']], '測定入口と通常の封印の再利用は維持');
+    eq(r.normalSealUnderMeasure, [true, 'measurement_seal_rejected'], '測定モード中に作られた封印も通常復元では再検査される'); eq([r.measureStill, r.normalReuse], ['ok', ['ok', 'ok']], '測定入口と通常の封印の再利用は維持');
   });
 
   // ===================== G-G07 / F5〜F7: 追加安全性調査 =====================

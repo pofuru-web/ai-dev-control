@@ -48,6 +48,7 @@ export async function reclaimStale(name, { ttlMs, now = Date.now(), physical } =
 
 const OPEN_WAIT_MS = 1500;
 async function reclaim(name, authorize, expectPhysical, authorizeEntry) {
+  if (isInternalName(name)) return { ok: false, status: 'refused', code: 'internal_name' }; // 回収の対象は論理名。内部名では世代の照合が成り立たない（FR-H01）
   // 先行する削除が保留（他の接続が開いたまま）だと、後続の open も同じ待ち行列で完了しない。無期限に待たず、期限を過ぎたら blocked を返す（DR2-M05）。
   // 遅れて開いた接続は必ず閉じる。blocked は論理的には回収対象のままで、削除成功とは扱わない。
   const ent = await catalog.entryOf(name);

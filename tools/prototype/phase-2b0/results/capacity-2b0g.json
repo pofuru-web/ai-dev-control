@@ -1,0 +1,38 @@
+{
+ "purpose": "Phase 2B-0G 容量・性能の測定（Chromium・合成データ・一時プロファイル。2B-0F 測定と同じ条件で、安全性修正（変更前総量の再測定・値検査・世代検査）後の悪化を確認）",
+ "script": "実行したスクリプトは一時領域（リポジトリ外）。条件は 2B-0F の capacity-measurements-2b0f.json と同一（少数の大レコード 7MiB+6MiB／workSessions 33000 件の人工状態）",
+ "limits": {
+  "MAX_TOTAL_BYTES": 16777216,
+  "RESERVE_BYTES": 262144,
+  "writeLimit": 16515072
+ },
+ "results": {
+  "bigTotalMiB": 13,
+  "bigWriteMs": 99,
+  "bigScanMs": 94,
+  "bigExportMs": 309,
+  "bigHeapDeltaMiB": -68.7,
+  "bigFileMiB": 13,
+  "bigValidateMs": 811,
+  "bigRestoreMs": 690,
+  "smallTotalMiB": 15.28,
+  "smallWriteMs": 953,
+  "smallExportMs": 2504,
+  "smallExport": "ok",
+  "smallValidateMs": 931,
+  "smallRestoreMs": 6144,
+  "smallRestore": "ok"
+ },
+ "comparison2B0F": {
+  "smallWriteMs": 877,
+  "bigWriteMs": 64,
+  "note": "環境・負荷が異なるため参考比較。通常状態（総量が通常上限以下）の書き込みは走査 1 回のままで、変更前の再測定（RECHECK）は通常上限超過時のみ発生する"
+ },
+ "designIssues": [
+  "全件走査 O(総量)",
+  "トランザクション保持時間",
+  "複数タブへの影響",
+  "増分容量管理の候補とカウンタ整合性",
+  "カウンタ破損時の再計測・復元時の再構築"
+ ]
+}

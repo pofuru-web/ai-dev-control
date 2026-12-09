@@ -35,7 +35,7 @@ const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o
  *  拒否は入力の確定時（最初の非同期境界の前）に行い、検査した複製だけを保存する。 */
 export function valueProblem(x, seen = new Set()) {
   if (x === null || typeof x === 'string' || typeof x === 'boolean') return null;
-  if (typeof x === 'number') return Number.isFinite(x) && !Object.is(x, -0) ? null : 'non_finite_or_negative_zero';
+  if (typeof x === 'number') { if (!Number.isFinite(x) || Object.is(x, -0)) return 'non_finite_or_negative_zero'; return Number.isInteger(x) && !Number.isSafeInteger(x) ? 'unsafe_integer' : null; } // 安全整数を超える整数は、JSON の解析で最近接の値に丸められ得る（9007199254740993 → ...992）ので受け付けない
   if (typeof x !== 'object') return 'unsupported_type:' + typeof x;
   if (seen.has(x)) return 'circular'; seen.add(x);
   if (Array.isArray(x)) { for (let i = 0; i < x.length; i++) { if (!(i in x)) return 'sparse_array'; const p = valueProblem(x[i], seen); if (p) return p; } seen.delete(x); return null; }
@@ -44,8 +44,10 @@ export function valueProblem(x, seen = new Set()) {
   seen.delete(x); return null;
 }
 export const freezeInput = (x) => {
-  const p = valueProblem(x); if (p) throw Object.assign(new Error('bad_input: ' + p), { code: 'bad_input' }); // structuredClone は Infinity 等をそのまま通すので、複製の前に検査する
-  try { return deepFreeze(structuredClone(x)); } catch { throw Object.assign(new Error('bad_input: not cloneable'), { code: 'bad_input' }); } };
+  // 先に複製し、検査は複製に対して行う（検査後に getter 等で値が変わる検査時と使用時のずれを作らない）。structuredClone は Infinity 等をそのまま通すので、複製後に検査が必要
+  let c; try { c = structuredClone(x); } catch { throw Object.assign(new Error('bad_input: not cloneable'), { code: 'bad_input' }); }
+  const p = valueProblem(c); if (p) throw Object.assign(new Error('bad_input: ' + p), { code: 'bad_input' });
+  return deepFreeze(c); };
 
 // ---- 容量契約（DR-H05）。レコード 1 件の最大は、出力する NDJSON の 1 行（`{"type":"rec","store":...,"value":...}`）の UTF-8 バイト数で定義する。
 // 復元側の最大行と同じ値なので、「保存はできたが自分の出力を復元できない」状態を作らない。保存の前（トランザクションの外）に検査する。
@@ -88,6 +90,7 @@ export async function openDb(name, opts = {}) {
   // 内部物理名（`<論理名>~<UUID>`）は内部専用の名前空間。公開の openDb からは、現在・退役済み・回収中・過去に発行された内部名のどれも通常 DB として開く／作ることができない（FR-H01）。
   // 名前の「退役」を個別に追跡するだけでは、回収の blocked 後に旧物理名を通常 DB として作り直し、sweepGarbage に消される経路が残る。内部名は接頭辞ではなく UUID 形の末尾で判定する。
   if (isInternalName(name)) throw Object.assign(new Error('internal_name'), { name: 'InternalName' });
+  opts = { ...opts, creatorToken: undefined }; // 公開の openDb から隔離領域の作成権（createdBy）を持つ DB は作れない（作成は createIsolated 経由のみ）
   const ent = await entryOf(name);
   // 退役済みの論理名は一般の open で作り直さない（R-02）。作成できるのは正規の後継作成（createIsolated）だけ。
   if (ent && ent.physical === null) throw Object.assign(new Error('name_retired'), { name: 'NameRetired' });
@@ -454,7 +457,7 @@ export class Repo {
 const opLookup = async (tx, st, opId, kind, fp) => {
   // 世代の拘束（FR-H02。S-01）: 復元は新しい実行世代（epoch）を確立する。旧世代で記録された結果は「履歴」として残すが、現在の操作としては再送も再実行も拒否する。
   // 結果の有無に依らない: ①世代つき操作 ID（Repo.newOpId）が現在より古い、②結果が旧世代で記録されている、のいずれでも stale。過去結果の照会は読み取り専用の opResult を使う。
-  const tag = /^g(\d+)\./.exec(opId); if (tag && Number(tag[1]) < st.epoch) return { stale: true };
+  const tag = /^g(\d+)\./.exec(opId); if (tag && Number(tag[1]) !== st.epoch) return { stale: true }; // 現在より古い世代だけでなく、未来の世代の ID も受け付けない（別 DB の世代の持ち込み）
   const prev = await req(os(tx, 'opResults').get(opId)); if (!prev) return null;
   if (prev.epoch !== st.epoch) return { stale: true };
   if (prev.kind !== kind || prev.fingerprint !== fp) return { conflict: true };
@@ -528,6 +531,7 @@ export async function verifySnapshot(all) {
   }
   for (const r of all.revisions ?? []) {
     if (!docs.has(r.docId)) { P('revision_orphan', rk(r.docId, r.revNo)); continue; }
+    { const d = docs.get(r.docId); if (!d.deletedAt && ((r.authorAgentId ?? null) !== (d.authorAgentId ?? null) || (r.authorAgentId && !agent.has(r.authorAgentId)))) P('revision_author_mismatch', rk(r.docId, r.revNo)); }
     { const d = docs.get(r.docId); if (!d.deletedAt && (r.projectId !== d.projectId || (r.taskId ?? null) !== (d.taskId ?? null) || r.revNo > d.currentRevisionNo)) P('revision_doc_mismatch', rk(r.docId, r.revNo)); }
     const { contentHash, hashVersion, createdSeq, opId, ...f } = r; void hashVersion; void createdSeq; void opId;
     try { if ((await hashRevision({ ...f, links: linksBySrc.get(rk(r.docId, r.revNo)) ?? [] })) !== contentHash) P('hash_mismatch', rk(r.docId, r.revNo)); } catch { P('hash_uncomputable', rk(r.docId, r.revNo)); }
@@ -552,6 +556,7 @@ export async function verifySnapshot(all) {
   const apIds = new Set((all.approvals ?? []).map((a) => a.id));
   for (const e of all.events ?? []) if (typeof e.kind === 'string' && e.kind.startsWith('doc.') && !docs.has(e.entityId)) P('event_entity_missing', e.id);
   for (const o of all.opResults ?? []) {
+    if (o.retired === true) continue; // 履歴として保持した旧世代の記録（復元で対象が無くなり得る。再送・再実行はされない。FR-H02）
     if (o.kind?.startsWith('doc.') && o.kind !== 'doc.approve' && o.kind !== 'doc.revoke' && !docs.has(o.result?.docId)) P('opresult_target_missing', o.opId);
     if ((o.kind === 'doc.approve' || o.kind === 'doc.revoke') && !apIds.has(o.result?.approvalId)) P('opresult_target_missing', o.opId);
   }
@@ -560,6 +565,8 @@ export async function verifySnapshot(all) {
   for (const [pid, n] of maxNo) if ((ctr.get('docSeq:' + pid) ?? 0) < n + 1) P('counter_behind', pid); // 採番は最大 docNo + 1 以上（高水位）
   { const seen = new Set(); for (const r of all.revisions ?? []) { if (seen.has(r.createdSeq)) P('seq_duplicate', rk(r.docId, r.revNo)); seen.add(r.createdSeq); } } // 版の作成連番は一意（一意索引に合わせる）
   for (const s of ['projects', 'agents', 'tasks', 'workSessions', 'documents', 'links', 'approvals', 'events', 'drafts']) for (const r of all[s] ?? []) if (typeof r.id !== 'string' || !r.id) P('key_invalid', s);
+  for (const [s, f] of [['counters', 'key'], ['opResults', 'opId'], ['endedDrafts', 'id'], ['templates', 'id']]) for (const r of all[s] ?? []) if (typeof r[f] !== 'string' || !r[f]) P('key_invalid', s); // 復元時に IDB の DataError で失敗しないよう、全可搬ストアの主キーを検証で確認する
+  { const ended = new Set((all.endedDrafts ?? []).map((e) => e.id)); for (const d of all.drafts ?? []) if (ended.has(d.id)) P('draft_session_ended', d.id); }
   const keySeen = new Set(); for (const d of all.documents ?? []) { const k = d.projectId + ':' + d.docNo; if (keySeen.has(k)) P('docNo_duplicate', d.id); keySeen.add(k); }
   return problems;
 }

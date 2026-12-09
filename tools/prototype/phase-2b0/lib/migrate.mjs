@@ -5,7 +5,7 @@
 //    書き出し時刻を記録し、再取り込み時は前回との差分を示して止まる（黙って上書き・統合しない）。
 //  - 取り込みは 1 トランザクション。コミット前の中断は痕跡を残さない。同じ ID（SHA-256）の再取り込みは何もしない（冪等）。
 //  - 移行済み DB に別スナップショットが来たら停止して差分を返す（三者比較による再移行は別機能）。
-import { req, run, guard, advance, PORTABLE_STORES, portableBytes, writeLimit, recordTooLarge } from './store.mjs';
+import { req, run, guard, advance, PORTABLE_STORES, portableBytes, writeLimit, recordTooLarge, valueProblem } from './store.mjs';
 import { parseStrictJson } from './strict-json.mjs';
 import { sha256Hex } from './canonical.mjs';
 
@@ -54,7 +54,7 @@ const isEmptyDiff = (d) => Object.values(d).every((x) => !x.added.length && !x.r
 export async function importV01(repo, text, { hooks = {}, legacy = null, budgetBytes = MAX_LEGACY_BYTES } = {}) {
   const p = await parseV01(text, { legacy, budgetBytes }); if (!p.ok) return p;
   // 取り込み後のデータが新しい容量契約（レコード上限・総量上限）を満たさなければ、書き込み前に拒否する（R-08）。部分取り込みは残さない。
-  for (const k of KINDS) for (const e of p.data[k]) if (recordTooLarge(k, e)) return { ok: false, code: 'record_too_large' };
+  for (const k of KINDS) for (const e of p.data[k]) { if (recordTooLarge(k, e)) return { ok: false, code: 'record_too_large' }; if (valueProblem(e)) return { ok: false, code: 'unsupported_value' }; }
   return run(repo.db, [...new Set(['meta', ...KINDS, ...PORTABLE_STORES])], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state'));
     if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');

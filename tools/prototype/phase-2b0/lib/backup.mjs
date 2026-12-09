@@ -7,6 +7,7 @@
 //  - 環境固有（meta の lease/restore/migration、legacyArchive）は可搬形式に含めず、復元でも保持する。
 import { req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance, MAX_RECORD_LINE_BYTES, freezeInput, PORTABLE_STORES, portableBytes, totalLimit } from './store.mjs';
 import { createIsolated, reclaimOwned } from './isolated.mjs';
+import * as catalog from './catalog.mjs';
 import { parseStrictJson } from './strict-json.mjs';
 import { sha256Hex } from './canonical.mjs';
 
@@ -262,6 +263,8 @@ export async function restoreIntoFresh(newName, input, { hooks = {}, signal = nu
     if (signal?.aborted) return await fail('cancelled');
     c = crash('pre_publish'); if (c) return c;
     await hooks.beforePublish?.({ name: newName }); // テスト用: 公開直前に回収側を割り込ませる
+    // 公開の直前に、自分の世代が論理名に対応したままか確認する（作成の遅れた所有者の対応が回復処理で外された場合に、到達できない DB を公開しない）
+    if ((await catalog.physicalOf(newName)) !== iso.physical) { db.close(); return { ok: false, code: 'claim_released' }; }
     // ③ 公開。verifying → ready を、最終状態の確定と同一トランザクションで行う（回収中に変わっていれば失敗する）。
     const r2 = await run(db, ['meta'], async (tx, abort) => {
       const st0 = await req(tx.objectStore('meta').get('state')); if (st0.createdBy !== token || st0.lifecycle !== 'verifying') return abort('not_owner');

@@ -41,7 +41,9 @@ export function register({ test, assert, eq, Unverified }) {
       const t = await window.__total(db); const room = limit - t; // この文書の追加バイト = 本文長 + 固定部分（scratch の差分から求める）
       await h.mk(scratch + '_b'); const rb = h.repo(scratch + '_b'); await h.doc(rb, 'x1', { body: 'B' }); await h.doc(rb, 'x2', { body: 'B' }); const fixed = (await window.__total(scratch + '_b')) - s0 - 1; // 2 件目の追加バイト − 本文 1 バイト
       o.fixed = fixed; const bodyLen = room - fixed - 1; // 'f3' の opId は 2 文字なので x2 と同長
-      const x3 = await h.doc(repo, 'f3', { body: 'a'.repeat(bodyLen) }); o.f3 = x3.ok ? 'ok' : x3.code; o.totalAfter = await window.__total(db); o.gap = limit - o.totalAfter;
+      // 上限ちょうどを探す: 大きめの本文から 1 バイトずつ減らし、最初に受理される長さを求める（拒否は全体を破棄するので安全に探索できる）。受理された長さ + 1 は拒否されたことも確認する
+      let n = bodyLen + 3; let prev = null; let x3; for (; n > 0; n--) { x3 = await h.doc(repo, 'f3', { body: 'a'.repeat(n) }); if (x3.ok) break; prev = x3.code; }
+      o.f3 = x3.ok ? 'ok' : x3.code; o.prevRejected = prev; o.totalAfter = await window.__total(db); o.gap = limit - o.totalAfter;
       const over = await h.doc(repo, 'f4', { body: 'a'.repeat(Math.max(0, o.gap) + 64) }); o.over = over.ok ? 'ok' : over.code; o.overUnchanged = (await window.__total(db)) === o.totalAfter;
       const ex = await backup.exportBackup(repo.db); o.export = ex.ok ? 'ok' : ex.code; const f = await backup.restoreIntoFresh(db + '_r', ex.text); o.restore = f.ok ? 'ok' : f.code;
       // 上限ぎりぎりの領域を in place で復元（管理イベントが加わる）→ 追加保存は容量内の分だけ → 再出力・再復元
@@ -51,7 +53,7 @@ export function register({ test, assert, eq, Unverified }) {
       const ex2 = await backup.exportBackup(rip2.db); o.export2 = ex2.ok ? 'ok' : ex2.code; const f2 = ex2.ok ? await backup.restoreIntoFresh(db + '_r2', ex2.text) : null; o.restore2 = f2 ? (f2.ok ? 'ok' : f2.code) : null;
       return o;
     }, { db, scratch });
-    eq(r.f3, 'ok', '上限直前（空きが 0〜数十バイト）の文書は保存できる: ' + JSON.stringify(r)); assert(r.gap >= 0 && r.gap < 64, '上限との差が 64 バイト未満（境界を実測している）: ' + r.gap);
+    eq(r.f3, 'ok', '上限直前（空きが 0〜数十バイト）の文書は保存できる: ' + JSON.stringify(r)); eq([r.gap, r.prevRejected], [0, 'capacity_exceeded'], '総量が書き込み上限とちょうど一致する文書は受理され、その 1 バイト増しは拒否される（境界値）: ' + JSON.stringify(r));
     eq([r.over, r.overUnchanged], ['capacity_exceeded', true], '上限超過の文書は拒否され、総量は変わらない');
     eq([r.export, r.restore, r.valid, r.applied], ['ok', 'ok', true, 'ok'], '上限ぎりぎりの状態も出力・隔離復元・in place 復元できる: ' + JSON.stringify(r));
     eq([r.export2, r.restore2], ['ok', 'ok'], '復元（管理イベント付き）後の状態も、再出力・再復元できる: ' + JSON.stringify(r));
@@ -187,6 +189,18 @@ export function register({ test, assert, eq, Unverified }) {
     eq([r.blocked, r.physMissing, r.wrongOwner, r.early, r.wrongGen], ['target_exists', true, 'not_owner', 'not_expired', 'generation_changed'], '回復前: 後継作成を妨げるが、所有者以外・期限内・別世代では回復できない: ' + JSON.stringify(r));
     eq([r.ownerRecover, r.recreated, r.staleRecover, r.garbageLeft, r.pubIntact], [[true, 'released_orphan'], true, [true, 'released_orphan'], false, true], '所有者・期限切れで回復し、後継を作成でき、公開済みデータは保全: ' + JSON.stringify(r));
     assert(['retired', 'missing', 'generation_changed'].includes(r.retry), '回復済みへの再試行は何も壊さない: ' + r.retry);
+  });
+
+  test('FC07b', [6, 9], 'R-06（内部レビュー A4）: 作成の遅れた所有者の対応が回復処理で外された場合、所有者は公開せず（claim_released）、到達できない公開済み DB を作らない。後継は作成でき、旧 DB は後始末される', async (env) => {
+    const { p } = await prep(env); const db = env.uniq(); const name = env.uniq() + '_late';
+    const r = await p.evaluate(async ({ db, name }) => {
+      const { backup, catalog } = window.proto; const text = await window.__mkBackup(db); const o = {}; let phys = null;
+      const res = await backup.restoreIntoFresh(name, text, { hooks: { beforePublish: async () => { phys = await catalog.physicalOf(name); await catalog.release(name, phys); } } }); // 公開の直前に、回復処理が対応を外した状況
+      o.code = res.code; o.retired = await catalog.isRetired(name); const again = await backup.restoreIntoFresh(name, text); o.successor = again.ok;
+      const sw = await backup.sweepGarbage(); o.swept = sw.some((x) => x.physical === phys); o.oldGone = !(await window.__physExists(phys)); o.successorIntact = (await window.__snapAll(name)).documents.length > 0;
+      return o;
+    }, { db, name });
+    eq([r.code, r.retired, r.successor, r.oldGone, r.successorIntact], ['claim_released', true, true, true, true], '対応が外された所有者は公開せず、後継は作成でき、旧 DB は後始末される: ' + JSON.stringify(r));
   });
 
   // ===================== F-G07 / R-08: 旧版取り込みと容量契約 =====================

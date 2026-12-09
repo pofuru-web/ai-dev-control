@@ -17,6 +17,8 @@ export async function createIsolated(name) {
   const token = crypto.randomUUID(); const physical = catalog.newPhysical(name); let created = false; let db;
   const c = await catalog.claim(name, physical, token); if (!c.ok) return { ok: false, code: c.code };
   try { db = await openPhysical(physical, { creatorToken: token, onCreated: () => { created = true; } }); } catch (e) { await catalog.release(name, physical); return { ok: false, code: created ? 'open_failed_after_create' : 'open_failed', detail: e.message, token: created ? token : null }; }
+  // 作成の遅れた所有者の対応が、回復処理（released_orphan）で既に外されていないか確認する。外されていたら自分が作った DB は使わない（論理名は退役済みで、到達できない）。
+  if ((await catalog.physicalOf(name)) !== physical) { db.close(); await deleteDb(physical); return { ok: false, code: 'claim_released' }; }
   return { ok: true, db, token, physical };
 }
 

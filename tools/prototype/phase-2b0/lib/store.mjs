@@ -78,7 +78,8 @@ export async function openDb(name, opts = {}) {
   if (ent?.physical) return openPhysical(ent.physical, { ...opts, create: false });
   // 対応の無い名前は通常の DB（論理名＝物理名）。作成した直後に対応が確保されていたら（open と claim の競合）、自分が作った通常 DB を取り下げる。
   let created = false; const db = await openPhysical(name, { ...opts, onCreated: () => { created = true; opts.onCreated?.(); } });
-  if (created && (await entryOf(name))?.physical) { db.close(); await deleteDb(name); throw Object.assign(new Error('name_taken'), { name: 'NameTaken' }); }
+  if (created && (await entryOf(name))) { // 対応が確保された（後継の作成）か、退役の印がついた: 自分が作った通常 DB を取り下げる
+     db.close(); await deleteDb(name); throw Object.assign(new Error('name_taken'), { name: 'NameTaken' }); }
   return db;
 }
 export function openPhysical(name, { create = true, creatorToken = null, onCreated = null } = {}) {

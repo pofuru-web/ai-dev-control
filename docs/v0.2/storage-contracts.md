@@ -8,9 +8,9 @@
 |---|---|---|
 | 公開（アプリ用） | `Repo.putEntity / deleteEntity / createDoc / reviseDoc / saveDraft / endDraft / deleteDocFull`、承認・取消、リンク、`opResult(opId)`、`load`、`verifyAll` | 入力凍結・型/参照検査・世代/操作 ID/容量/採番検査・単一トランザクションを内包 |
 | 公開（バックアップ） | `exportBackup / validateBackup(Bytes) / applyRestore / restoreIntoFresh / acquire・releaseRestoreLease / reclaimOwned / reclaimStale / sweepGarbage` | 予算・容量・取消境界・所有トークンを内包 |
-| 公開（旧版） | `migrate.parseV01 / importV01 / buildCompatFile` | 旧版の取り込みはメモリ上の解析器のみ。旧版ストアへの実適用はしない。入出力は 128MiB 超を `over_budget` で拒否 |
-| 低水準（アプリ禁止） | `store.run / openDb / openPhysical / deleteDb`、`catalog.*` | 検査を持たない。製品化時は非公開にする（残存リスク C） |
-| 試験専用 | `createIsolatedForTest`、`backup.measurement`（予算上限の迂回）、`hooks`（失敗・待機の注入）、ページ側の `__forge / __blocker / __hold / __until / __physExists` | 通常 API の上限・検査を迂回できるのは `measurement` のみ。専用の private シンボルで分離 |
+| 公開（旧版） | `migrate.parseV01 / importV01 / buildCompatFile`、`observeGeneration`（回収対象の世代の観測） | 旧版の取り込みはメモリ上の解析器のみ。旧版ストアへの実適用はしない。予算は既定 128MiB（入力 × 6 ≤ 予算。不正値は `invalid_budget`）、取り込み後のレコード・総量も検査（Phase 2B-0F） |
+| 低水準（アプリ禁止） | `store.run / openPhysical / deleteDb`、`catalog.*`（`openDb` は退役名・対応表を解決する入口で、通常 DB の作成にも使う） | 容量検査・世代検査を持たない。製品化時は非公開にする（残存リスク C） |
+| 試験専用 | `createIsolatedForTest`、`backup.measurement`（予算上限の迂回）、`store.testOnly.measurementMode / setTotalLimit`（総量上限の解除・縮小）、`hooks`（失敗・待機の注入）、ページ側の `__forge / __blocker / __hold / __until / __physExists / __obs` | 通常 API の上限・検査を迂回できるのは `measurement` と `testOnly` のみ。製品ビルドからの除外は本実装で必要（残存リスク C） |
 
 ## 2. 公開 API ごとの検査（9 観点）
 
@@ -55,3 +55,10 @@
 ## 7. 固定待機の限界
 
 固定時間の待機が残る試験（EH01b の `setTimeout(0)`、DH01f・DH03b・GT1a の固定遅延、ポーリング `__until`）は「その順序で競合を作れた」ことの確認であり、競合が起きないことの証明ではない。これらの試験だけを根拠にせず、状態遷移試験（ST1）とプロパティ試験（PB1/PB2）、機構の独立実証（EC01r）を併用する。
+
+## 8. Phase 2B-0F の追補
+
+- 容量契約（総量 16MiB・予約 256KiB・ID 256 バイト・墓標）: [`storage-capacity-contract.md`](./storage-capacity-contract.md)。全データ増加経路は `capacity_exceeded`（同 tx）、`exceeds_total_limit`（出力）、`total_too_large`（検証）で守る。
+- 予算の未指定は既定値 128MiB（export・validate・validateBytes・旧版取り込み・互換出力）。不正値は全入口で `invalid_budget`。
+- 世代: 退役した論理名は `openDb` で `NameRetired`（通常 DB として復活させない）。`reclaimStale` は観測した物理名（`observeGeneration`）の指定が必須で、回収の直前に現在の世代との一致を確認する（`generation_changed`）。対応表だけが残った状態（claim 後・物理 DB 作成前の中断）は、所有者トークンまたは期限切れの確認で `released_orphan` として回復する。
+- 公開 API の検査表の更新: `endDraft`・承認・`deleteDocFull`・`importV01` に ID 長・レコード・総量の検査を追加（上記 §2 の「容量」列は 16MiB の総量上限を含む）。

@@ -105,6 +105,7 @@ async function main() {
     console.log(`${status.toUpperCase().padEnd(10)} ${t.id} ${t.title}${status !== 'pass' ? '\n    ' + String(detail).slice(0, 400) : ''}`);
   }
   for (const c of ctxs) await c.close().catch(() => {}); await browser.close(); servers.forEach((s) => s.close()); if (legacyDir) fs.rmSync(legacyDir, { recursive: true, force: true });
+  if (process.env.ADC_PBT_SEEDS && !only.length) { console.error('全件の測定では ADC_PBT_SEEDS を指定できない（Gate の追加シードが省かれる）。個別の再現は試験 ID を指定して実行すること'); process.exit(2); }
   const sum = Object.fromEntries(['pass', 'fail', 'unverified', 'not_run', 'not_applicable'].map((k) => [k, results.filter((r) => r.status === k).length]));
   fs.mkdirSync(OUT, { recursive: true });
   const file = path.join(OUT, only.length ? 'partial.json' : outName);

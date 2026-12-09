@@ -12,7 +12,7 @@ import { sha256Hex } from './canonical.mjs';
 
 export const PORTABLE = PORTABLE_STORES; // 容量計算（store.mjs）と同じ一覧。食い違うと「保存できたのに復元できない」が起きる
 const KP = { counters: 'key', revisions: ['docId', 'revNo'], opResults: 'opId' };
-const keyOf = (s, v) => { const kp = KP[s] ?? 'id'; return Array.isArray(kp) ? JSON.stringify(kp.map((k) => v[k])) : v[kp]; }; // 複合キーは JSON 配列（区切り文字を含む ID でも衝突しない）
+export const keyOf = (s, v) => { const kp = KP[s] ?? 'id'; return Array.isArray(kp) ? JSON.stringify(kp.map((k) => v[k])) : v[kp]; }; // 複合キーは JSON 配列（区切り文字を含む ID でも衝突しない）
 export const LIMITS = { maxBytes: 512 * 1024 * 1024, maxLine: MAX_RECORD_LINE_BYTES, maxLines: 2_000_000 }; /* 最大行＝レコード容量契約（store.mjs）。保存側と同じ値 */
 /** メモリ予算モデル（試作の仮定。2B-0C の実測で保守側に検証する）。単位はすべて UTF-8 バイト数（文字列長ではない）。
  *  ピークの目安 = 係数 × 入力の UTF-8 バイト数。export: 読み出したレコード＋NDJSON 行配列＋結合文字列で約 3 倍。

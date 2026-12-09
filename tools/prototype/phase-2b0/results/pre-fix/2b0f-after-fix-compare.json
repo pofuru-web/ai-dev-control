@@ -1,0 +1,61 @@
+{
+  "purpose": "Phase 2B-0F 修正前後の比較（同じ入力・同じ操作順。公開 API のみ）",
+  "script": "tools/prototype/phase-2b0/compare-prefix.mjs",
+  "before": "30fdf45ff2d92e3c298c0367bdb2ae6863a95c48（指定基点）",
+  "after": "本作業ブランチの終了時点の作業ツリー",
+  "injections": [
+    "R03b: 墓標の上限は低水準で 80000 版の文書を作って検証（人工状態。公開 API 全体の安全性の証明ではない）",
+    "R05/R06: 修正前は reclaimStale の physical 引数を無視する。R06 の claim は catalog.claim を直接呼んで作成中断の状態を作る（作成者の突然の終了の模擬）",
+    "R04: 修正前に validate22MiB が line_too_large = 予算検査を経ずに行処理へ進んだ（未指定＝無制限）"
+  ],
+  "notAReproduction": "修正後にだけ存在する API の欠如による例外は再現として数えない（この比較は両方で動く呼び出しだけを使う）",
+  "codexOriginalConditions": "Codex の原票は未取得。前工程（2B-0ER）の記載条件（7MiB×4、5MiB opId、退役名の再 open 等）を使用",
+  "results": {
+    "R01_7MiB_x4": {
+      "saved": [
+        "ok",
+        "ok",
+        "capacity_exceeded",
+        "capacity_exceeded"
+      ],
+      "export": "ok",
+      "bytes": 14683173,
+      "validate": true,
+      "restoreDefault": "ok"
+    },
+    "R02_retired_name_reopen": {
+      "reclaim": "deleted",
+      "reopen": "NameRetired",
+      "plainDbExists": false,
+      "successorCreate": "ok"
+    },
+    "R03_5MiB_opId_approve": {
+      "approve": "id_too_long",
+      "exportAfter": "ok"
+    },
+    "R04_unspecified_budget": {
+      "validate22MiB": "over_budget",
+      "note": "over_budget = 既定の予算で展開前に拒否 / それ以外 = 無制限で処理へ進んだ",
+      "ms": 69
+    },
+    "R05_stale_old_observation_vs_successor": {
+      "reclaimStale": "refused",
+      "successorDbSurvives": true,
+      "successorMappedAfter": true
+    },
+    "R06_claim_without_physical_db": {
+      "createWhileOrphan": "target_exists",
+      "ownerReclaim": "released_orphan",
+      "createAfterReclaim": "ok"
+    },
+    "R08_legacy_import_22MiB": {
+      "import9MiBRecord": "record_too_large",
+      "exportAfter": "ok"
+    },
+    "R03b_huge_tombstone": {
+      "deleteDocFull": "record_too_large",
+      "exportAfter": "ok",
+      "note": "低水準で作った人工状態（80000 版）"
+    }
+  }
+}

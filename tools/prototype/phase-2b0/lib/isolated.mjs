@@ -56,7 +56,7 @@ async function reclaim(name, authorize, expectPhysical, authorizeEntry) {
   const physical = ent?.physical ?? name; // 論理名に対応する現在の世代だけを対象にする
   let db; const opening = openPhysical(physical, { create: false }); let late = false;
   try { db = await Promise.race([opening, new Promise((_, rej) => setTimeout(() => { late = true; rej(new Error('open_pending')); }, OPEN_WAIT_MS))]); }
-  catch (e) { if (late) { opening.then((d) => d.close(), () => {}); return { ok: false, status: 'blocked', code: 'deletion_blocked' }; } 
+  catch (e) { if (late) { opening.then((d) => d.close(), () => {}); return { ok: false, status: 'blocked', code: 'deletion_blocked' }; }
     if (e?.name !== 'AbortError') return { ok: false, status: 'error', code: 'open_failed' };
     // 対応表だけが残り物理 DB が無い（claim の後・作成の前に所有者が終了した、または DB が外から消えた）。R-06:
     // 所有者（またはリース期限切れ）と確認できれば、対応だけを外して後継作成を可能にする。物理 DB が無いので、データは何も失われない。

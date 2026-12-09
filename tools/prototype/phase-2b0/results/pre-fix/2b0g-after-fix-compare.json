@@ -1,0 +1,55 @@
+{
+  "root": "ai-dev-control",
+  "generatedAt": "2026-12-09T12:29:36.564Z",
+  "results": {
+    "FR_H01_physical_name_reuse": {
+      "reclaim": "blocked",
+      "opened": "refused:InternalName",
+      "savedOnPlainDb": null,
+      "dbSurvivesSweepGarbage": null
+    },
+    "FR_H02a_fresh_restore_replay": {
+      "fresh": "ok",
+      "resend": "stale_operation"
+    },
+    "FR_H02b_inplace_pre_op_backup": {
+      "restore": "ok",
+      "resend": "stale_operation"
+    },
+    "FR_H03_assignee_delete": {
+      "deleteReferencedAgent": "referenced_by_tasks",
+      "exportThenValidate": "ok",
+      "danglingAssignee": []
+    },
+    "FR_H03_infinity": {
+      "saveInfinity": "bad_input",
+      "valueAfterBackupRoundTrip": null,
+      "note": "null = Infinity が JSON で null に変わった"
+    },
+    "F1_deleteDocFull_capacity": {
+      "result": "ok",
+      "B": 1288,
+      "A": 1153,
+      "netGrowth": -135,
+      "note": "正味増加は再現されない（レビューと同じ）。修正後は変更後の実測で判定する"
+    },
+    "F3_measurement_seal_normal_restore": {
+      "normalValidate": "total_too_large",
+      "normalRestoreOfSealed": "measurement_seal_rejected",
+      "exportOfRestored": null
+    },
+    "F4_reserve_zone_reduction": {
+      "B": 16526712,
+      "aboveNormalLimit": true,
+      "padNote": "ok",
+      "endSmallDraft": "ok",
+      "reducedBytes": 2061
+    },
+    "F6_legacy_long_id": {
+      "normalApi": "id_too_long",
+      "updateImported": "id_too_long",
+      "export": "ok",
+      "freshRestore": "ok"
+    }
+  }
+}

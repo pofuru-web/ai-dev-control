@@ -86,14 +86,15 @@ export async function exportBackup(db, opts = {}) {
 const clampLimits = (l) => Object.fromEntries(Object.entries(LIMITS).map(([k, max]) => [k, Number.isFinite(l?.[k]) ? Math.min(l[k], max) : max])); // 呼び出し側は上限を厳しくできるが、緩められない（INV-08）
 export async function validateBackupBytes(bytes, limits = LIMITS, opts = {}) {
   let { budgetBytes, signal = null } = opts;
-  if (bytes instanceof Uint8Array) bytes = bytes.slice(); // 呼び出し元の可変バッファを以後参照しない（DR-H02）
   limits = clampLimits(limits);
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (!(bytes instanceof Uint8Array)) return fail('not_bytes');
+  // F5: 大きさ・予算の検査は、複製の「前」に行う（拒否する入力のために大容量の複製を作らない）。検査は長さだけを見るので、呼び出し元が後から書き換えても結果は変わらない。
   if (bytes.length > limits.maxBytes) return fail('too_large');
   if (budgetBytes !== undefined && !validBudget(budgetBytes, ceilingOf(opts))) return fail('invalid_budget'); /* 未指定のみ無制限 */
   if (budgetBytes === undefined) budgetBytes = DEFAULT_BUDGET_BYTES; // 未指定は既定の予算（無制限にしない。R-04）
   if (bytes.length * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // 全体を展開する前に拒否
+  bytes = bytes.slice(); // 呼び出し元の可変バッファを以後参照しない（DR-H02。以降の復号・検証は複製だけを見る）
   if (signal?.aborted) return fail('cancelled');
   let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return fail('invalid_utf8'); }
   return validateBackup(text, limits, { signal, budgetBytes, [MEASURE]: opts[MEASURE] });
@@ -106,6 +107,8 @@ export async function validateBackup(text, limits = LIMITS, opts = {}) {
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (typeof text !== 'string') return fail('not_text');
   if (budgetBytes === undefined) budgetBytes = DEFAULT_BUDGET_BYTES; else if (!validBudget(budgetBytes, ceilingOf(opts))) return fail('invalid_budget'); // 未指定は安全な既定値（R-04）
+  // F5: UTF-16 の長さ（文字数）は UTF-8 バイト数の下限。Blob を作る前に、確実に超過する入力を安価に拒否する
+  if (text.length > limits.maxBytes) return fail('too_large'); if (text.length * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget');
   const sizeBytes = new Blob([text]).size;
   if (sizeBytes > limits.maxBytes) return fail('too_large');
   if (sizeBytes * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // UTF-8 バイト数。不正 UTF-8 の検出は、ファイルを読む境界の TextDecoder(fatal) で行う（U+FFFD は正当な利用者文字として許す）
@@ -172,8 +175,8 @@ const syncHook = (f, abort) => { const r = f?.(); if (r && typeof r.then === 'fu
 /** 検証済み入力の受理（すべての復元入口の共通の入口）。封印済みの結果、または生の文字列・バイト列（ここで検証する）のみを受け付ける。
  *  封印されていないオブジェクト（解析結果の複製・手作りの結果）は受理しない。予算は入口ごとに必ず適用する（INV-03・INV-08）。 */
 async function acceptInput(input, { budgetBytes, signal, [MEASURE]: measure }) {
-  if (input instanceof Uint8Array) input = input.slice(); // 最初の非同期境界より前に複製する。呼び出し元がその後に書き換えても、検証する内容と保存する内容は同一（DR-H02）
   if (!validBudget(budgetBytes, ceilingOf({ [MEASURE]: measure }))) return { ok: false, code: 'invalid_budget' }; // 復元の入口は有限の安全整数の予算が必須で、上限を超えられない
+  if (input instanceof Uint8Array) { if (input.length * MEMORY_FACTORS.import > budgetBytes) return { ok: false, code: 'over_budget' }; input = input.slice(); } // 予算検査の後に複製する（F5）。最初の非同期境界より前に複製するので、呼び出し元がその後に書き換えても、検証する内容と保存する内容は同一（DR-H02）
   if (input && typeof input === 'object' && !(input instanceof Uint8Array)) {
     const m = SEALED.get(input); if (!m) return { ok: false, code: 'unvalidated_input' };
     if (m.sizeBytes * MEMORY_FACTORS.import > budgetBytes) return { ok: false, code: 'over_budget' };

@@ -1,0 +1,39 @@
+{
+  "purpose": "Phase 2B-0F 容量契約の測定（Chromium・合成データ・一時プロファイル）",
+  "script": "実行したスクリプトは一時領域（リポジトリ外）。条件は下記 conditions に記載",
+  "conditions": {
+    "big": "7MiB 文書 + 6MiB 文書 + 小さな管理データ（少数の大レコード）",
+    "small": "低水準で workSessions 33000 件（各約 470 バイト）を直接作成（多数の小レコード。人工状態）",
+    "heap": "performance.memory（--enable-precise-memory-info）。ガベージコレクションの影響で差分は参考値"
+  },
+  "limits": {
+    "MAX_TOTAL_BYTES": 16777216,
+    "RESERVE_BYTES": 262144,
+    "writeLimit": 16515072,
+    "MAX_RECORD_LINE_BYTES": 8388608,
+    "MAX_ID_BYTES": 256,
+    "DEFAULT_BUDGET_BYTES": 134217728,
+    "MEMORY_FACTORS": {
+      "export": 3,
+      "import": 6
+    }
+  },
+  "results": {
+    "bigTotalMiB": 13,
+    "bigWriteMs": 64,
+    "bigScanMs": 72,
+    "bigExportMs": 250,
+    "bigHeapDeltaMiB": -68.6,
+    "bigFileMiB": 13,
+    "bigValidateMs": 486,
+    "bigRestoreMs": 491,
+    "smallTotalMiB": 15.28,
+    "smallWriteMs": 877,
+    "smallExportMs": 2057,
+    "smallExport": "ok",
+    "smallValidateMs": 736,
+    "smallRestoreMs": 5252,
+    "smallRestore": "ok"
+  },
+  "note": "書き込み 1 回あたりの総量計算（全ポータブルストアの getAll）が O(総量)。多数の小レコード（15.3MiB・33000 件）で 877ms。製品実装では容量台帳などの検討が必要（残存事項 B）"
+}

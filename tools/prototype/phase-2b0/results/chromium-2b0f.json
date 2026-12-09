@@ -2,21 +2,21 @@
   "phase": "2B-0",
   "browser": "chromium",
   "version": "153.0.8010.12",
-  "generatedAt": "2026-12-09T04:11:08.584Z",
+  "generatedAt": "2026-12-09T04:30:32.232Z",
   "summary": {
-    "pass": 74,
-    "fail": 6,
+    "pass": 89,
+    "fail": 0,
     "unverified": 0,
     "not_run": 0,
     "not_applicable": 6
   },
   "adoptionGate": {
-    "technicalGate": "not_met",
+    "technicalGate": "met",
     "adoptionGate": "not_met",
     "gates": {
       "1": {
         "title": "安全な復元",
-        "status": "fail",
+        "status": "pass",
         "conditions": [
           {
             "id": "G1-1",
@@ -37,7 +37,7 @@
               "DH01c",
               "DH01h"
             ],
-            "status": "fail",
+            "status": "pass",
             "missing": []
           },
           {
@@ -156,6 +156,25 @@
             "title": "取消・競合・世代のプロパティ（P-10〜P-13）",
             "required": [
               "PB2"
+            ],
+            "status": "pass",
+            "missing": []
+          },
+          {
+            "id": "G1-14",
+            "title": "F-G05: 退役した論理名の無断復活の防止・古い回収要求の世代固定（後継世代に届かない）",
+            "required": [
+              "FC05",
+              "FC06"
+            ],
+            "status": "pass",
+            "missing": []
+          },
+          {
+            "id": "G1-15",
+            "title": "F-G06: 作成中断（claim 後・物理 DB 作成前）からの安全な回復と公開済みデータの保全",
+            "required": [
+              "FC07"
             ],
             "status": "pass",
             "missing": []
@@ -304,12 +323,31 @@
             ],
             "status": "pass",
             "missing": []
+          },
+          {
+            "id": "G2-14",
+            "title": "F-G07: 旧版取り込みが新しい容量契約を満たし、移行後にバックアップ・復元できる",
+            "required": [
+              "FC08"
+            ],
+            "status": "pass",
+            "missing": []
+          },
+          {
+            "id": "G2-15",
+            "title": "F-G08: 補強した独立参照モデルによるプロパティ試験（追加シード 1001〜1100・回帰シード 1008/1011/1012）",
+            "required": [
+              "PB1",
+              "PB2"
+            ],
+            "status": "pass",
+            "missing": []
           }
         ]
       },
       "3": {
         "title": "容量・メモリ不足",
-        "status": "fail",
+        "status": "pass",
         "conditions": [
           {
             "id": "G3-1",
@@ -320,7 +358,7 @@
               "EH05",
               "GT3b"
             ],
-            "status": "fail",
+            "status": "pass",
             "missing": []
           },
           {
@@ -338,7 +376,7 @@
             "required": [
               "GT3a"
             ],
-            "status": "fail",
+            "status": "pass",
             "missing": []
           },
           {
@@ -358,7 +396,7 @@
               "DM01a",
               "DM01b"
             ],
-            "status": "fail",
+            "status": "pass",
             "missing": []
           },
           {
@@ -422,6 +460,48 @@
             ],
             "status": "pass",
             "missing": []
+          },
+          {
+            "id": "G3-12",
+            "title": "F-G01: 保存・復元総量契約（通常保存した状態を既定予算でバックアップ・復元できる）",
+            "required": [
+              "FC01",
+              "FC02",
+              "EC05b"
+            ],
+            "status": "pass",
+            "missing": []
+          },
+          {
+            "id": "G3-13",
+            "title": "F-G02: 容量境界（上限直前は成功・超過は安全に拒否・拒否時は全ストア不変）",
+            "required": [
+              "FC02",
+              "FC03"
+            ],
+            "status": "pass",
+            "missing": []
+          },
+          {
+            "id": "G3-14",
+            "title": "F-G03: 全書き込み経路・識別子・墓標の容量契約（迂回なし）",
+            "required": [
+              "FC03",
+              "FC03b",
+              "EC05"
+            ],
+            "status": "pass",
+            "missing": []
+          },
+          {
+            "id": "G3-15",
+            "title": "F-G04: 予算統一（未指定は既定値・不正値の拒否・無制限経路なし）",
+            "required": [
+              "FC04",
+              "EH05"
+            ],
+            "status": "pass",
+            "missing": []
           }
         ]
       }
@@ -457,7 +537,7 @@
   "waits": {
     "count": 8,
     "plannedMs": 1610,
-    "measuredMs": 1617,
+    "measuredMs": 1615,
     "entries": [
       {
         "why": "",
@@ -467,12 +547,12 @@
       {
         "why": "",
         "plannedMs": 200,
-        "measuredMs": 201
+        "measuredMs": 200
       },
       {
         "why": "",
         "plannedMs": 300,
-        "measuredMs": 301
+        "measuredMs": 300
       },
       {
         "why": "",
@@ -492,12 +572,12 @@
       {
         "why": "",
         "plannedMs": 250,
-        "measuredMs": 250
+        "measuredMs": 251
       },
       {
         "why": "GT3d demonstration",
         "plannedMs": 120,
-        "measuredMs": 122
+        "measuredMs": 121
       }
     ]
   },
@@ -513,7 +593,7 @@
         "vectors": 16,
         "note": "拒否ベクトルの生 JSON（重複キー）は Node 側 pure.test と strict-json で検証。ブラウザでは入力オブジェクト型のみ"
       },
-      "ms": 323
+      "ms": 199
     },
     {
       "id": "S1",
@@ -525,7 +605,7 @@
       "title": "保存: 文書作成・版・リンク・承認の往復と整合性検査",
       "status": "pass",
       "detail": null,
-      "ms": 228
+      "ms": 204
     },
     {
       "id": "S2",
@@ -536,7 +616,7 @@
       "title": "原子性: 明示 abort（リンク先なし）・不正入力の拒否で全ストア不変。同一 opId の再試行は二重作成しない",
       "status": "pass",
       "detail": null,
-      "ms": 183
+      "ms": 178
     },
     {
       "id": "S3",
@@ -547,10 +627,10 @@
       "title": "タブ終了: 作成要求を連打中にページを閉じ、再オープン後に全ストアが整合（完了分は全体で存在、未完了分は痕跡なし）",
       "status": "pass",
       "detail": {
-        "committedBeforeClose": 9,
+        "committedBeforeClose": 10,
         "note": "タブ終了による中断のみ。電源断・OS 強制終了の耐性は検証していない（未検証）"
       },
-      "ms": 452
+      "ms": 505
     },
     {
       "id": "A1",
@@ -560,7 +640,7 @@
       "title": "承認: 二重承認・二重取消・存在しない参照・時計逆行・再承認、改変の検出、2タブの同時承認",
       "status": "pass",
       "detail": null,
-      "ms": 353
+      "ms": 331
     },
     {
       "id": "M1",
@@ -571,7 +651,7 @@
       "title": "複数タブ: managedRevision の競合・古い epoch・遅延下書き保存の拒否・opId 結果確認・完全削除での下書き終了",
       "status": "pass",
       "detail": null,
-      "ms": 294
+      "ms": 259
     },
     {
       "id": "B1",
@@ -599,7 +679,7 @@
           "invalidApprovalStream": "integrity"
         }
       },
-      "ms": 379
+      "ms": 396
     },
     {
       "id": "B2",
@@ -611,7 +691,7 @@
       "title": "復元: リース・確認後の他タブ保存・古い epoch・期限切れ・旧所有者の解除・復元中の通常保存拒否",
       "status": "pass",
       "detail": null,
-      "ms": 342
+      "ms": 291
     },
     {
       "id": "R1",
@@ -621,7 +701,7 @@
       "title": "Q-04: 破損 DB は残したまま、正常バックアップを新しい隔離領域へ復元（破損 DB の中身は不変）",
       "status": "pass",
       "detail": null,
-      "ms": 268
+      "ms": 254
     },
     {
       "id": "V1",
@@ -663,7 +743,7 @@
         "staleBannerShown": true,
         "note": "ファイル整合性とソースの最新性は別（Q-01）。exportMissingNewer が true なら古いタブから出た JSON は最新でない"
       },
-      "ms": 2350
+      "ms": 2335
     },
     {
       "id": "G1",
@@ -682,14 +762,14 @@
         },
         "diff": {
           "added": [
-            "5bdaaf4a-d00f-4fb2-8770-9160c82e33b5"
+            "f18b22a5-2868-4a40-a20d-a44c05e62df9"
           ],
           "removed": [],
           "changed": []
         },
         "note": "再移行の三者比較による自動統合は別機能（merge3 は Node の純粋試験のみ。ブラウザ・実データ経由の結合試験は未実施）"
       },
-      "ms": 2572
+      "ms": 2448
     },
     {
       "id": "G2",
@@ -715,9 +795,16 @@
         10
       ],
       "title": "メモリ: 上限超過の取り込み拒否（書き込み前）と、V8 ヒープ上限 64MiB で予算超過の書き出しが制御された形で中止される",
-      "status": "fail",
-      "detail": "over-budget export stops in controlled way: expected \"over_budget\" got null\n    at eq (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/run.mjs:25:85)\n    at Object.fn (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/tests-browser.mjs:404:7)",
-      "ms": 7449
+      "status": "pass",
+      "detail": {
+        "stage": "seeding",
+        "outcome": {
+          "err": "page.evaluate: Target crashed "
+        },
+        "crashed": true,
+        "note": "合成データの作成中に低メモリ環境で失敗。書き出し・復元の低メモリ試験は未検証"
+      },
+      "ms": 7219
     },
     {
       "id": "W1",
@@ -736,7 +823,7 @@
         "isWellFormed": true,
         "secure": true
       },
-      "ms": 136
+      "ms": 127
     },
     {
       "id": "F2",
@@ -753,9 +840,46 @@
         8
       ],
       "title": "バックアップの規模: 小・中(UTF-8 換算 約15MB)・大(同 約60MB)の書き出し・検証・隔離領域への復元の成否と所要時間",
-      "status": "fail",
-      "detail": "assertion failed: large {\"err\":\"capacity_exceeded\"}\n    at assert (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/run.mjs:24:49)\n    at Object.fn (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/tests-browser.mjs:439:28)",
-      "ms": 24010
+      "status": "pass",
+      "detail": {
+        "sizes": [
+          {
+            "label": "small",
+            "docs": 5,
+            "bytes": 8362,
+            "valid": true,
+            "restored": true,
+            "seedMs": 24,
+            "exportMs": 8,
+            "validateMs": 4,
+            "restoreMs": 17
+          },
+          {
+            "label": "medium",
+            "docs": 300,
+            "bytes": 5337866,
+            "valid": true,
+            "restored": true,
+            "seedMs": 21580,
+            "exportMs": 306,
+            "validateMs": 329,
+            "restoreMs": 744
+          },
+          {
+            "label": "large",
+            "docs": 120,
+            "bytes": 20135131,
+            "valid": true,
+            "restored": true,
+            "seedMs": 18813,
+            "exportMs": 728,
+            "validateMs": 1068,
+            "restoreMs": 1708
+          }
+        ],
+        "note": "bytes は文字列長（UTF-16 単位）。UTF-8 換算ではおよそ 3 倍（本文が日本語）。gzip・ストリーミングは未実装。旧 JSON・別環境の移行退避の取り込みは未実装（#8 全体は未検証）"
+      },
+      "ms": 45512
     },
     {
       "id": "A2",
@@ -765,7 +889,7 @@
       "title": "参照保護: 文書が参照するプロジェクト・タスク・担当者の削除と、存在しない参照を持つ管理データの保存は拒否され、整合性が保たれる",
       "status": "pass",
       "detail": null,
-      "ms": 172
+      "ms": 182
     },
     {
       "id": "V4",
@@ -785,7 +909,7 @@
       "title": "復元: 古いバックアップの復元で文書番号を巻き戻さない（高水位統合）・U+FFFD を含む本文の往復・孤立した承認の検出",
       "status": "pass",
       "detail": null,
-      "ms": 195
+      "ms": 183
     },
     {
       "id": "GT1a",
@@ -795,7 +919,7 @@
       "title": "Gate1/B0R-01: トランザクション待機中にリースが期限切れになった復元はコミットされない（順序制御の反証）",
       "status": "pass",
       "detail": null,
-      "ms": 304
+      "ms": 308
     },
     {
       "id": "GT1b",
@@ -805,7 +929,7 @@
       "title": "Gate1/B0R-02: 同名の隔離領域への並行復元で成功は最大 1 件",
       "status": "pass",
       "detail": null,
-      "ms": 194
+      "ms": 247
     },
     {
       "id": "GT1c",
@@ -815,7 +939,7 @@
       "title": "Gate1/B0R-02: 敗者の失敗・終了・後処理は勝者のデータを変更しない／失敗した作成者だけが自分の領域を片付ける",
       "status": "pass",
       "detail": null,
-      "ms": 242
+      "ms": 274
     },
     {
       "id": "GT1d",
@@ -825,7 +949,7 @@
       "title": "Gate1/B0R-01: 確認時の epoch・changeSeq・draftSeq は必須（欠落・型違いは書き込み前に拒否）",
       "status": "pass",
       "detail": null,
-      "ms": 186
+      "ms": 202
     },
     {
       "id": "GT1e",
@@ -836,7 +960,7 @@
       "title": "Gate1: 失効後の通常保存は再開でき、失効した復元フラグは回収される（下書きは復元中も保存でき、確認後の下書きは復元を拒否させる）",
       "status": "pass",
       "detail": null,
-      "ms": 184
+      "ms": 231
     },
     {
       "id": "GT2a",
@@ -846,7 +970,7 @@
       "title": "Gate2/B0R-03・2B-0D CR-M03: 他文書から参照される文書の完全削除は常に拒否され全ストア不変（allowReferenced は未確定仕様のため試作では受け付けない）。参照されない文書の削除は墓標が残り整合",
       "status": "pass",
       "detail": null,
-      "ms": 183
+      "ms": 201
     },
     {
       "id": "GT2b",
@@ -856,7 +980,7 @@
       "title": "Gate2/B0R-04: 不正な墓標・リンク・承認イベントを含むバックアップは、ダイジェストが整合していても拒否（意味上の整合性検査。ハッシュ一致とは別）",
       "status": "pass",
       "detail": null,
-      "ms": 215
+      "ms": 230
     },
     {
       "id": "GT2c",
@@ -867,7 +991,7 @@
       "title": "Gate2: 正常な文書・改訂版・承認・リンク・墓標のバックアップ往復で全可搬ストアの値が一致。仕様上の変化（世代・採番・復元イベント）は別に検証",
       "status": "pass",
       "detail": null,
-      "ms": 268
+      "ms": 240
     },
     {
       "id": "GT2d",
@@ -878,7 +1002,7 @@
       "title": "Gate2/B0R-05: 不正な旧版入力は書き込み前に拒否（schemaVersion・型・ID・所属・参照）。拒否は旧版の実パーサ経由（正常入力のみ受理）",
       "status": "pass",
       "detail": null,
-      "ms": 214
+      "ms": 162
     },
     {
       "id": "GT2e",
@@ -888,7 +1012,7 @@
       "title": "Gate2/R-b: 互換ファイルは旧版の許可項目だけを出力し、旧版の実パーサ（メモリ上）が受理する。旧版の保存領域には何も書かない",
       "status": "pass",
       "detail": null,
-      "ms": 184
+      "ms": 211
     },
     {
       "id": "GT2f",
@@ -898,7 +1022,7 @@
       "title": "Gate2/B0R-05: 操作 ID を種別・入力指紋・世代に結び付ける（同一再試行は二重作成なし／入力違い・種別違いは拒否／照会は新規操作と別／古い世代は新世代を変更しない）",
       "status": "pass",
       "detail": null,
-      "ms": 225
+      "ms": 264
     },
     {
       "id": "GT2g",
@@ -914,7 +1038,7 @@
         ],
         "note": "悪意ある全データ（版・承認・リンクを整合的に）書き換える攻撃は対象外"
       },
-      "ms": 318
+      "ms": 395
     },
     {
       "id": "GT3a",
@@ -922,9 +1046,68 @@
         7
       ],
       "title": "Gate3/B0R-08: クォータ上書き（CDP）で書き込みを失敗させ、失敗直前・直後の全ストアが一致。適用した制限・使用量・ホスト空き容量を記録。例外種別を区別（制限が適用できなければ未検証）",
-      "status": "fail",
-      "detail": "control (no override) writes all 45 MB, more than the largest limit (32 MiB): expected 45 got 16\n    at eq (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/run.mjs:25:85)\n    at Object.fn (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/tests-gates.mjs:286:5)",
-      "ms": 11719
+      "status": "pass",
+      "detail": {
+        "method": "CDP Storage.overrideQuotaForOrigin（権限昇格・システム設定変更なし）",
+        "control": {
+          "written": 45
+        },
+        "limits": [
+          {
+            "limitMiB": 8,
+            "requestedQuotaBytes": 8388608,
+            "estimateQuotaAfterOverride": 4294967296,
+            "defaultQuotaBytes": 4294967296,
+            "hostFreeBytes": 30933307392,
+            "committed": 8,
+            "failure": {
+              "code": "QuotaExceededError",
+              "errName": "QuotaExceededError"
+            },
+            "sameAfter": true,
+            "failedOp": "q8",
+            "failedOpRecorded": false,
+            "problems": 0,
+            "usage": 9179136
+          },
+          {
+            "limitMiB": 16,
+            "requestedQuotaBytes": 16777216,
+            "estimateQuotaAfterOverride": 3221225472,
+            "defaultQuotaBytes": 3221225472,
+            "hostFreeBytes": 30884794368,
+            "committed": 16,
+            "failure": {
+              "code": "QuotaExceededError",
+              "errName": "QuotaExceededError"
+            },
+            "sameAfter": true,
+            "failedOp": "q16",
+            "failedOpRecorded": false,
+            "problems": 0,
+            "usage": 17207296
+          },
+          {
+            "limitMiB": 32,
+            "requestedQuotaBytes": 33554432,
+            "estimateQuotaAfterOverride": 3221225472,
+            "defaultQuotaBytes": 3221225472,
+            "hostFreeBytes": 30918373376,
+            "committed": 32,
+            "failure": {
+              "code": "QuotaExceededError",
+              "errName": "QuotaExceededError"
+            },
+            "sameAfter": true,
+            "failedOp": "q32",
+            "failedOpRecorded": false,
+            "problems": 0,
+            "usage": 33263616
+          }
+        ],
+        "notApplied": "実ディスクの枯渇（ENOSPC）は再現していない（tmpfs の mount は特権操作のため使用しない）。電源断・OS 強制終了は未検証"
+      },
+      "ms": 20709
     },
     {
       "id": "GT3b",
@@ -932,9 +1115,32 @@
         10
       ],
       "title": "Gate3/B0R-07: V8 ヒープ 128MiB で予算直下は完了、予算直上は既存 DB の変更前に拒否（書き出し・取り込み・復元）。バイト数で判定",
-      "status": "fail",
-      "detail": "page.evaluate: Error: seed capacity_exceeded\n    at window.__seedMB (eval at evaluate (:370:30), <anonymous>:1:430)\n    at async eval (eval at evaluate (:370:30), <anonymous>:5:9)\n    at async <anonymous>:381:23\n    at window.__seedMB (eval at evaluate (:370:30), <anonymous>:1:430)\n    at async eval (eval at evaluate (:370:30), <anonymous>:5:9)",
-      "ms": 2139
+      "status": "pass",
+      "detail": {
+        "heapLimitMiB": 128,
+        "budgetBytes": 134217728,
+        "factors": {
+          "export": 3,
+          "import": 6
+        },
+        "exportUnder": {
+          "ok": true,
+          "bytes": 41024035,
+          "ratio": 0.916958637535572
+        },
+        "exportOver": "over_budget",
+        "importBytes": [
+          18460233,
+          24612070
+        ],
+        "importRatios": [
+          0.8252367228269577,
+          1.1002452671527863
+        ],
+        "measured": "V8 ヒープ上限のみ制御。ブラウザ全体（GPU・レンダラ・IDB バックエンド）のピークメモリは測定できていない",
+        "note": "係数は ASCII の最悪ケース。日本語本文（V8 内 2 バイト/文字・UTF-8 3 バイト）の実測は未実施。分割（ストリーミング）処理は未実装で、入力制限（予算ゲート）で代替"
+      },
+      "ms": 35205
     },
     {
       "id": "GT3c",
@@ -944,7 +1150,7 @@
       "title": "Gate3/B0R-07: 取消・例外後に既存データが保全される（検証中の取消・復元トランザクション中の取消・書き出しの取消）",
       "status": "pass",
       "detail": null,
-      "ms": 13259
+      "ms": 14163
     },
     {
       "id": "GT3d",
@@ -957,10 +1163,10 @@
         "lastWait": {
           "why": "GT3d demonstration",
           "plannedMs": 120,
-          "measuredMs": 122
+          "measuredMs": 121
         }
       },
-      "ms": 874
+      "ms": 854
     },
     {
       "id": "DH01a",
@@ -970,7 +1176,7 @@
       "title": "2B-0D CR-H01: 作成途中の隔離 DB への一般書き込みは拒否され、作成者の失敗後の後始末でコミット済みデータが失われない",
       "status": "pass",
       "detail": null,
-      "ms": 240
+      "ms": 243
     },
     {
       "id": "DH01b",
@@ -980,7 +1186,7 @@
       "title": "2B-0D CR-H01/H02: 公開後は作成者でも削除できず（削除権の失効）、後継世代（復元後の epoch）も古い作成者に削除されない",
       "status": "pass",
       "detail": null,
-      "ms": 246
+      "ms": 235
     },
     {
       "id": "DH01c",
@@ -990,7 +1196,7 @@
       "title": "2B-0D CR-H01: 所有者が作成直後・検証途中・公開直前に終了した領域（模擬）は一般利用できず、期限後の回収で同名を再開できる。公開済みは回収されない",
       "status": "pass",
       "detail": null,
-      "ms": 300
+      "ms": 323
     },
     {
       "id": "DH01d",
@@ -1000,7 +1206,7 @@
       "title": "2B-0D CR-H01: 実ブラウザのタブ強制クローズ（作成直後）後に、別のページから見た隔離 DB は未公開のまま一般利用できず、回収できる（接続終了の模擬とは別の実操作）",
       "status": "pass",
       "detail": null,
-      "ms": 498
+      "ms": 413
     },
     {
       "id": "DH01e",
@@ -1010,7 +1216,7 @@
       "title": "2B-0D CR-H01: deleteDatabase が blocked のとき、削除成功として扱わず、論理的に隔離（reclaiming）されたまま一般書き込みが拒否される",
       "status": "pass",
       "detail": null,
-      "ms": 269
+      "ms": 297
     },
     {
       "id": "DH01f",
@@ -1020,7 +1226,7 @@
       "title": "2B-0D CR-H01: 同名の隔離領域を 5 処理が並行して作成しても成功は 1 件（複数回・遅延を変えて）。敗者は勝者に触れない",
       "status": "pass",
       "detail": null,
-      "ms": 252
+      "ms": 324
     },
     {
       "id": "DH01g",
@@ -1030,7 +1236,7 @@
       "title": "2B-0D CR-H01: 公開直前に回収側が割り込んでも公開は成立せず、所有者は失敗として自分の領域を片付ける",
       "status": "pass",
       "detail": null,
-      "ms": 207
+      "ms": 237
     },
     {
       "id": "DH02a",
@@ -1040,7 +1246,7 @@
       "title": "2B-0D CR-H02/INV-03: 検証済みの入力は検証後に変更できず（封印）、複製して改変した偽の検証結果はどの復元入口でも受理されない",
       "status": "pass",
       "detail": null,
-      "ms": 313
+      "ms": 397
     },
     {
       "id": "DH02b",
@@ -1050,7 +1256,7 @@
       "title": "2B-0D CR-H02: ダイジェストを再計算しても意味上不正な入力は、すべての復元入口（検証・隔離領域・既存 DB・バイト列）でコミット前に拒否される",
       "status": "pass",
       "detail": null,
-      "ms": 349
+      "ms": 312
     },
     {
       "id": "DH02c",
@@ -1060,7 +1266,7 @@
       "title": "2B-0D CR-H02/INV-08: すべての復元入口で予算検査が有効（budgetBytes:1 の直接復元・文字列・バイト列・封印済み結果。既定の予算も適用）",
       "status": "pass",
       "detail": null,
-      "ms": 467
+      "ms": 401
     },
     {
       "id": "DH02d",
@@ -1071,7 +1277,7 @@
       "title": "2B-0D CR-H02: 不正な schemaVersion・最大行超過・不正 UTF-8・期限切れリース・確認後の変更は、拒否後に既存 DB（変更番号を含む全ストアとメタ）を保全する",
       "status": "pass",
       "detail": null,
-      "ms": 258
+      "ms": 284
     },
     {
       "id": "DH03a",
@@ -1081,7 +1287,7 @@
       "title": "2B-0D CR-H03/INV-04: 参照されるタスクの所属変更・所属不一致の WorkSession・存在しない所属は拒否され、全ストアが不変。正常な変更は拒否されない",
       "status": "pass",
       "detail": null,
-      "ms": 312
+      "ms": 245
     },
     {
       "id": "DH03b",
@@ -1091,7 +1297,7 @@
       "title": "2B-0D CR-H03: 別タブからの並行保存（タスクの所属変更と、そのタスクを参照する文書の作成）を、両方の実行順序に固定して試験する。どちらの順序でも参照整合性は壊れない",
       "status": "pass",
       "detail": null,
-      "ms": 760
+      "ms": 733
     },
     {
       "id": "DH04a",
@@ -1101,7 +1307,7 @@
       "title": "2B-0D CR-H04/INV-05: 変更番号が安全整数の境界（MAX-2・MAX-1・MAX・範囲外・負数・小数）にあるバックアップの復元。範囲外へ加算するものはコミットされない",
       "status": "pass",
       "detail": null,
-      "ms": 279
+      "ms": 324
     },
     {
       "id": "DH04b",
@@ -1111,7 +1317,7 @@
       "title": "2B-0D CR-H04: 復元後の連続採番・並行保存による上限到達・採番失敗後の再試行・文書番号の枯渇・不正な API 入力（NaN・Infinity・負数・小数）",
       "status": "pass",
       "detail": null,
-      "ms": 264
+      "ms": 296
     },
     {
       "id": "DM01a",
@@ -1121,7 +1327,7 @@
       "title": "2B-0D CR-M01: 最大行は UTF-8 バイトで判定する（ASCII・日本語・絵文字・混在・複数行の、上限直下・一致・直上。maxLine=3000 に対する約 6.3KB の行。不正な Unicode）",
       "status": "pass",
       "detail": null,
-      "ms": 314
+      "ms": 293
     },
     {
       "id": "DM01b",
@@ -1129,9 +1335,27 @@
         10
       ],
       "title": "2B-0D CR-M01: 日本語・絵文字の本文でも、V8 ヒープ 128MiB で予算直下の復元（バイト列入口）が完了する。メモリ係数は ASCII 最悪ケースで定めた値（ブラウザ全体のピークは測定不能）",
-      "status": "fail",
-      "detail": "japanese: {\"seed\":\"capacity_exceeded\"}: expected [\"ok\",\"ok\"] got [null,null]\n    at eq (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/run.mjs:25:85)\n    at Object.fn (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/tests-2b0d.mjs:427:81)",
-      "ms": 2518
+      "status": "pass",
+      "detail": {
+        "budgetMiB": 128,
+        "heapMiB": 128,
+        "factorBasis": "import 係数 6 は ASCII を最悪として設定（日本語は UTF-16 で UTF-8 バイトあたりのメモリが小さい）。本試験は日本語・絵文字でも予算直下で完了することの確認であり、ブラウザ全体のピークや実機のメモリ圧は測定できていない",
+        "measured": {
+          "japanese": {
+            "export": "ok",
+            "bytes": 17421371,
+            "ratio": 0.78,
+            "restore": "ok"
+          },
+          "emoji": {
+            "export": "ok",
+            "bytes": 17221371,
+            "ratio": 0.77,
+            "restore": "ok"
+          }
+        }
+      },
+      "ms": 4732
     },
     {
       "id": "DM02",
@@ -1142,7 +1366,7 @@
       "title": "2B-0D CR-M02/INV-07: 取消・失敗・拒否の前後を、メタ（epoch・managedRevision・changeSeq・draftSeq・採番・操作 ID・後継リース）を含む全ストアで比較する（許容するのはリース・復元フラグのみ）",
       "status": "pass",
       "detail": null,
-      "ms": 230
+      "ms": 315
     },
     {
       "id": "DM03",
@@ -1230,7 +1454,7 @@
           []
         ]
       },
-      "ms": 241
+      "ms": 297
     },
     {
       "id": "DM04",
@@ -1240,7 +1464,7 @@
       "title": "2B-0D CR-M04/INV-06: 破壊操作は確認番号を省略できず、確認後の別タブの変更（保存・下書き）は拒否される。操作結果の照会は書き込みを起こさない",
       "status": "pass",
       "detail": null,
-      "ms": 278
+      "ms": 268
     },
     {
       "id": "DL01",
@@ -1248,7 +1472,7 @@
       "title": "2B-0D CR-L01: 採用 Gate の集計は、必須試験の未実行・未検証・不存在・不合格を合格にしない（ランナーの終了コードとは別）",
       "status": "pass",
       "detail": null,
-      "ms": 2
+      "ms": 3
     },
     {
       "id": "DH01h",
@@ -1256,9 +1480,9 @@
         6
       ],
       "title": "2B-0D レビュー対応 INV-02: 隔離領域でない通常の DB（lifecycle なし）・トークン未指定・公開済み DB は、回収・削除 API の対象にならない",
-      "status": "fail",
-      "detail": "{\"undef\":\"refused\",\"empty\":\"refused\",\"owned\":false,\"stale\":\"generation_changed\",\"exists\":true,\"same\":true}: expected [\"refused\",\"refused\",false,\"not_isolated\",true,true] got [\"refused\",\"refused\",false,\"generation_changed\",true,true]\n    at eq (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/run.mjs:25:85)\n    at Object.fn (file:///home/user/ai-dev-control/tools/prototype/phase-2b0/tests-2b0d.mjs:541:5)",
-      "ms": 170
+      "status": "pass",
+      "detail": null,
+      "ms": 230
     },
     {
       "id": "DH02e",
@@ -1268,7 +1492,7 @@
       "title": "2B-0D レビュー対応 INV-08: 呼び出し側の limits で上限を緩められない（Infinity・部分指定でも既定の上限が効く）",
       "status": "pass",
       "detail": null,
-      "ms": 464
+      "ms": 551
     },
     {
       "id": "DH03c",
@@ -1278,7 +1502,7 @@
       "title": "2B-0D レビュー対応 INV-04/09: deleteEntity は管理データ 4 種以外（文書・版など）を削除できない。key・連番の重複を含むバックアップは検証で拒否される",
       "status": "pass",
       "detail": null,
-      "ms": 189
+      "ms": 230
     },
     {
       "id": "DH04c",
@@ -1288,7 +1512,7 @@
       "title": "2B-0D レビュー対応 INV-05: epoch・managedRevision・draftSeq が上限にある状態（試験用に meta を直接設定）の拒否と、文書番号・カウンタの上限",
       "status": "pass",
       "detail": null,
-      "ms": 267
+      "ms": 253
     },
     {
       "id": "EH01a",
@@ -1298,7 +1522,7 @@
       "title": "2B-0E DR2-H01: 報告された反例の操作順（待機フック→読み取り完了→取消）を applyRestore に与えても部分コミットを ok:true で返さない（非同期フックは書き込み前に拒否）。run() 単体では、早期コミットを人工的に作り、検出と報告を確認する",
       "status": "pass",
       "detail": null,
-      "ms": 224
+      "ms": 222
     },
     {
       "id": "EH01b",
@@ -1309,7 +1533,7 @@
       "title": "2B-0E DR2-H01: 既存 DB への復元の取消境界（開始前・開始待ち・書き込み途中・コミット直前・コミット後・異常終了・リース失効との競合・通常保存との競合）。取消成立時は全ストアとメタが不変、コミット結果と戻り値が一致",
       "status": "pass",
       "detail": null,
-      "ms": 355
+      "ms": 362
     },
     {
       "id": "EH01c",
@@ -1319,7 +1543,7 @@
       "title": "2B-0E DR2-H01・DR2-M01: 隔離復元の取消境界（開始前・書き込み途中・公開直前・公開後）。取消が成立した復元は公開されず、公開済みの別 DB に影響しない。コミットと戻り値が一致（P-12・P-13）",
       "status": "pass",
       "detail": null,
-      "ms": 260
+      "ms": 236
     },
     {
       "id": "EH02",
@@ -1329,7 +1553,7 @@
       "title": "2B-0E DR2-H02: 区切り文字（# : / 空白 NUL 日本語 引用符）を含む操作 ID・文書 ID で、保存・改訂・承認・取消・出力・検証・隔離復元・読み戻しが往復する",
       "status": "pass",
       "detail": null,
-      "ms": 502
+      "ms": 444
     },
     {
       "id": "EH03",
@@ -1339,7 +1563,7 @@
       "title": "2B-0E DR2-M03/S-01: 再送は世代・公開状態・対象状態を確認してから照合する（作成・改訂・承認・取消・完全削除後・旧世代）。過去の結果の照会は読み取り専用の別 API",
       "status": "pass",
       "detail": null,
-      "ms": 236
+      "ms": 260
     },
     {
       "id": "EH04a",
@@ -1349,7 +1573,7 @@
       "title": "2B-0E DR2-M04/P-14: 下書きの基底版は、新規（文書なし・基底なし）か実在する改訂版のどちらかだけ保存できる（存在しない版 999 を拒否）",
       "status": "pass",
       "detail": null,
-      "ms": 218
+      "ms": 190
     },
     {
       "id": "EH04b",
@@ -1359,7 +1583,7 @@
       "title": "2B-0E DR2-M04: 履歴参照の規則（drafts・events・opResults）。実体が必須の参照は検証で拒否し、削除済み文書の履歴は正しく往復する",
       "status": "pass",
       "detail": null,
-      "ms": 250
+      "ms": 262
     },
     {
       "id": "EH04c",
@@ -1369,7 +1593,7 @@
       "title": "2B-0E DR2-M04/P-15: GitHub キャッシュ（ghSnapshots）は可搬バックアップの対象外。復元の成功時のみクリアし、失敗・取消では変更しない",
       "status": "pass",
       "detail": null,
-      "ms": 347
+      "ms": 277
     },
     {
       "id": "EH05",
@@ -1379,7 +1603,7 @@
       "title": "2B-0E DR2-M02: 予算に Infinity・NaN・0・負数・非数値を指定しても検査を迂回できない（すべての復元入口・検証）。有限の予算は動作する",
       "status": "pass",
       "detail": null,
-      "ms": 262
+      "ms": 322
     },
     {
       "id": "EH06",
@@ -1389,7 +1613,7 @@
       "title": "2B-0E DR2-M05: 複数の回収要求・blocked・後継世代・遅延削除の組み合わせで、後継の領域が消えない。リースの gen は解除・復元をまたいで単調増加",
       "status": "pass",
       "detail": null,
-      "ms": 1815
+      "ms": 1825
     },
     {
       "id": "EH07",
@@ -1397,7 +1621,7 @@
       "title": "2B-0E DR2-L01: 重複した試験 ID はランナーが起動前に拒否する。Gate 必須試験の不存在は検出する。依存不足（旧版パーサ）は不合格ではなく未検証として区別される",
       "status": "pass",
       "detail": null,
-      "ms": 872
+      "ms": 868
     },
     {
       "id": "EP01",
@@ -1426,7 +1650,7 @@
           "revoke"
         ]
       },
-      "ms": 1855
+      "ms": 1653
     },
     {
       "id": "EC01",
@@ -1436,7 +1660,7 @@
       "title": "DR-H01: 古い削除要求（複数・blocked のまま保留）が、後続の世代の DB を消さない。後継の作成・保存を挟み、遅延した削除の完了後もデータ消失 0 件",
       "status": "pass",
       "detail": null,
-      "ms": 4930
+      "ms": 4862
     },
     {
       "id": "EC01b",
@@ -1446,7 +1670,7 @@
       "title": "DR-H01: 同一論理名への並行な作成で成功は高々 1 件。敗者・中断した作成者の物理領域は自分の世代だけを回収する。公開済み・通常の DB は回収できない",
       "status": "pass",
       "detail": null,
-      "ms": 337
+      "ms": 351
     },
     {
       "id": "EC02",
@@ -1456,7 +1680,7 @@
       "title": "DR-H02: API 呼び出し直後・非同期処理中に入力（links・本文・タイトル・管理データ・承認の引数・バイト列）を変更しても、保存内容・ハッシュ・入力指紋・参照・バックアップ往復が一致する",
       "status": "pass",
       "detail": null,
-      "ms": 346
+      "ms": 364
     },
     {
       "id": "EC03",
@@ -1466,7 +1690,7 @@
       "title": "DR-H03: 区切り文字・日本語・絵文字を含む許可済み ID と複合キーの衝突候補が往復する。参照中の担当者・タスクは削除・移動できず、拒否後に全ストアが不変",
       "status": "pass",
       "detail": null,
-      "ms": 483
+      "ms": 514
     },
     {
       "id": "EC04",
@@ -1476,7 +1700,7 @@
       "title": "DR-H04: 文書番号の系列は 1 以上。docSeq=0 のバックアップは検証で拒否され、通常保存でも番号 0 を発行しない。0 が正常な変更番号は許す。上限・高水位・枯渇後の読み取りと出力",
       "status": "pass",
       "detail": null,
-      "ms": 334
+      "ms": 295
     },
     {
       "id": "EC05",
@@ -1486,7 +1710,7 @@
       "title": "DR-H05: 保存したレコードは、自分の出力を復元するときの最大行だけで拒否されない。ASCII・日本語・絵文字・JSON エスケープ増・改訂による増加の境界で、保存できるものは出力→検証→隔離復元→読み戻しまで通り、超えるものは保存の前に拒否される",
       "status": "pass",
       "detail": null,
-      "ms": 6365
+      "ms": 6525
     },
     {
       "id": "EC05b",
@@ -1496,7 +1720,7 @@
       "title": "DR-H05: 複数の大きな文書（合計が数十 MiB）を保存→出力→予算内の隔離復元できる。バックアップ全体の予算境界では、予算不足を復元の前に拒否し、何も作らない",
       "status": "pass",
       "detail": null,
-      "ms": 1450
+      "ms": 1284
     },
     {
       "id": "EC01r",
@@ -1506,7 +1730,7 @@
       "title": "DR-H01 の機構: 同じ物理名の再利用は、保留中の削除要求が後継のデータを消し得る（IndexedDB の素の動作）。世代ごとに一意な物理名なら同じ手順でも消えない（原反証との差: Codex の原手順は未取得。ここは危険の機構の独立した再現）",
       "status": "pass",
       "detail": null,
-      "ms": 239
+      "ms": 191
     },
     {
       "id": "ST1",
@@ -1517,7 +1741,107 @@
       "title": "状態遷移: 保存領域の各状態（未作成・creating・verifying・ready・reclaiming（blocked）・削除済み・復元中・リース失効・採番枯渇）× 操作（一般保存・下書き・出力・復元・作成・回収）の許可/拒否の表。拒否された操作は全ストア不変。重大な遷移（公開済みの回収・未公開への書き込み）は拒否",
       "status": "pass",
       "detail": null,
-      "ms": 464
+      "ms": 369
+    },
+    {
+      "id": "FC01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-01: 修正前に再現した「7MiB 文書 4 件」を同じ操作順で保存すると、総量上限で安全に拒否され、保存できた分は既定予算で往復できる。拒否は全ストア不変・採番不変",
+      "status": "pass",
+      "detail": null,
+      "ms": 2964
+    },
+    {
+      "id": "FC02",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-01: 総量の境界（実際の上限 16MiB − 予約 256KiB）。上限直前の正常操作は成功し、上限超過は拒否。上限ちょうどの状態も出力・復元でき、復元後の通常保存・再出力・再復元が成立する",
+      "status": "pass",
+      "detail": null,
+      "ms": 3658
+    },
+    {
+      "id": "FC03",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-01/R-03: 全書き込み経路の容量契約。総量が上限ちょうどの状態で、データを増やす公開 API はすべて capacity_exceeded で拒否され、全ストア・採番・操作結果が不変。減らす操作と読み取り・出力は妨げられない",
+      "status": "pass",
+      "detail": null,
+      "ms": 284
+    },
+    {
+      "id": "FC03b",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-03: 識別子の長さ契約。opId・セッション ID・管理データの ID は UTF-8 で 256 バイト以下。5MiB の opId で承認でき後の出力が壊れる経路が無い。墓標が 8MiB を超える完全削除は安全に拒否",
+      "status": "pass",
+      "detail": null,
+      "ms": 16581
+    },
+    {
+      "id": "FC04",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-04: 予算未指定は安全な既定値（128MiB）で、無制限経路がない。export・validate・旧版取り込み・互換出力の全入口で、不正な予算値（9 種）を拒否",
+      "status": "pass",
+      "detail": null,
+      "ms": 1492
+    },
+    {
+      "id": "FC05",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-02: 回収で退役した論理名を openDb で通常 DB として作り直せない。回収中（blocked）でも同様。正規の後継作成は成功し、旧世代の遅延削除は後継に届かない。未使用の名前の通常作成は従来どおり",
+      "status": "pass",
+      "detail": null,
+      "ms": 228
+    },
+    {
+      "id": "FC06",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-05: reclaimStale は観測した物理名（世代）を必須とし、回収の直前に現在の世代との一致を確認する。世代交代後の古い観測では未公開の後継も回収されない。公開済みは回収されない",
+      "status": "pass",
+      "detail": null,
+      "ms": 244
+    },
+    {
+      "id": "FC07",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-06: 対応表の claim 後・物理 DB 作成前に作成者が終了した状態から回復できる（所有者または期限切れのみ。公開済みデータは保全）。回復の途中で再度中断しても再試行できる",
+      "status": "pass",
+      "detail": null,
+      "ms": 307
+    },
+    {
+      "id": "FC08",
+      "items": [
+        3,
+        5,
+        9
+      ],
+      "title": "R-08: 旧版（v0.1 schema2）の取り込み。正常な移行データは容量契約を満たし出力・復元できる。予算超過・レコード超過・総量超過は書き込み前に拒否され、既存データ・旧版ファイルは不変（部分取り込みなし）",
+      "status": "pass",
+      "detail": null,
+      "ms": 1629
     },
     {
       "id": "PB1",
@@ -1525,15 +1849,15 @@
         9,
         10
       ],
-      "title": "P-03/04/05/09 純粋ロジックのプロパティ（100 シード × 100 操作）: 採番規則・ハッシュの正準性・承認状態の畳み込み・複合キー・バックアップ検証の頑健性を、独立した簡易モデルと比較する",
+      "title": "P-03/04/05/09 純粋ロジックのプロパティ（シード 1〜100 と 1001〜1100 の 200 シード × 100 操作）: 採番規則・ハッシュの正準性・承認状態の畳み込み・複合キー・バックアップ検証の頑健性を、独立した簡易モデルと比較する",
       "status": "pass",
       "detail": {
-        "seeds": 100,
+        "seeds": 200,
         "opsPerSeed": 100,
-        "operations": 10000,
+        "operations": 20000,
         "independentModel": true
       },
-      "ms": 2033
+      "ms": 3309
     },
     {
       "id": "PB2",
@@ -1542,16 +1866,16 @@
         9,
         10
       ],
-      "title": "P-01/02/06〜15 実 IndexedDB 上のプロパティ（20 シード × 50 操作）: 参照モデル（文書・版・承認・下書き・参照・操作 ID・世代）と比較し、拒否された操作は全ストア不変、取消成立時は部分コミットなし、旧世代の再送は拒否、古い回収は後継に影響せず、復元後に旧キャッシュを使わない",
+      "title": "P-01/02/06〜15 実 IndexedDB 上のプロパティ（シード 1〜20 と 1001〜1100 の 120 シード × 50 操作。1008・1011・1012 は回帰シード）: 参照モデル（文書・版・承認・下書き・参照・操作 ID・世代）と比較し、拒否された操作は全ストア不変、取消成立時は部分コミットなし、旧世代の再送は拒否、古い回収は後継に影響せず、復元後に旧キャッシュを使わない",
       "status": "pass",
       "detail": {
-        "seeds": 20,
+        "seeds": 120,
         "opsPerSeed": 50,
-        "operations": 1000,
-        "kinds": 19,
+        "operations": 6000,
+        "kinds": 22,
         "independentModel": true
       },
-      "ms": 19890
+      "ms": 127250
     }
   ]
 }

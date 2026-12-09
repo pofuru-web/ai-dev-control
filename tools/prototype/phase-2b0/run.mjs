@@ -10,6 +10,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import { createRequire } from 'node:module';
+import crypto from 'node:crypto';
+import { execSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
@@ -107,16 +109,21 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const file = path.join(OUT, only.length ? 'partial.json' : outName);
   if (!results.some((r) => r.status !== 'not_run' && r.status !== 'not_applicable')) { console.error('0 tests executed'); process.exit(3); }
-  fs.writeFileSync(file, JSON.stringify({ phase: '2B-0', browser: 'chromium', version: browser.version?.(), generatedAt: new Date().toISOString(), summary: sum, adoptionGate: only.length ? null : evaluateGate(results), waits: { count: waits.length, plannedMs: waits.reduce((a, w) => a + w.plannedMs, 0), measuredMs: waits.reduce((a, w) => a + w.measuredMs, 0), entries: waits }, results }, null, 2) + '\n');
+  // 測定対象のソースの識別（結果ファイルの追加でコミット SHA が変わっても、測定したソースとの対応を確認できる）: results/ を除く試作ディレクトリの全ファイルのダイジェスト
+  const srcFiles = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.name === 'results' ? [] : e.isDirectory() ? srcFiles(path.join(d, e.name)) : [path.join(d, e.name)])).sort();
+  const hsh = crypto.createHash('sha256'); const protoDir = path.join(ROOT, 'tools/prototype/phase-2b0'); for (const f of srcFiles(protoDir)) { hsh.update(path.relative(protoDir, f)); hsh.update(fs.readFileSync(f)); }
+  const git = (c) => { try { return execSync('git ' + c, { cwd: ROOT, encoding: 'utf8' }).trim(); } catch { return null; } };
+  const source = { head: git('rev-parse HEAD'), prototypeSourceSha256: hsh.digest('hex'), uncommittedInPrototype: (git('status --porcelain -- tools/prototype/phase-2b0 ":!tools/prototype/phase-2b0/results"') ?? '').split('\n').filter(Boolean).length, node: process.version, pbtSeedsEnv: process.env.ADC_PBT_SEEDS ?? null, filter: only.length ? only : null };
+  fs.writeFileSync(file, JSON.stringify({ phase: '2B-0', browser: 'chromium', version: browser.version?.(), generatedAt: new Date().toISOString(), source, summary: sum, adoptionGate: only.length ? null : evaluateGate(results), waits: { count: waits.length, plannedMs: waits.reduce((a, w) => a + w.plannedMs, 0), measuredMs: waits.reduce((a, w) => a + w.measuredMs, 0), entries: waits }, results }, null, 2) + '\n');
   console.log(sum, '->', path.relative(ROOT, file));
   // CR-L01: ランナーの成否（fail の有無）と採用 Gate の達成は別。ランナーが成功でも採用 Gate が未達なら明示する。
   if (!only.length) console.log('--- 採用 Gate（試験の実行成否とは別の集計）---\n' + formatGate(evaluateGate(results)));
   // B0R-09: 報告書の件数表記は測定 JSON と一致させる（不一致は終了コード 4）。全件実行時のみ検査する。
   if (!only.length) {
-    const docPath = path.join(ROOT, 'docs/v0.2/phase-2b0e-results.md'); const m = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8').match(/<!--counts:pass=(\d+) fail=(\d+) unverified=(\d+) not_run=(\d+) not_applicable=(\d+) total=(\d+)-->/) : null;
+    const docPath = path.join(ROOT, 'docs/v0.2/phase-2b0f-results.md'); const m = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8').match(/<!--counts:pass=(\d+) fail=(\d+) unverified=(\d+) not_run=(\d+) not_applicable=(\d+) total=(\d+)-->/) : null;
     const got = [sum.pass, sum.fail, sum.unverified, sum.not_run, sum.not_applicable, results.length];
     if (m && JSON.stringify(m.slice(1).map(Number)) !== JSON.stringify(got)) { console.error('report counts differ from measurement JSON:', m.slice(1).join(','), 'vs', got.join(',')); process.exit(4); }
-    if (!m) console.error('note: no counts marker in docs/v0.2/phase-2b0e-results.md');
+    if (!m) console.error('note: no counts marker in docs/v0.2/phase-2b0f-results.md');
   }
   process.exit(sum.fail ? 1 : 0);
 }

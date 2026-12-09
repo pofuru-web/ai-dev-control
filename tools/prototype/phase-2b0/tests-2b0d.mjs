@@ -13,6 +13,7 @@ export const SETUP = `
       const r = await store.run(d, ['meta'], async (tx) => store.req(tx.objectStore('meta').get('state')), { mode: 'readonly' }); d.close(); return r.value; };
     window.__exists = async (name) => { const ph = (await window.proto.catalog.physicalOf(name)) ?? name; return (await indexedDB.databases()).some((d) => d.name === ph); }; /* 論理名が現在指す物理 DB の有無（DR-H01） */
     window.__physExists = async (ph) => (await indexedDB.databases()).some((d) => d.name === ph);
+    window.__obs = async (name) => (await window.proto.backup.observeGeneration(name))?.physical ?? name; /* R-05: 回収対象は観測した世代（物理名）で固定する */
     window.__openRepo = async (name) => { const { store } = window.proto; const d = await store.openDb(name, { create: false }); const r = new store.Repo(d); await r.load(); return r; };
     window.__forge = async (text, fn) => {
       const lines = text.split('\\n'); lines.pop(); const header = JSON.parse(lines[0]); const recs = lines.slice(1, -1).map((l) => JSON.parse(l));
@@ -77,12 +78,12 @@ export function register({ test, assert, eq }) {
         o.write = (await repo.putEntity('projects', { id: 'x', name: 'x' })).code; o.draft = (await repo.saveDraft({ sessionId: 's', title: 't', body: 'b' })).code; d.close();
         const dd = await store.openDb(name, { create: false }); o.export = (await backup.exportBackup(dd)).code; dd.close();
         o.sameName = (await backup.restoreIntoFresh(name, text)).code;
-        o.early = (await backup.reclaimStale(name, { ttlMs: 60000, now: Date.now() })).code;
-        o.reclaim = (await backup.reclaimStale(name, { ttlMs: 1000, now: Date.now() + 5000 })).status; o.gone = !(await window.__exists(name));
+        o.early = (await backup.reclaimStale(name, { physical: await window.__obs(name), ttlMs: 60000, now: Date.now() })).code;
+        o.reclaim = (await backup.reclaimStale(name, { physical: await window.__obs(name), ttlMs: 1000, now: Date.now() + 5000 })).status; o.gone = !(await window.__exists(name));
         o.retry = (await backup.restoreIntoFresh(name, text)).ok;
         o.lateOwner = await backup.deleteOwned(name, st.createdBy); // 旧所有者の遅れた後始末は、再作成・公開された新しい領域を消さない
         o.afterLate = await window.__exists(name);
-        o.publishedReclaim = (await backup.reclaimStale(name, { ttlMs: 0, now: Date.now() + 99999 })).code; o.stillThere = await window.__exists(name);
+        o.publishedReclaim = (await backup.reclaimStale(name, { physical: await window.__obs(name), ttlMs: 0, now: Date.now() + 99999 })).code; o.stillThere = await window.__exists(name);
       }
       return out;
     }, { db, base });
@@ -105,7 +106,7 @@ export function register({ test, assert, eq }) {
     const r = await p2.evaluate(async (target) => {
       const { store, backup } = window.proto; const o = {}; o.exists = await window.__exists(target); o.lifecycle = (await window.__lifecycle(target)).lifecycle;
       const d = await store.openDb(target, { create: false }); const repo = new store.Repo(d); await repo.load(); o.write = (await repo.putEntity('projects', { id: 'x', name: 'x' })).code; d.close();
-      o.reclaim = (await backup.reclaimStale(target, { ttlMs: 1000, now: Date.now() + 5000 })).status; o.gone = !(await window.__exists(target)); return o;
+      o.reclaim = (await backup.reclaimStale(target, { physical: await window.__obs(target), ttlMs: 1000, now: Date.now() + 5000 })).status; o.gone = !(await window.__exists(target)); return o;
     }, target);
     eq([r.exists, r.lifecycle, r.write, r.reclaim, r.gone], [true, 'creating', 'not_published', 'deleted', true], 'after a real tab close: ' + JSON.stringify(r));
   });
@@ -155,7 +156,7 @@ export function register({ test, assert, eq }) {
     const { p } = await prep(env); const db = env.uniq(); const name = env.uniq() + '_race';
     const r = await p.evaluate(async ({ db, name }) => {
       const { backup } = window.proto; const text = await window.__mkBackup(db); const o = {};
-      o.owner = await backup.restoreIntoFresh(name, text, { hooks: { beforePublish: async () => { o.reclaimer = await backup.reclaimStale(name, { ttlMs: 0, now: Date.now() + 10 }); } } });
+      o.owner = await backup.restoreIntoFresh(name, text, { hooks: { beforePublish: async () => { o.reclaimer = await backup.reclaimStale(name, { physical: await window.__obs(name), ttlMs: 0, now: Date.now() + 10 }); } } });
       for (let i = 0; i < 60 && (await window.__exists(name)); i++) await new Promise((res) => setTimeout(res, 50));
       o.gone = !(await window.__exists(name)); return o;
     }, { db, name });
@@ -415,7 +416,7 @@ export function register({ test, assert, eq }) {
       const out = {};
       for (const [label, ch, count] of [['japanese', 'あ', 290_000], ['emoji', '😀', 215_000]]) {
         const r = await page.evaluate(async ({ ch, count, tag }) => {
-          const { h, backup } = window.proto; const db = 'dm01b_' + tag + Math.random().toString(36).slice(2, 6); await h.mk(db); const repo = h.repo(db); const o = {};
+          const { h, backup } = window.proto; window.proto.store.testOnly.measurementMode(true); const db = 'dm01b_' + tag + Math.random().toString(36).slice(2, 6); await h.mk(db); const repo = h.repo(db); const o = {};
           for (let i = 0; i < 20; i++) { const x = await h.doc(repo, 'j' + i, { body: ch.repeat(count) + i }); if (!x.ok) { o.seed = x.code; return o; } }
           const ex = await backup.exportBackup(repo.db, { budgetBytes: 128 * 1024 * 1024 }); o.export = ex.ok ? 'ok' : ex.code; if (!ex.ok) return o;
           const bytes = new TextEncoder().encode(ex.text); o.bytes = bytes.length; o.ratio = +(bytes.length * 6 / (128 * 1024 * 1024)).toFixed(2);
@@ -535,7 +536,7 @@ export function register({ test, assert, eq }) {
     const r = await p.evaluate(async (db) => {
       const { h, backup } = window.proto; await h.mk(db); const o = {}; const before = JSON.stringify(await window.__snapAll(db));
       o.undef = (await backup.reclaimOwned(db, undefined)).status; o.empty = (await backup.reclaimOwned(db, '')).status; o.owned = await backup.deleteOwned(db, undefined);
-      o.stale = (await backup.reclaimStale(db, { ttlMs: 0, now: Date.now() + 99999 })).code; o.exists = await window.__exists(db); o.same = JSON.stringify(await window.__snapAll(db)) === before; return o;
+      o.stale = (await backup.reclaimStale(db, { physical: await window.__obs(db), ttlMs: 0, now: Date.now() + 99999 })).code; o.exists = await window.__exists(db); o.same = JSON.stringify(await window.__snapAll(db)) === before; return o;
     }, db);
     eq([r.undef, r.empty, r.owned, r.stale, r.exists, r.same], ['refused', 'refused', false, 'not_isolated', true, true], JSON.stringify(r));
   });

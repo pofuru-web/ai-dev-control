@@ -32,7 +32,7 @@ export const newPhysical = (logical) => `${logical}~${crypto.randomUUID()}`;
 /** 論理名を原子的に確保する。既に対応があれば target_exists（同名並行作成の成功は高々 1 件） */
 export function claim(logical, physical, token) {
   return tx(['names'], 'readwrite', async (t) => {
-    const s = t.objectStore('names'); if (await rq(s.get(logical))) return { ok: false, code: 'target_exists' };
+    const s = t.objectStore('names'); const cur = await rq(s.get(logical)); if (cur?.physical) return { ok: false, code: 'target_exists' }; // 退役の印（physical=null）だけなら、正規の後継作成として確保できる
     await rq(s.put({ logical, physical, token, claimedAt: Date.now() })); return { ok: true };
   });
 }
@@ -40,10 +40,13 @@ export function claim(logical, physical, token) {
 export function release(logical, physical) {
   return tx(['names', 'garbage'], 'readwrite', async (t) => {
     const s = t.objectStore('names'); const cur = await rq(s.get(logical));
-    if (cur?.physical === physical) await rq(s.delete(logical));
+    // 対応を外す代わりに「退役済み」の印を残す（R-02）: 一般の open が同名の通常 DB を作り直して、後継の作成を妨げないようにする
+    if (cur?.physical === physical) await rq(s.put({ logical, physical: null, retiredAt: Date.now() }));
     await rq(t.objectStore('garbage').put({ physical, logical, since: Date.now() }));
     return { released: cur?.physical === physical };
   });
 }
 export const settle = (physical) => tx(['garbage'], 'readwrite', (t) => rq(t.objectStore('garbage').delete(physical)));
 export const garbage = () => tx(['garbage'], 'readonly', (t) => rq(t.objectStore('garbage').getAll()));
+/** 論理名が退役済み（かつて隔離領域があり、回収で対応が外れた）か。 */
+export const isRetired = async (logical) => { const e = await entryOf(logical); return !!e && e.physical === null; };

@@ -5,12 +5,15 @@
 //    書き出し時刻を記録し、再取り込み時は前回との差分を示して止まる（黙って上書き・統合しない）。
 //  - 取り込みは 1 トランザクション。コミット前の中断は痕跡を残さない。同じ ID（SHA-256）の再取り込みは何もしない（冪等）。
 //  - 移行済み DB に別スナップショットが来たら停止して差分を返す（三者比較による再移行は別機能）。
-import { req, run, guard, advance } from './store.mjs';
+import { req, run, guard, advance, PORTABLE_STORES, portableBytes, writeLimit, recordTooLarge } from './store.mjs';
 import { parseStrictJson } from './strict-json.mjs';
 import { sha256Hex } from './canonical.mjs';
 
-/** 旧版ファイルの取り込み・互換ファイル出力の上限（バックアップ検証の既定予算 128MiB と同じ。超過は安全側で拒否） */
+/** 旧版ファイルの取り込み・互換ファイル出力の処理予算（バックアップと同じ 128MiB が既定かつ上限。厳しくはできるが緩められない）。
+ *  メモリの見積りはバックアップの復元と同じ係数（入力の約 6 倍）で判定する。係数は backup.mjs の MEMORY_FACTORS.import と同値（循環参照を避けて複製）。 */
 export const MAX_LEGACY_BYTES = 128 * 1024 * 1024;
+const IMPORT_FACTOR = 6;
+const budgetOk = (b) => Number.isSafeInteger(b) && b > 0 && b <= MAX_LEGACY_BYTES;
 const utf8Len = (t) => new TextEncoder().encode(t).length;
 
 const KINDS = ['projects', 'agents', 'tasks', 'workSessions'];
@@ -25,9 +28,11 @@ const project = (kind, e) => Object.fromEntries(LEGACY_FIELDS[kind].filter((k) =
 
 /** 旧版入力の検証。重複キー拒否の厳密 JSON → app・schemaVersion（ちょうど 2。未知・欠落・文字列は拒否）→ 旧版の実パーサ（型・ID・所属・参照）。
  *  旧版の実パーサはメモリ上で呼ぶだけで、旧版の保存領域には何も書かない。パーサが無い環境では安全側（拒否）。 */
-export async function parseV01(text, { legacy = null } = {}) {
+export async function parseV01(text, { legacy = null, budgetBytes = MAX_LEGACY_BYTES } = {}) {
   if (typeof text !== 'string') return { ok: false, code: 'bad_input' };
-  if (text.length > MAX_LEGACY_BYTES || utf8Len(text) > MAX_LEGACY_BYTES) return { ok: false, code: 'over_budget' };
+  if (!budgetOk(budgetBytes)) return { ok: false, code: 'invalid_budget' }; // 未指定は既定値。明示した不正値は拒否（無制限にしない）
+  // 展開（解析・複製）の前に判定する。長さ×6 が予算を超えれば UTF-8 の計算も不要（バイト数 ≥ 文字数）
+  if (text.length * IMPORT_FACTOR > budgetBytes || utf8Len(text) * IMPORT_FACTOR > budgetBytes) return { ok: false, code: 'over_budget' };
   let j; try { j = parseStrictJson(text); } catch { return { ok: false, code: 'bad_json' }; }
   if (j?.app !== 'ai-dev-control' || typeof j.data !== 'object' || j.data === null || Array.isArray(j.data)) return { ok: false, code: 'not_v01_backup' };
   if (j.data.schemaVersion !== 2) return { ok: false, code: 'unsupported_schema_version' };
@@ -46,9 +51,11 @@ const diff = (cur, inc) => {
 const isEmptyDiff = (d) => Object.values(d).every((x) => !x.added.length && !x.removed.length && !x.changed.length);
 
 /** hooks.failAt: 'before_put' | 'after_puts'（テスト用の障害注入。例外で abort する） */
-export async function importV01(repo, text, { hooks = {}, legacy = null } = {}) {
-  const p = await parseV01(text, { legacy }); if (!p.ok) return p;
-  return run(repo.db, ['meta', ...KINDS], async (tx, abort) => {
+export async function importV01(repo, text, { hooks = {}, legacy = null, budgetBytes = MAX_LEGACY_BYTES } = {}) {
+  const p = await parseV01(text, { legacy, budgetBytes }); if (!p.ok) return p;
+  // 取り込み後のデータが新しい容量契約（レコード上限・総量上限）を満たさなければ、書き込み前に拒否する（R-08）。部分取り込みは残さない。
+  for (const k of KINDS) for (const e of p.data[k]) if (recordTooLarge(k, e)) return { ok: false, code: 'record_too_large' };
+  return run(repo.db, [...new Set(['meta', ...KINDS, ...PORTABLE_STORES])], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state'));
     if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');
     const g = guard(st, repo.ctx, { now: repo.clock, seqs: ['changeSeq', 'managedRevision'] }); if (g) return abort(g); // 他の書き込み経路と同じ共通検査（時刻はトランザクション内で評価・失効フラグの回収を含む）
@@ -60,6 +67,7 @@ export async function importV01(repo, text, { hooks = {}, legacy = null } = {}) 
     if (KINDS.some((k) => cur[k].length) || st.managedRevision > 0) return abort('target_not_empty'); // 移行元なしのデータがある領域へは取り込まない
     if (hooks.failAt === 'before_put') throw Object.assign(new Error('injected'), { code: 'injected_before_put' });
     for (const k of KINDS) for (const e of p.data[k]) await req(tx.objectStore(k).put(e));
+    if ((await portableBytes(tx)) > writeLimit()) return abort('capacity_exceeded'); // 取り込み後の総量が契約内か（同一トランザクション。超過なら全体を破棄）
     if (hooks.failAt === 'after_puts') throw Object.assign(new Error('injected'), { code: 'injected_after_puts' }); // 書き込み後・コミット前に中断 → 全体が破棄される
     st.migration = { snapshotId: p.snapshotId, exportedAt: p.exportedAt, importedAt: new Date(repo.clock()).toISOString(), counts: Object.fromEntries(KINDS.map((k) => [k, p.data[k].length])) };
     st.managedRevision = advance(st.managedRevision); st.changeSeq = advance(st.changeSeq); await req(m.put(st));
@@ -69,10 +77,14 @@ export async function importV01(repo, text, { hooks = {}, legacy = null } = {}) 
 
 /** R-b 互換ファイルの生成。管理データのみ・旧版の許可項目のみ（文書・版・リンク・承認・下書き・新側の追加項目は出さない）。
  *  生成物は旧版の実パーサ（メモリ上）で検証し、通らなければ出力しない。旧版の保存領域へは適用しない。 */
-export async function buildCompatFile(repo, { legacy = null, now = new Date(repo.clock()) } = {}) {
-  const r = await run(repo.db, KINDS, async (tx) => { const o = {}; for (const k of KINDS) o[k] = (await req(tx.objectStore(k).getAll())).map((e) => project(k, e)); return o; }, { mode: 'readonly' });
+export async function buildCompatFile(repo, { legacy = null, now = new Date(repo.clock()), budgetBytes = MAX_LEGACY_BYTES } = {}) {
+  if (!budgetOk(budgetBytes)) return { ok: false, code: 'invalid_budget' };
+  // ストアごとに読み、読んだ分の UTF-8 バイトが予算（整形・複製の係数を見込んだ値）を超えた時点で中止する。整形後の文字列を作る前に拒否する。
+  const r = await run(repo.db, KINDS, async (tx) => { const o = {}; let n = 0; for (const k of KINDS) { const rows = await req(tx.objectStore(k).getAll()); n += utf8Len(JSON.stringify(rows)); if (n * 3 > budgetBytes) return { over: true }; o[k] = rows.map((e) => project(k, e)); } return o; }, { mode: 'readonly' });
+  if (!r.ok) return { ok: false, code: r.code };
+  if (r.value.over) return { ok: false, code: 'over_budget' };
   const text = JSON.stringify({ app: 'ai-dev-control', exportedAt: now.toISOString(), data: { schemaVersion: 2, ...r.value } }, null, 2);
-  if (text.length > MAX_LEGACY_BYTES || utf8Len(text) > MAX_LEGACY_BYTES) return { ok: false, code: 'over_budget' };
+  if (utf8Len(text) > budgetBytes) return { ok: false, code: 'over_budget' };
   if (!legacy?.parseBackup) return { ok: false, code: 'legacy_parser_unavailable' };
   const v = legacy.parseBackup(text); if (!v.ok) return { ok: false, code: 'legacy_invalid', detail: v.error };
   return { ok: true, text };

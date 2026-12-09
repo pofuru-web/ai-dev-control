@@ -21,7 +21,7 @@ export function register({ test, assert, eq }) {
       const c = await backup.restoreIntoFresh(name, text); o.successor = c.ok; const repo = await window.__openRepo(name); await repo.putEntity('projects', { id: 'keep1', name: 'K' }); const d = await h.doc(repo, 'keepdoc', { projectId: 'p1', taskId: 't1' }); o.docOk = d.ok; repo.db.close();
       const physC = await catalog.physicalOf(name); const before = JSON.stringify(await window.__snapAll(name)); o.oldStillPending = [await window.__physExists(olds[0].phys), await window.__physExists(olds[1].phys)];
       // 旧世代の所有者・回収者の遅延要求は後継に届かない
-      o.late = [(await backup.reclaimOwned(name, olds[0].token)).status, (await backup.reclaimOwned(name, olds[1].token)).status, (await backup.reclaimStale(name, { ttlMs: 0, now: Date.now() + 99999 })).status];
+      o.late = [(await backup.reclaimOwned(name, olds[0].token)).status, (await backup.reclaimOwned(name, olds[1].token)).status, (await backup.reclaimStale(name, { physical: await window.__obs(name), ttlMs: 0, now: Date.now() + 99999 })).status];
       // 接続を閉じる → 保留中の削除が完了する（観測: 旧物理 DB の消滅）
       holds.forEach((x) => x.close()); o.oldGone = await window.__until(async () => !(await window.__physExists(olds[0].phys)) && !(await window.__physExists(olds[1].phys)) || (await backup.sweepGarbage(), false));
       await backup.sweepGarbage(); o.garbageLeft = (await catalog.garbage()).length;
@@ -41,8 +41,8 @@ export function register({ test, assert, eq }) {
       const res = await Promise.all([0, 1, 2, 3, 4].map(() => backup.restoreIntoFresh(base + '_c', text))); o.wins = res.filter((x) => x.ok).length; o.codes = [...new Set(res.filter((x) => !x.ok).map((x) => x.code))];
       o.mappedOnce = (await catalog.physicalOf(base + '_c')) !== null; const phys = (await indexedDB.databases()).filter((d) => d.name.startsWith(base + '_c~')).length; o.physDbs = phys;
       // 通常の DB（論理名＝物理名）は隔離領域として作成も回収もできない
-      await h.mk(base + '_plain'); o.plainCreate = (await backup.restoreIntoFresh(base + '_plain', text)).code; o.plainReclaim = (await backup.reclaimOwned(base + '_plain', 'x')).code ?? (await backup.reclaimStale(base + '_plain', { ttlMs: 0, now: Date.now() + 99999 })).code; o.plainExists = await window.__physExists(base + '_plain');
-      o.badTtl = [(await backup.reclaimStale(base + '_c', { ttlMs: NaN })).code, (await backup.reclaimStale(base + '_c', { ttlMs: -1, now: 1 })).code];
+      await h.mk(base + '_plain'); o.plainCreate = (await backup.restoreIntoFresh(base + '_plain', text)).code; o.plainReclaim = (await backup.reclaimOwned(base + '_plain', 'x')).code ?? (await backup.reclaimStale(base + '_plain', { physical: await window.__obs(base + '_plain'), ttlMs: 0, now: Date.now() + 99999 })).code; o.plainExists = await window.__physExists(base + '_plain');
+      o.badTtl = [(await backup.reclaimStale(base + '_c', { physical: await window.__obs(base + '_c'), ttlMs: NaN })).code, (await backup.reclaimStale(base + '_c', { physical: await window.__obs(base + '_c'), ttlMs: -1, now: 1 })).code];
       return o;
     }, { db, base });
     eq([r.wins, r.codes, r.mappedOnce], [1, ['target_exists'], true], 'at most one success among concurrent creators: ' + JSON.stringify(r));
@@ -198,11 +198,11 @@ export function register({ test, assert, eq }) {
       { const x = nm(); const e = await window.__openRepo(x).then(() => 'opened', () => 'missing'); T.S0 = { open: e, reclaim: (await backup.reclaimOwned(x, 'tok')).status, create: A(await backup.restoreIntoFresh(x, text)) }; }
       // S1 creating（作成直後・公開前）
       { const x = nm(); const iso = await window.proto.backup.createIsolatedForTest(x); const repo = new store.Repo(iso.db); repo.ctx = { epoch: 1, managedRevision: 0 };
-        T.S1 = { write: A(await W(repo)), draft: A(await DR(repo)), exp: A(await backup.exportBackup(iso.db)), create: (await backup.restoreIntoFresh(x, text)).code, staleFresh: (await backup.reclaimStale(x, { ttlMs: 10 ** 9 })).code, owner: (await backup.reclaimOwned(x, iso.token)).status }; iso.db.close(); }
+        T.S1 = { write: A(await W(repo)), draft: A(await DR(repo)), exp: A(await backup.exportBackup(iso.db)), create: (await backup.restoreIntoFresh(x, text)).code, staleFresh: (await backup.reclaimStale(x, { physical: await window.__obs(x), ttlMs: 10 ** 9 })).code, owner: (await backup.reclaimOwned(x, iso.token)).status }; iso.db.close(); }
       // S2 verifying（公開直前に所有者が終了）
-      { const x = nm(); await backup.restoreIntoFresh(x, text, { hooks: { crashAt: 'pre_publish' } }); const st = await window.__lifecycle(x); const repo = await window.__openRepo(x).catch(() => null); T.S2 = { life: st.lifecycle, write: repo ? A(await W(repo)) : 'noctx', exp: A(await backup.exportBackup((await window.__openRepo(x)).db)), stale: (await backup.reclaimStale(x, { ttlMs: 0, now: Date.now() + 99999 })).status }; }
+      { const x = nm(); await backup.restoreIntoFresh(x, text, { hooks: { crashAt: 'pre_publish' } }); const st = await window.__lifecycle(x); const repo = await window.__openRepo(x).catch(() => null); T.S2 = { life: st.lifecycle, write: repo ? A(await W(repo)) : 'noctx', exp: A(await backup.exportBackup((await window.__openRepo(x)).db)), stale: (await backup.reclaimStale(x, { physical: await window.__obs(x), ttlMs: 0, now: Date.now() + 99999 })).status }; }
       // S3 ready
-      { const x = nm(); await backup.restoreIntoFresh(x, text); const repo = await window.__openRepo(x); const same = await unchanged(x, async () => { T.S3d = [(await backup.reclaimOwned(x, 'any')).status, (await backup.reclaimStale(x, { ttlMs: 0, now: Date.now() + 99999 })).code, (await backup.restoreIntoFresh(x, text)).code]; });
+      { const x = nm(); await backup.restoreIntoFresh(x, text); const repo = await window.__openRepo(x); const same = await unchanged(x, async () => { T.S3d = [(await backup.reclaimOwned(x, 'any')).status, (await backup.reclaimStale(x, { physical: await window.__obs(x), ttlMs: 0, now: Date.now() + 99999 })).code, (await backup.restoreIntoFresh(x, text)).code]; });
         T.S3 = { write: A(await W(repo)), draft: A(await DR(repo)), exp: A((await backup.exportBackup(repo.db))), denied: T.S3d, deniedUnchanged: same }; }
       // S4 reclaiming（blocked: 別接続が保持）→ 論理名は解放され、後継を作れる
       { const x = nm(); await backup.restoreIntoFresh(x, text, { hooks: { crashAt: 'verifying' } }); const tok = (await window.__lifecycle(x)).createdBy; const phys = await catalog.physicalOf(x); const held = await window.__hold(phys); const rc = await backup.reclaimOwned(x, tok); const hr = new store.Repo(held); hr.ctx = { epoch: 1, managedRevision: 0 };

@@ -6,7 +6,7 @@
 //  - トランザクション内で await してよいのは IndexedDB のリクエストだけ（crypto.subtle などを待つと自動コミットされる）。
 //    ハッシュは必ずトランザクションの外で先に計算する。
 //  - 「保存した」と言ってよいのは tx.oncomplete の後だけ。結果は opResults に opId で残し、下書きが消えた後でも確認できる（Q-05）。
-import { physicalOf } from './catalog.mjs';
+import { entryOf } from './catalog.mjs';
 import { hashRevision, sha256Hex } from './canonical.mjs';
 import { foldApprovals, checkAppend } from './approval.mjs';
 
@@ -38,15 +38,48 @@ export const MAX_RECORD_LINE_BYTES = 8 * 1024 * 1024;
 const enc = new TextEncoder();
 export const recordLineBytes = (storeName, value) => enc.encode(JSON.stringify({ type: 'rec', store: storeName, value })).length;
 export const recordTooLarge = (storeName, value) => recordLineBytes(storeName, value) > MAX_RECORD_LINE_BYTES;
+
+// ---- 容量契約（Phase 2B-0F・R-01/R-03。詳細は docs/v0.2/storage-capacity-contract.md） ----
+/** バックアップ対象（ポータブル）ストア。バックアップの出力・検証・復元・容量計算が同じ一覧を使う（食い違うと契約が崩れる）。 */
+export const PORTABLE_STORES = ['projects', 'agents', 'tasks', 'workSessions', 'counters', 'documents', 'revisions', 'links', 'approvals', 'templates', 'drafts', 'endedDrafts', 'events', 'opResults'];
+/** 永続データの総量上限（バックアップ対象の全レコード行の UTF-8 バイト合計）。復元の既定予算 128MiB ÷ 復元係数 6 = 約 21.3MiB が理論上限で、
+ *  ここから 16MiB を採用する（約 5.3MiB＝約 25% の安全余裕: ヘッダ・フッタ、復元イベント、JSON エスケープの見積り誤差、将来の管理情報の増加分）。 */
+export const MAX_TOTAL_BYTES = 16 * 1024 * 1024;
+/** 通常の書き込みが使える上限。残りの RESERVE は、復元（in place）が追加する管理イベントのために空けておく。 */
+export const RESERVE_BYTES = 256 * 1024;
+/** 識別子（操作 ID・セッション ID・管理データの ID）の最大 UTF-8 バイト数。UUID・日本語・絵文字を含む既存用途に十分で、レコード・総量契約を ID 長で迂回できない値。 */
+export const MAX_ID_BYTES = 256;
+const limitsForTest = { total: null, measure: false };
+/** 試験専用: 総量上限を一時的に縮小する（境界試験・プロパティ試験用）。引き上げは不可。製品経路からは呼ばない。 */
+export const testOnly = {
+  /** 規模測定モード: 総量上限を外す（保存契約を超える状態を作って処理予算・メモリを測るため）。試験ページ専用で、製品経路からは呼ばない。 */
+  measurementMode(on) { limitsForTest.measure = on === true; return limitsForTest.measure; },
+  setTotalLimit(n) { if (n === null) { limitsForTest.total = null; return true; } if (!Number.isSafeInteger(n) || n <= 0 || n > MAX_TOTAL_BYTES) return false; limitsForTest.total = n; return true; } };
+export const totalLimit = () => (limitsForTest.measure ? Number.MAX_SAFE_INTEGER : limitsForTest.total ?? MAX_TOTAL_BYTES);
+export const writeLimit = () => (limitsForTest.measure ? Number.MAX_SAFE_INTEGER : limitsForTest.total ?? MAX_TOTAL_BYTES - RESERVE_BYTES);
+export const idTooLong = (v) => typeof v === 'string' && enc.encode(v).length > MAX_ID_BYTES;
+/** トランザクション内でバックアップ対象の総量（レコード行の UTF-8 バイト + 改行）を数える。ストアごとに getAll するので、ピークは最大ストア 1 つ分。 */
+export async function portableBytes(tx) {
+  let n = 0;
+  for (const sname of PORTABLE_STORES) for (const v of await req(tx.objectStore(sname).getAll())) n += recordLineBytes(sname, v) + 1;
+  return n;
+}
 export const INITIAL_STATE = () => ({ key: 'state', leaseGen: 0, epoch: 1, managedRevision: 0, changeSeq: 0, draftSeq: 0, writable: true, schemaVersion: 3, lease: null, restore: null, migration: null });
 
 /** create=true のとき、この呼び出しが DB を「作成した」場合だけ createdBy に creatorToken を刻む（作成権＝所有権）。
  *  同名の並行 open では upgradeneeded が走るのは 1 回だけなので、作成者は常に高々 1 人になる。 */
 export async function openDb(name, opts = {}) {
   // 論理名 → 現在の物理名（DR-H01）。隔離領域の作成（creatorToken あり）は、呼び出し側が確保した物理名をそのまま開く
-  const mapped = opts.creatorToken ? null : await physicalOf(name);
+  if (opts.creatorToken) return openPhysical(name, opts);
+  const ent = await entryOf(name);
+  // 退役済みの論理名は一般の open で作り直さない（R-02）。作成できるのは正規の後継作成（createIsolated）だけ。
+  if (ent && ent.physical === null) throw Object.assign(new Error('name_retired'), { name: 'NameRetired' });
   // 対応表で解決した物理名は、回収済みなら再作成しない（遅れて来た開き手が退役済みの物理 DB を作り直さない）
-  return openPhysical(mapped ?? name, mapped ? { ...opts, create: false } : opts);
+  if (ent?.physical) return openPhysical(ent.physical, { ...opts, create: false });
+  // 対応の無い名前は通常の DB（論理名＝物理名）。作成した直後に対応が確保されていたら（open と claim の競合）、自分が作った通常 DB を取り下げる。
+  let created = false; const db = await openPhysical(name, { ...opts, onCreated: () => { created = true; opts.onCreated?.(); } });
+  if (created && (await entryOf(name))?.physical) { db.close(); await deleteDb(name); throw Object.assign(new Error('name_taken'), { name: 'NameTaken' }); }
+  return db;
 }
 export function openPhysical(name, { create = true, creatorToken = null, onCreated = null } = {}) {
   return new Promise((res, rej) => {
@@ -98,6 +131,9 @@ export function run(db, stores, fn, { mode = 'readwrite' } = {}) {
   });
 }
 const os = (tx, n) => tx.objectStore(n);
+const W = (list) => [...new Set([...list, ...PORTABLE_STORES])]; // 容量検査は全ポータブルストアを読む（書き込みは meta で直列化済みなので並行性は変わらない）
+/** 容量検査: 変更後の総量が書き込み上限を超えるなら true。同じトランザクション内で数えるので、複数タブの同時書き込みでも合計が上限を超えない。 */
+const overCapacity = async (tx) => (await portableBytes(tx)) > writeLimit();
 const getState = (tx) => req(os(tx, 'meta').get('state'));
 const putState = (tx, st) => req(os(tx, 'meta').put(st));
 const leaseLive = (st, now) => !!st.lease && now <= st.lease.expiresAt;
@@ -128,8 +164,9 @@ export class Repo {
   async putEntity(kind, obj0) {
     let obj; try { obj = freezeInput(obj0); } catch { return { ok: false, code: 'bad_input' }; }
     if (!MANAGED.includes(kind) || !obj || typeof obj.id !== 'string' || !obj.id) return { ok: false, code: 'bad_input' };
+    if (idTooLong(obj.id)) return { ok: false, code: 'id_too_long' };
     if (recordTooLarge(kind, obj)) return { ok: false, code: 'record_too_large' }; // 容量契約: 保存後に復元できないレコードを作らない
-    return this.#managed([kind, 'documents', 'tasks', 'projects', 'agents', 'workSessions'], async (tx, _st, abort) => {
+    return this.#managedGrow([kind, 'documents', 'tasks', 'projects', 'agents', 'workSessions'], async (tx, _st, abort) => {
       // 参照整合性は書き込みと同じトランザクションで検査する（IndexedDB に外部キーは無い。事後検査には頼らない。INV-04）。
       const get = (s, id) => (typeof id === 'string' ? req(os(tx, s).get(id)) : Promise.resolve(undefined));
       if (kind === 'tasks') {
@@ -167,11 +204,13 @@ export class Repo {
       await req(os(tx, kind).delete(id)); return id;
     });
   }
-  async #managed(stores, fn) {
-    const r = await run(this.db, [...new Set([...stores, 'meta', 'events'])], async (tx, abort) => {
+  async #managedGrow(stores, fn) { return this.#managed(stores, fn, true); }
+  async #managed(stores, fn, grow = false) {
+    const r = await run(this.db, W([...stores, 'meta', 'events']), async (tx, abort) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: ['changeSeq', 'managedRevision'] }); if (g) return abort(g);
       if (st.managedRevision !== this.ctx.managedRevision) return abort('stale_managed_revision');
       const v = await fn(tx, st, abort); if (v === undefined) return undefined;
+      if (grow && (await overCapacity(tx))) return abort('capacity_exceeded');
       st.managedRevision = advance(st.managedRevision); bump(st); await putState(tx, st);
       return { value: v, managedRevision: st.managedRevision };
     });
@@ -194,13 +233,14 @@ export class Repo {
     strictKeys(args, ['projectId', 'taskId', 'docType', 'title', 'body', 'git', 'links', 'authorAgentId', 'opId', 'reviewOutcome', 'acceptanceResult']); // 未知キーは黙って捨てず拒否
     const { projectId, taskId = null, docType, title, body, git = null, links = [], authorAgentId = null, opId, reviewOutcome, acceptanceResult } = args;
     if (typeof opId !== 'string' || !opId) throw Object.assign(new Error('opId required'), { code: 'bad_input' });
+    if (idTooLong(opId)) return { ok: false, code: 'id_too_long' }; // 識別子の長さ契約（R-03）: opId はレコード・イベント・結果に複製されるので、検査なしでは容量契約を迂回できる
     // docId は opId から決定的に作る（再試行・二重実行で別の文書を作らない）
     const docId = 'doc_' + opId;
     const payload = { docId, docType, revNo: 1, projectId, taskId, authorAgentId, title, body, git, links, ...(reviewOutcome ? { reviewOutcome } : {}), ...(acceptanceResult ? { acceptanceResult } : {}) };
     const prepared = await this.#prepare(payload); // 不正入力はここで例外（書き込みの前に拒否）
     if (recordTooLarge('revisions', { docId, revNo: 1, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: Number.MAX_SAFE_INTEGER, opId })) return { ok: false, code: 'record_too_large' };
     const fp = await fpOf('doc.create', prepared.contentHash);
-    return run(this.db, ['meta', 'projects', 'tasks', 'agents', 'counters', 'documents', 'revisions', 'links', 'events', 'opResults'], async (tx, abort) => {
+    return run(this.db, W(['meta', 'projects', 'tasks', 'agents', 'counters', 'documents', 'revisions', 'links', 'events', 'opResults']), async (tx, abort) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: [] }); if (g) return abort(g); // 世代・公開状態の検査（採番の検査は照合の後）
       const lk = await opLookup(tx, opId, 'doc.create', fp); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
       if (!canAdvance(st.changeSeq)) return abort('sequence_exhausted'); // 再送の照合は採番に影響しないので、枯渇後も照合できる
@@ -220,13 +260,13 @@ export class Repo {
       await req(os(tx, 'events').add({ id: 'ev_' + opId, createdSeq: seq, kind: 'doc.create', entityId: docId }));
       const result = { docId, docNo, revNo: 1, createdSeq: seq, contentHash: prepared.contentHash };
       await req(os(tx, 'opResults').put({ opId, kind: 'doc.create', fingerprint: fp, epoch: st.epoch, result, createdSeq: seq }));
-      bump(st); await putState(tx, st); return result;
+      if (await overCapacity(tx)) return abort('capacity_exceeded'); bump(st); await putState(tx, st); return result;
     });
   }
   async reviseDoc(args0) {
     let args; try { args = freezeInput(args0); } catch { return { ok: false, code: 'bad_input' }; }
     const { docId, expectedLatestRevNo, title, body, git = null, links = [], opId } = args ?? {};
-    if (!canAdvance(expectedLatestRevNo) || expectedLatestRevNo < 1 || typeof opId !== 'string' || !opId) return { ok: false, code: 'bad_input' }; // NaN・小数・負数・上限は書き込み前に拒否
+    if (!canAdvance(expectedLatestRevNo) || expectedLatestRevNo < 1 || typeof opId !== 'string' || !opId) return { ok: false, code: 'bad_input' }; if (idTooLong(opId)) return { ok: false, code: 'id_too_long' }; // NaN・小数・負数・上限は書き込み前に拒否
     const cur = (await run(this.db, ['documents', 'revisions'], async (tx) => ({ d: await req(os(tx, 'documents').get(docId)), r: await req(os(tx, 'revisions').get([docId, expectedLatestRevNo])) }), { mode: 'readonly' })).value;
     if (!cur?.d || !cur.r) return { ok: false, code: 'doc_or_base_missing' };
     const revNo = expectedLatestRevNo + 1;
@@ -234,7 +274,7 @@ export class Repo {
     const prepared = await this.#prepare(payload);
     if (recordTooLarge('revisions', { docId, revNo, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: Number.MAX_SAFE_INTEGER, opId })) return { ok: false, code: 'record_too_large' };
     const fp = await fpOf('doc.revise', docId, expectedLatestRevNo, prepared.contentHash);
-    return run(this.db, ['meta', 'documents', 'revisions', 'links', 'events', 'opResults'], async (tx, abort) => {
+    return run(this.db, W(['meta', 'documents', 'revisions', 'links', 'events', 'opResults']), async (tx, abort) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: [] }); if (g) return abort(g); // 世代・公開状態の検査（採番の検査は照合の後）
       const lk = await opLookup(tx, opId, 'doc.revise', fp); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
       if (!canAdvance(st.changeSeq)) return abort('sequence_exhausted'); // 再送の照合は採番に影響しないので、枯渇後も照合できる
@@ -249,7 +289,7 @@ export class Repo {
       await req(os(tx, 'events').add({ id: 'ev_' + opId, createdSeq: seq, kind: 'doc.revise', entityId: docId }));
       const result = { docId, revNo, createdSeq: seq, contentHash: prepared.contentHash };
       await req(os(tx, 'opResults').put({ opId, kind: 'doc.revise', fingerprint: fp, epoch: st.epoch, result, createdSeq: seq }));
-      bump(st); await putState(tx, st); return result;
+      if (await overCapacity(tx)) return abort('capacity_exceeded'); bump(st); await putState(tx, st); return result;
     });
   }
   /** 承認・取り消し。ハッシュは先に別トランザクションで読んで再計算し、書き込みトランザクションで「版が存在し contentHash が同じ」を再確認する。 */
@@ -257,13 +297,14 @@ export class Repo {
     const a = this.#freeze(a0); if (!a) return { ok: false, code: 'bad_input' };
     const { docId, revNo, approvalId, opId } = a;
     if (!isPosInt(revNo) || typeof opId !== 'string' || !opId) return { ok: false, code: 'bad_input' };
+    if (idTooLong(opId)) return { ok: false, code: 'id_too_long' };
     const pre = (await run(this.db, ['revisions'], async (tx) => req(os(tx, 'revisions').get([docId, revNo])), { mode: 'readonly' })).value;
     if (!pre) return { ok: false, code: 'revision_missing' };
     const { contentHash, hashVersion, createdSeq, opId: _o, ...fields } = pre; void _o; void createdSeq;
     const recomputed = await hashRevision({ ...fields, docId, revNo, links: (await this.#linksOf(docId, revNo)) });
     if (recomputed !== contentHash) return { ok: false, code: 'hash_mismatch' };
     const fp = await fpOf('doc.' + kind, docId, revNo, approvalId ?? '', contentHash);
-    return run(this.db, ['meta', 'revisions', 'approvals', 'documents', 'events', 'opResults'], async (tx, abort) => {
+    return run(this.db, W(['meta', 'revisions', 'approvals', 'documents', 'events', 'opResults']), async (tx, abort) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: [] }); if (g) return abort(g); // 世代・公開状態の検査（採番の検査は照合の後）
       const lk = await opLookup(tx, opId, 'doc.' + kind, fp); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
       if (!canAdvance(st.changeSeq)) return abort('sequence_exhausted'); // 再送の照合は採番に影響しないので、枯渇後も照合できる
@@ -278,7 +319,7 @@ export class Repo {
       await req(os(tx, 'events').add({ id: 'ev_' + opId, createdSeq: seq, kind: 'doc.' + kind, entityId: docId }));
       const result = { approvalId: ev.id, createdSeq: seq };
       await req(os(tx, 'opResults').put({ opId, kind: 'doc.' + kind, fingerprint: fp, epoch: st.epoch, result, createdSeq: seq }));
-      bump(st); await putState(tx, st); return result;
+      if (await overCapacity(tx)) return abort('capacity_exceeded'); bump(st); await putState(tx, st); return result;
     });
   }
   async #linksOf(docId, revNo) {
@@ -293,8 +334,9 @@ export class Repo {
   async saveDraft(args0) {
     const a = this.#freeze(args0); if (!a) return { ok: false, code: 'bad_input' };
     const { sessionId, docId = null, baseRevNo = null, title = '', body = '' } = a;
+    if (idTooLong(sessionId)) return { ok: false, code: 'id_too_long' };
     if (recordTooLarge('drafts', { id: sessionId, docId, baseRevNo, title, body, updatedSeq: Number.MAX_SAFE_INTEGER })) return { ok: false, code: 'record_too_large' };
-    return run(this.db, ['meta', 'drafts', 'documents', 'revisions', 'endedDrafts'], async (tx, abort) => {
+    return run(this.db, W(['meta', 'drafts', 'documents', 'revisions', 'endedDrafts']), async (tx, abort) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { draft: true, now: this.clock }); if (g) return abort(g);
       if (await req(os(tx, 'endedDrafts').get(sessionId))) return abort('session_ended'); // 終了済みの編集セッションは遅延自動保存で復活させない
       if (docId) {
@@ -303,15 +345,16 @@ export class Repo {
         if (!isPosInt(baseRevNo) || !(await req(os(tx, 'revisions').get([docId, baseRevNo])))) return abort('draft_base_invalid');
       } else if (baseRevNo != null) return abort('draft_base_invalid'); // 新規の下書き（文書なし）は基底版を持たない
       await req(os(tx, 'drafts').put({ id: sessionId, docId, baseRevNo, title, body, updatedSeq: st.draftSeq + 1 }));
-      bump(st, { data: false, draft: true }); await putState(tx, st); return true;
+      if (await overCapacity(tx)) return abort('capacity_exceeded'); bump(st, { data: false, draft: true }); await putState(tx, st); return true;
     });
   }
   async endDraft(sessionId) {
-    if (typeof sessionId !== 'string' || recordTooLarge('endedDrafts', { id: sessionId })) return { ok: false, code: 'bad_input' };
-    return run(this.db, ['meta', 'drafts', 'endedDrafts'], async (tx, abort) => {
+    if (typeof sessionId !== 'string') return { ok: false, code: 'bad_input' };
+    if (idTooLong(sessionId)) return { ok: false, code: 'id_too_long' };
+    return run(this.db, W(['meta', 'drafts', 'endedDrafts']), async (tx, abort) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { draft: true, now: this.clock }); if (g) return abort(g);
       await req(os(tx, 'drafts').delete(sessionId)); await req(os(tx, 'endedDrafts').put({ id: sessionId }));
-      bump(st, { data: false, draft: true }); await putState(tx, st); return true;
+      if (await overCapacity(tx)) return abort('capacity_exceeded'); bump(st, { data: false, draft: true }); await putState(tx, st); return true;
     });
   }
   /** 照会（読み取りのみ）。新規操作とは別 API。結果が無ければ null。 */
@@ -338,10 +381,13 @@ export class Repo {
       if (referencedBy.length) return abort('referenced_by_links');
       const revs = (await req(os(tx, 'revisions').getAll())).filter((r) => r.docId === docId).sort((a, b) => a.revNo - b.revNo);
       const tombstone = { revisions: revs.map((r) => ({ revNo: r.revNo, hashVersion: r.hashVersion, contentHash: r.contentHash, createdSeq: r.createdSeq })), referencedBy };
+      const tombDoc = { id: docId, projectId: d.projectId, docNo: d.docNo, type: d.type, deletedAt: new Date(this.clock()).toISOString(), tombstone };
+      // 墓標は 1 レコードに全版の要約を持つので、版数が極端に多い文書ではレコード上限を超え得る。書き込み前に拒否し、完全削除を安全に断る（R-03）
+      if (recordTooLarge('documents', tombDoc)) return abort('record_too_large');
       for (const r of revs) await req(os(tx, 'revisions').delete([r.docId, r.revNo]));
       for (const l of allLinks.filter((x) => x.docId === docId)) await req(os(tx, 'links').delete(l.id));
       for (const dr of await req(os(tx, 'drafts').index('byDoc').getAll(docId))) { await req(os(tx, 'drafts').delete(dr.id)); await req(os(tx, 'endedDrafts').put({ id: dr.id })); }
-      await req(os(tx, 'documents').put({ id: docId, projectId: d.projectId, docNo: d.docNo, type: d.type, deletedAt: new Date(this.clock()).toISOString(), tombstone }));
+      await req(os(tx, 'documents').put(tombDoc));
       const seq = advance(st.changeSeq);
       await req(os(tx, 'events').add({ id: 'evdel/' + docId, createdSeq: seq, kind: 'doc.delete', entityId: docId }));
       bump(st, { draft: true }); await putState(tx, st); return { revisionsDeleted: revs.length };

@@ -25,23 +25,40 @@ const UNPUBLISHED = (st) => typeof st?.createdBy === 'string' && !!st.createdBy 
 
 /** 論理的な隔離（lifecycle='reclaiming'）を永続化してから物理削除を試みる。所有者トークンが一致し、かつ未公開の場合のみ。
  *  戻り値の status: deleted / blocked（保留。論理的には回収対象のまま）/ error / refused。blocked を削除成功として扱わない。 */
-export async function reclaimOwned(name, token) { if (typeof token !== 'string' || !token) return { ok: false, status: 'refused', code: 'not_owner' }; return reclaim(name, (st) => (st.createdBy !== token ? 'not_owner' : null)); }
+export async function reclaimOwned(name, token) {
+  if (typeof token !== 'string' || !token) return { ok: false, status: 'refused', code: 'not_owner' };
+  return reclaim(name, (st) => (st.createdBy !== token ? 'not_owner' : null), undefined, (ent) => (ent.token === token ? null : 'not_owner'));
+}
+
+/** 回収の対象として「観測した世代」を取り出す（R-05）。reclaimStale にはこの物理名を渡す。所有者トークンは返さない。 */
+export async function observeGeneration(name) { const e = await catalog.entryOf(name); return e?.physical ? { physical: e.physical, claimedAt: e.claimedAt } : null; }
 
 /** 所有者が終了した領域の回収（回収実行者）。未公開で、createdAt から ttlMs を過ぎたものだけ。公開済み・期限内は拒否する。 */
-export async function reclaimStale(name, { ttlMs, now = Date.now() } = {}) {
+export async function reclaimStale(name, { ttlMs, now = Date.now(), physical } = {}) {
+  // 論理名だけで回収すると、観測後に世代が交代した未公開の後継まで巻き込む（R-05）。観測した物理名の指定を必須とし、回収の直前に現在の世代と一致を確認する。
+  if (typeof physical !== 'string' || !physical) return { ok: false, status: 'refused', code: 'physical_required' };
   // 期限・時刻が有限の数でないと比較が常に偽になり、生存中の所有者の領域を回収してしまう（NaN 迂回。DR2-M02 と同型）
   if (!Number.isFinite(ttlMs) || ttlMs < 0 || !Number.isFinite(now)) return { ok: false, status: 'refused', code: 'invalid_ttl' };
-  return reclaim(name, (st) => (!Number.isFinite(st.createdAt) || now - st.createdAt <= ttlMs ? 'not_expired' : null));
+  return reclaim(name, (st) => (!Number.isFinite(st.createdAt) || now - st.createdAt <= ttlMs ? 'not_expired' : null), physical,
+    (ent) => (!Number.isFinite(ent.claimedAt) || now - ent.claimedAt <= ttlMs ? 'not_expired' : null));
 }
 
 const OPEN_WAIT_MS = 1500;
-async function reclaim(name, authorize) {
+async function reclaim(name, authorize, expectPhysical, authorizeEntry) {
   // 先行する削除が保留（他の接続が開いたまま）だと、後続の open も同じ待ち行列で完了しない。無期限に待たず、期限を過ぎたら blocked を返す（DR2-M05）。
   // 遅れて開いた接続は必ず閉じる。blocked は論理的には回収対象のままで、削除成功とは扱わない。
-  const ent = await catalog.entryOf(name); const physical = ent?.physical ?? name; // 論理名に対応する現在の世代だけを対象にする
+  const ent = await catalog.entryOf(name);
+  if (ent && ent.physical === null) return { ok: false, status: 'refused', code: 'retired' }; // 退役済みの論理名には対象となる世代がない
+  if (expectPhysical !== undefined && (ent?.physical ?? name) !== expectPhysical) return { ok: false, status: 'refused', code: 'generation_changed' }; // 観測後に世代が交代した: 後継には触れない
+  const physical = ent?.physical ?? name; // 論理名に対応する現在の世代だけを対象にする
   let db; const opening = openPhysical(physical, { create: false }); let late = false;
   try { db = await Promise.race([opening, new Promise((_, rej) => setTimeout(() => { late = true; rej(new Error('open_pending')); }, OPEN_WAIT_MS))]); }
-  catch (e) { if (late) { opening.then((d) => d.close(), () => {}); return { ok: false, status: 'blocked', code: 'deletion_blocked' }; } return e?.name === 'AbortError' ? { ok: false, status: 'refused', code: 'missing' } : { ok: false, status: 'error', code: 'open_failed' }; }
+  catch (e) { if (late) { opening.then((d) => d.close(), () => {}); return { ok: false, status: 'blocked', code: 'deletion_blocked' }; } 
+    if (e?.name !== 'AbortError') return { ok: false, status: 'error', code: 'open_failed' };
+    // 対応表だけが残り物理 DB が無い（claim の後・作成の前に所有者が終了した、または DB が外から消えた）。R-06:
+    // 所有者（またはリース期限切れ）と確認できれば、対応だけを外して後継作成を可能にする。物理 DB が無いので、データは何も失われない。
+    if (ent?.physical === physical && authorizeEntry && !authorizeEntry(ent)) { await catalog.release(name, physical); const d = await deleteDb(physical); if (d.status === 'deleted') await catalog.settle(physical); return { ok: true, status: 'released_orphan', code: null, physical }; }
+    return { ok: false, status: 'refused', code: ent?.physical === physical && authorizeEntry ? authorizeEntry(ent) : 'missing' }; }
   const r = await run(db, ['meta'], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state'));
     if (!st) return abort('no_state');

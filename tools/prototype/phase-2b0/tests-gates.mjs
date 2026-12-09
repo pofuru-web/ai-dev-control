@@ -255,7 +255,7 @@ export function register({ test, assert, eq, Unverified }) {
 
   // ---------------- Gate 3: 容量・メモリ不足 ----------------
   const HEAP_MIB = 128; const BUDGET = HEAP_MIB * 1024 * 1024; // V8 ヒープ上限と同じ値を予算として使う（予算＝この試験でのブラウザ処理に許す最大ピークの仮定）
-  const SEEDER = `window.__seedMB = async (db, mb) => { const { h } = window.proto; await h.mk(db); const repo = h.repo(db); const rnd = () => { let s = ''; const a = new Uint8Array(65536); crypto.getRandomValues(a); for (let j = 0; j < a.length; j++) s += String.fromCharCode(33 + (a[j] % 90)); return s.repeat(8).slice(0, 500000); }; for (let i = 0; i < mb * 2; i++) { const x = await h.doc(repo, 'x' + i, { body: rnd() + i }); if (!x.ok) throw new Error('seed ' + x.code); } };`;
+  const SEEDER = `window.__seedMB = async (db, mb) => { const { h } = window.proto; window.proto.store.testOnly.measurementMode(true); await h.mk(db); const repo = h.repo(db); const rnd = () => { let s = ''; const a = new Uint8Array(65536); crypto.getRandomValues(a); for (let j = 0; j < a.length; j++) s += String.fromCharCode(33 + (a[j] % 90)); return s.repeat(8).slice(0, 500000); }; for (let i = 0; i < mb * 2; i++) { const x = await h.doc(repo, 'x' + i, { body: rnd() + i }); if (!x.ok) throw new Error('seed ' + x.code); } };`;
 
   test('GT3a', [7], 'Gate3/B0R-08: クォータ上書き（CDP）で書き込みを失敗させ、失敗直前・直後の全ストアが一致。適用した制限・使用量・ホスト空き容量を記録。例外種別を区別（制限が適用できなければ未検証）', async (env) => {
     const results = [];
@@ -267,7 +267,7 @@ export function register({ test, assert, eq, Unverified }) {
       const applied = await page.evaluate(async () => (await navigator.storage.estimate()).quota);
       const free = fs.statfsSync(os.tmpdir()); const hostFreeBytes = free.bavail * free.bsize;
       const r = await page.evaluate(async (db) => {
-        const { h } = window.proto; await h.mk(db); const repo = h.repo(db); const o = { committed: 0, failure: null };
+        const { h } = window.proto; window.proto.store.testOnly.measurementMode(true); /* 環境のクォータ失敗を測る試験: アプリの総量上限（capacity_exceeded）が先に働かないよう測定モードで実施 */ await h.mk(db); const repo = h.repo(db); const o = { committed: 0, failure: null };
         const rnd = (n) => { let s = ''; const a = new Uint8Array(65536); while (s.length < n) { crypto.getRandomValues(a); for (let j = 0; j < a.length; j++) s += String.fromCharCode(33 + (a[j] % 90)); } return s.slice(0, n); };
         for (let i = 0; i < 80; i++) {
           const pre = await window.__snap(db); const preHash = await window.proto.canon.sha256Hex(pre); const body = rnd(1_000_000); let x;
@@ -282,7 +282,7 @@ export function register({ test, assert, eq, Unverified }) {
       if (r.committed * 1_000_000 > mib * 1024 * 1024 * 1.05) { results.push({ limitMiB: mib, unverified: `committed ${r.committed} MB exceeds the requested ${mib} MiB: override not effective`, estimateQuota: applied }); continue; }
       results.push({ limitMiB: mib, requestedQuotaBytes: mib * 1024 * 1024, estimateQuotaAfterOverride: applied, defaultQuotaBytes: before, hostFreeBytes, ...r });
     }
-    const control = await (async () => { const page = await env.page(await env.ctx()); const db = env.uniq(); return page.evaluate(async (db) => { const { h } = window.proto; await h.mk(db); let ok = 0; for (let i = 0; i < 45; i++) if ((await h.doc(h.repo(db), 'c' + i, { body: 'y'.repeat(1_000_000) + i })).ok) ok++; return ok; }, db); })();
+    const control = await (async () => { const page = await env.page(await env.ctx()); const db = env.uniq(); return page.evaluate(async (db) => { const { h } = window.proto; window.proto.store.testOnly.measurementMode(true); await h.mk(db); let ok = 0; for (let i = 0; i < 45; i++) if ((await h.doc(h.repo(db), 'c' + i, { body: 'y'.repeat(1_000_000) + i })).ok) ok++; return ok; }, db); })();
     eq(control, 45, 'control (no override) writes all 45 MB, more than the largest limit (32 MiB)');
     const bad = results.filter((r) => !r.unverified && !(r.failure.errName === 'QuotaExceededError' && r.sameAfter === true && r.problems === 0 && r.failedOpRecorded === false));
     eq(bad, [], 'every applied limit must fail with QuotaExceededError, with identical stores before/after and no recorded op for the failed write (other exceptions are failures, not successes)');

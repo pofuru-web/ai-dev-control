@@ -5,12 +5,12 @@
 //  - 復元は単一 readwrite トランザクションで「epoch・writable・リースのトークン・復元フラグ・確認時の changeSeq/draftSeq」を再検査してから置換する。
 //    確認後に他タブが保存していたら abort（古い状態を黙って上書きしない）。
 //  - 環境固有（meta の lease/restore/migration、legacyArchive）は可搬形式に含めず、復元でも保持する。
-import { req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance, MAX_RECORD_LINE_BYTES, freezeInput } from './store.mjs';
+import { req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance, MAX_RECORD_LINE_BYTES, freezeInput, PORTABLE_STORES, portableBytes, totalLimit } from './store.mjs';
 import { createIsolated, reclaimOwned } from './isolated.mjs';
 import { parseStrictJson } from './strict-json.mjs';
 import { sha256Hex } from './canonical.mjs';
 
-export const PORTABLE = ['projects', 'agents', 'tasks', 'workSessions', 'counters', 'documents', 'revisions', 'links', 'approvals', 'templates', 'drafts', 'endedDrafts', 'events', 'opResults'];
+export const PORTABLE = PORTABLE_STORES; // 容量計算（store.mjs）と同じ一覧。食い違うと「保存できたのに復元できない」が起きる
 const KP = { counters: 'key', revisions: ['docId', 'revNo'], opResults: 'opId' };
 const keyOf = (s, v) => { const kp = KP[s] ?? 'id'; return Array.isArray(kp) ? JSON.stringify(kp.map((k) => v[k])) : v[kp]; }; // 複合キーは JSON 配列（区切り文字を含む ID でも衝突しない）
 export const LIMITS = { maxBytes: 512 * 1024 * 1024, maxLine: MAX_RECORD_LINE_BYTES, maxLines: 2_000_000 }; /* 最大行＝レコード容量契約（store.mjs）。保存側と同じ値 */
@@ -54,7 +54,7 @@ const sizePass = async (tx, budget, signal) => {
 export async function exportBackup(db, opts = {}) {
   let { budgetBytes, signal = null } = opts;
   if (budgetBytes !== undefined && !validBudget(budgetBytes, ceilingOf(opts))) return { ok: false, code: 'invalid_budget' };
-  if (budgetBytes === undefined) budgetBytes = Infinity; /* 既定（未指定）のみ無制限。明示した Infinity・NaN は拒否 */
+  if (budgetBytes === undefined) budgetBytes = DEFAULT_BUDGET_BYTES; // 未指定は安全な既定値（無制限にしない。R-04）。明示した Infinity・NaN は拒否
   const r = await run(db, ['meta', ...PORTABLE], async (tx) => {
     const st = await req(tx.objectStore('meta').get('state')); const data = {};
     if (st.lifecycle && st.lifecycle !== 'ready') return { unpublished: true }; // 未公開の隔離領域は不完全なので出力しない
@@ -71,6 +71,8 @@ export async function exportBackup(db, opts = {}) {
   const { st, data } = r.value;
   const counts = {}; const lines = [];
   for (const s of PORTABLE) { const rows = data[s].slice().sort((a, b) => (keyOf(s, a) < keyOf(s, b) ? -1 : keyOf(s, a) > keyOf(s, b) ? 1 : 0)); counts[s] = rows.length; for (const v of rows) lines.push(JSON.stringify({ type: 'rec', store: s, value: v })); }
+  // 総量契約: 出力できるのは、既定の復元で戻せる大きさまで（保存側の上限 MAX_TOTAL_BYTES と同じ。超過データは読み取りだけ可能で、出力は断る）
+  if (lines.reduce((n, l) => n + utf8Len(l) + 1, 0) > totalLimit()) return { ok: false, code: 'exceeds_total_limit' };
   if (lines.some((l) => lineTooLarge(l, MAX_RECORD_LINE_BYTES))) return { ok: false, code: 'record_too_large' }; // 復元できない出力を作らない（データは読み取り可能なまま。保存契約より前に作られたレコード向け）
   const header = JSON.stringify({ type: 'header', format: 'adc-backup', formatVersion: 3, schemaVersion: 3, hashVersion: 1, stores: PORTABLE, counts, changeSeq: st.changeSeq, draftSeq: st.draftSeq });
   const body = header + '\n' + lines.map((l) => l + '\n').join('');
@@ -89,7 +91,8 @@ export async function validateBackupBytes(bytes, limits = LIMITS, opts = {}) {
   if (!(bytes instanceof Uint8Array)) return fail('not_bytes');
   if (bytes.length > limits.maxBytes) return fail('too_large');
   if (budgetBytes !== undefined && !validBudget(budgetBytes, ceilingOf(opts))) return fail('invalid_budget'); /* 未指定のみ無制限 */
-  if (bytes.length * MEMORY_FACTORS.import > (budgetBytes ?? Infinity)) return fail('over_budget'); // 全体を展開する前に拒否
+  if (budgetBytes === undefined) budgetBytes = DEFAULT_BUDGET_BYTES; // 未指定は既定の予算（無制限にしない。R-04）
+  if (bytes.length * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // 全体を展開する前に拒否
   if (signal?.aborted) return fail('cancelled');
   let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return fail('invalid_utf8'); }
   return validateBackup(text, limits, { signal, budgetBytes, [MEASURE]: opts[MEASURE] });
@@ -101,7 +104,7 @@ export async function validateBackup(text, limits = LIMITS, opts = {}) {
   limits = clampLimits(limits);
   const fail = (code, detail) => ({ ok: false, code, detail });
   if (typeof text !== 'string') return fail('not_text');
-  if (budgetBytes === undefined) budgetBytes = Infinity; else if (!validBudget(budgetBytes, ceilingOf(opts))) return fail('invalid_budget'); /* 未指定のみ無制限 */
+  if (budgetBytes === undefined) budgetBytes = DEFAULT_BUDGET_BYTES; else if (!validBudget(budgetBytes, ceilingOf(opts))) return fail('invalid_budget'); // 未指定は安全な既定値（R-04）
   const sizeBytes = new Blob([text]).size;
   if (sizeBytes > limits.maxBytes) return fail('too_large');
   if (sizeBytes * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // UTF-8 バイト数。不正 UTF-8 の検出は、ファイルを読む境界の TextDecoder(fatal) で行う（U+FFFD は正当な利用者文字として許す）
@@ -109,6 +112,8 @@ export async function validateBackup(text, limits = LIMITS, opts = {}) {
   const raw = text.split('\n'); raw.pop();
   if (raw.length > limits.maxLines) return fail('too_many_lines');
   if (raw.some((l) => lineTooLarge(l, limits.maxLine))) return fail('line_too_large');
+  // 総量契約（R-01）: レコード行の合計が保存側の総量上限を超えるファイルは、アプリ自身が出力したものではない。自己矛盾の入力として拒否する。
+  if (raw.slice(1, -1).reduce((n, l) => n + utf8Len(l) + 1, 0) > totalLimit()) return fail('total_too_large');
   if (raw.length < 2) return fail('truncated');
   let header, footer; const recs = [];
   try {
@@ -216,6 +221,8 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq;
     st.epoch = advance(st.epoch); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
     await req(m.put(st)); await req(tx.objectStore('events').put({ id: 'evrestore/' + st.epoch + '/' + st.changeSeq, createdSeq: st.changeSeq, kind: 'restore', entityId: null })); /* 復元ファイル内の同種の行を上書きしないよう、epoch と changeSeq の組で一意にする */
+    // 復元イベントを加えた後の総量も契約内であること。超えるなら全体を巻き戻す（復元は一切反映されない。履歴の自動削除はしない）
+    if ((await portableBytes(tx)) > totalLimit()) return abort('capacity_exceeded');
     await req(tx.objectStore('ghSnapshots').clear()); // 古い GitHub キャッシュは復元後の状態と一致しないため無効化する（成功時のみ。失敗・取消はトランザクションごと破棄）
     // 取消が成立する最後の境界: ここ（最後の書き込み要求の発行後・コミット前）で確認する。これ以後の取消はコミット済みの結果を巻き戻さない。
     if (!syncHook(hooks.beforeCommit, abort)) return undefined; if (signal?.aborted) return abort('cancelled');
@@ -268,7 +275,7 @@ export async function restoreIntoFresh(newName, input, { hooks = {}, signal = nu
 }
 /** 作成トークンが一致し、未公開の場合に限り削除する（互換 API。結果の詳細が必要なら reclaimOwned）。公開後は false。 */
 export async function deleteOwned(name, token) { return (await reclaimOwned(name, token)).status === 'deleted'; }
-export { reclaimOwned, reclaimStale, sweepGarbage } from './isolated.mjs';
+export { reclaimOwned, reclaimStale, sweepGarbage, observeGeneration } from './isolated.mjs';
 /** 試験専用: 作成直後（creating）の隔離領域を、所有者として開いたまま取得する（状態遷移試験用）。製品の API ではない */
 export { createIsolated as createIsolatedForTest } from './isolated.mjs';
 
@@ -278,4 +285,5 @@ export const measurement = {
   applyRestore: (r, i, o = {}) => applyRestore(r, i, { ...o, [MEASURE]: true }),
   exportBackup: (d, o = {}) => exportBackup(d, { ...o, [MEASURE]: true }),
   validateBackupBytes: (b, l, o = {}) => validateBackupBytes(b, l, { ...o, [MEASURE]: true }),
+  validateBackup: (t, l, o = {}) => validateBackup(t, l, { ...o, [MEASURE]: true }),
 };

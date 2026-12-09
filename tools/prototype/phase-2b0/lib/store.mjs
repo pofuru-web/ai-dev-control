@@ -30,7 +30,22 @@ export const isPosInt = (n) => Number.isSafeInteger(n) && n >= 1;
 // ---- 入力の確定（DR-H02）。公開書き込み API は、最初の非同期境界より前に、入力を深く複製して凍結する。
 // 型検査・正規化・ハッシュ・操作 ID の入力指紋・参照検査・実際の保存は、すべてこの確定済みの入力だけから行う。呼び出し元の可変オブジェクトは以後再参照しない。
 const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const k of Reflect.ownKeys(o)) deepFreeze(o[k]); } return o; };
-export const freezeInput = (x) => { try { return deepFreeze(structuredClone(x)); } catch { throw Object.assign(new Error('bad_input: not cloneable'), { code: 'bad_input' }); } };
+/** 可搬データの値契約（FR-H03・保存値の同値性）: JSON（NDJSON）で意味が変わらずに往復できる値だけを保存する。
+ *  Infinity・NaN・-0・undefined・BigInt・関数・Symbol・Date/Map/Set 等の非 plain オブジェクト・疎配列・循環は、黙って別の値（null など）へ変換されて出力されるので拒否する。
+ *  拒否は入力の確定時（最初の非同期境界の前）に行い、検査した複製だけを保存する。 */
+export function valueProblem(x, seen = new Set()) {
+  if (x === null || typeof x === 'string' || typeof x === 'boolean') return null;
+  if (typeof x === 'number') return Number.isFinite(x) && !Object.is(x, -0) ? null : 'non_finite_or_negative_zero';
+  if (typeof x !== 'object') return 'unsupported_type:' + typeof x;
+  if (seen.has(x)) return 'circular'; seen.add(x);
+  if (Array.isArray(x)) { for (let i = 0; i < x.length; i++) { if (!(i in x)) return 'sparse_array'; const p = valueProblem(x[i], seen); if (p) return p; } seen.delete(x); return null; }
+  const proto = Object.getPrototypeOf(x); if (proto !== Object.prototype && proto !== null) return 'non_plain_object';
+  for (const k of Reflect.ownKeys(x)) { if (typeof k !== 'string') return 'symbol_key'; const p = valueProblem(x[k], seen); if (p) return p; }
+  seen.delete(x); return null;
+}
+export const freezeInput = (x) => {
+  const p = valueProblem(x); if (p) throw Object.assign(new Error('bad_input: ' + p), { code: 'bad_input' }); // structuredClone は Infinity 等をそのまま通すので、複製の前に検査する
+  try { return deepFreeze(structuredClone(x)); } catch { throw Object.assign(new Error('bad_input: not cloneable'), { code: 'bad_input' }); } };
 
 // ---- 容量契約（DR-H05）。レコード 1 件の最大は、出力する NDJSON の 1 行（`{"type":"rec","store":...,"value":...}`）の UTF-8 バイト数で定義する。
 // 復元側の最大行と同じ値なので、「保存はできたが自分の出力を復元できない」状態を作らない。保存の前（トランザクションの外）に検査する。
@@ -70,7 +85,9 @@ export const INITIAL_STATE = () => ({ key: 'state', leaseGen: 0, epoch: 1, manag
  *  同名の並行 open では upgradeneeded が走るのは 1 回だけなので、作成者は常に高々 1 人になる。 */
 export async function openDb(name, opts = {}) {
   // 論理名 → 現在の物理名（DR-H01）。隔離領域の作成（creatorToken あり）は、呼び出し側が確保した物理名をそのまま開く
-  if (opts.creatorToken) return openPhysical(name, opts);
+  // 内部物理名（`<論理名>~<UUID>`）は内部専用の名前空間。公開の openDb からは、現在・退役済み・回収中・過去に発行された内部名のどれも通常 DB として開く／作ることができない（FR-H01）。
+  // 名前の「退役」を個別に追跡するだけでは、回収の blocked 後に旧物理名を通常 DB として作り直し、sweepGarbage に消される経路が残る。内部名は接頭辞ではなく UUID 形の末尾で判定する。
+  if (isInternalName(name)) throw Object.assign(new Error('internal_name'), { name: 'InternalName' });
   const ent = await entryOf(name);
   // 退役済みの論理名は一般の open で作り直さない（R-02）。作成できるのは正規の後継作成（createIsolated）だけ。
   if (ent && ent.physical === null) throw Object.assign(new Error('name_retired'), { name: 'NameRetired' });
@@ -82,6 +99,8 @@ export async function openDb(name, opts = {}) {
      db.close(); await deleteDb(name); throw Object.assign(new Error('name_taken'), { name: 'NameTaken' }); }
   return db;
 }
+/** 内部物理名の形（論理名 + '~' + UUID）。内部経路（newPhysical）だけがこの形の名前を作る。 */
+export const isInternalName = (n) => typeof n === 'string' && /~[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(n);
 export function openPhysical(name, { create = true, creatorToken = null, onCreated = null } = {}) {
   return new Promise((res, rej) => {
     const r = indexedDB.open(name, 1);
@@ -134,7 +153,28 @@ export function run(db, stores, fn, { mode = 'readwrite' } = {}) {
 const os = (tx, n) => tx.objectStore(n);
 const W = (list) => [...new Set([...list, ...PORTABLE_STORES])]; // 容量検査は全ポータブルストアを読む（書き込みは meta で直列化済みなので並行性は変わらない）
 /** 容量検査: 変更後の総量が書き込み上限を超えるなら true。同じトランザクション内で数えるので、複数タブの同時書き込みでも合計が上限を超えない。 */
-const overCapacity = async (tx) => (await portableBytes(tx)) > writeLimit();
+const RECHECK = Symbol('adc.capacity_recheck');
+/** 容量の判定規則（Phase 2B-0G・F1/F4）。変更前の総量 B と変更後の総量 A の「実測値」で決める（同じトランザクション内）。
+ *  A が通常上限 N 以下なら可。A が N を超える場合は、B が与えられていて A が B より小さい（＝正当な減量）ときだけ可（予約領域の状態からの段階的な運用復帰）。
+ *  それ以外（増加・同値）は拒否。B を持たない最初の試行では RECHECK を投げ、runCap が B を先に測って再実行する（通常の書き込みは走査 1 回のまま）。
+ *  既存データの無断削除はしない。上限超過状態（B>T）からも減量だけは通す（救済経路）。 */
+const overCapacity = async (tx, cap) => {
+  const a = await portableBytes(tx); if (a <= writeLimit()) return false;
+  if (cap?.before == null) throw RECHECK;
+  return !(a < cap.before);
+};
+/** 書き込みトランザクションの実行。容量が通常上限を超える場合だけ、変更前の総量を測って 1 回再実行する（拒否時は元のトランザクションが abort 済みで何も残らない）。 */
+async function runCap(db, stores, fn) {
+  let need = false;
+  for (let i = 0; i < 2; i++) {
+    const r = await run(db, stores, async (tx, abort) => {
+      const cap = { before: need ? await portableBytes(tx) : null };
+      try { return await fn(tx, abort, cap); } catch (e) { if (e === RECHECK) { abort('capacity_recheck'); return undefined; } throw e; }
+    });
+    if (!r.ok && r.code === 'capacity_recheck') { need = true; continue; }
+    return r;
+  }
+}
 const getState = (tx) => req(os(tx, 'meta').get('state'));
 const putState = (tx, st) => req(os(tx, 'meta').put(st));
 const leaseLive = (st, now) => !!st.lease && now <= st.lease.expiresAt;
@@ -158,6 +198,8 @@ const bump = (st, { data = true, draft = false } = {}) => { if (data) st.changeS
 
 export class Repo {
   constructor(db, { clock = () => Date.now() } = {}) { this.db = db; this.clock = clock; this.ctx = null; }
+  /** 世代つきの操作 ID を発行する（現在の epoch を含む）。復元後（世代が進んだ後）に旧世代の ID を再送しても、結果の有無に関わらず拒否される。 */
+  async newOpId() { const st = await this.state(); return `g${st.epoch}.${uuid()}`; }
   async load() { const r = await run(this.db, ['meta'], async (tx) => getState(tx), { mode: 'readonly' }); this.ctx = { epoch: r.value.epoch, managedRevision: r.value.managedRevision }; return r.value; }
   state() { return run(this.db, ['meta'], async (tx) => getState(tx), { mode: 'readonly' }).then((r) => r.value); }
 
@@ -172,6 +214,7 @@ export class Repo {
       const get = (s, id) => (typeof id === 'string' ? req(os(tx, s).get(id)) : Promise.resolve(undefined));
       if (kind === 'tasks') {
         if (!(await get('projects', obj.projectId))) return abort('project_missing');
+        if (obj.assigneeAgentId != null && !(await get('agents', obj.assigneeAgentId))) return abort('reference_missing'); // FR-H03: 担当者は実在すること（履歴の復元でも verifySnapshot が同じ規則を検査する）
         const prev = await get('tasks', obj.id);
         if (prev && prev.projectId !== obj.projectId) {
           // 所属変更は、そのタスクを参照する文書・WorkSession が無い場合に限る（参照先の自動移動・履歴の書き換えはしない）
@@ -200,6 +243,7 @@ export class Repo {
         if ((await req(os(tx, 'workSessions').getAll())).some((w) => w.taskId === id)) return abort('referenced');
         if ((await req(os(tx, 'documents').getAll())).some((d) => d.taskId === id && !d.deletedAt)) return abort('referenced_by_documents');
       } else if (kind === 'agents') {
+        if ((await req(os(tx, 'tasks').getAll())).some((t) => t.assigneeAgentId === id)) return abort('referenced_by_tasks'); // FR-H03: タスクの担当者は参照中は削除できない（自動の参照解除・連鎖削除はしない）
         if ((await req(os(tx, 'workSessions').getAll())).some((w) => w.agentId === id) || (await req(os(tx, 'documents').getAll())).some((d) => d.authorAgentId === id && !d.deletedAt)) return abort('referenced');
       }
       await req(os(tx, kind).delete(id)); return id;
@@ -207,11 +251,11 @@ export class Repo {
   }
   async #managedGrow(stores, fn) { return this.#managed(stores, fn, true); }
   async #managed(stores, fn, grow = false) {
-    const r = await run(this.db, W([...stores, 'meta', 'events']), async (tx, abort) => {
+    const r = await runCap(this.db, W([...stores, 'meta', 'events']), async (tx, abort, cap) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: ['changeSeq', 'managedRevision'] }); if (g) return abort(g);
       if (st.managedRevision !== this.ctx.managedRevision) return abort('stale_managed_revision');
       const v = await fn(tx, st, abort); if (v === undefined) return undefined;
-      if (grow && (await overCapacity(tx))) return abort('capacity_exceeded');
+      if (grow && (await overCapacity(tx, cap))) return abort('capacity_exceeded');
       st.managedRevision = advance(st.managedRevision); bump(st); await putState(tx, st);
       return { value: v, managedRevision: st.managedRevision };
     });
@@ -241,9 +285,9 @@ export class Repo {
     const prepared = await this.#prepare(payload); // 不正入力はここで例外（書き込みの前に拒否）
     if (recordTooLarge('revisions', { docId, revNo: 1, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: Number.MAX_SAFE_INTEGER, opId })) return { ok: false, code: 'record_too_large' };
     const fp = await fpOf('doc.create', prepared.contentHash);
-    return run(this.db, W(['meta', 'projects', 'tasks', 'agents', 'counters', 'documents', 'revisions', 'links', 'events', 'opResults']), async (tx, abort) => {
+    return runCap(this.db, W(['meta', 'projects', 'tasks', 'agents', 'counters', 'documents', 'revisions', 'links', 'events', 'opResults']), async (tx, abort, cap) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: [] }); if (g) return abort(g); // 世代・公開状態の検査（採番の検査は照合の後）
-      const lk = await opLookup(tx, opId, 'doc.create', fp); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
+      const lk = await opLookup(tx, st, opId, 'doc.create', fp); if (lk?.stale) return abort('stale_operation'); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
       if (!canAdvance(st.changeSeq)) return abort('sequence_exhausted'); // 再送の照合は採番に影響しないので、枯渇後も照合できる
       if (!(await req(os(tx, 'projects').get(projectId)))) return abort('project_missing');
       if (taskId) { const t = await req(os(tx, 'tasks').get(taskId)); if (!t || t.projectId !== projectId) return abort('task_mismatch'); }
@@ -261,7 +305,7 @@ export class Repo {
       await req(os(tx, 'events').add({ id: 'ev_' + opId, createdSeq: seq, kind: 'doc.create', entityId: docId }));
       const result = { docId, docNo, revNo: 1, createdSeq: seq, contentHash: prepared.contentHash };
       await req(os(tx, 'opResults').put({ opId, kind: 'doc.create', fingerprint: fp, epoch: st.epoch, result, createdSeq: seq }));
-      if (await overCapacity(tx)) return abort('capacity_exceeded'); bump(st); await putState(tx, st); return result;
+      if (await overCapacity(tx, cap)) return abort('capacity_exceeded'); bump(st); await putState(tx, st); return result;
     });
   }
   async reviseDoc(args0) {
@@ -275,9 +319,9 @@ export class Repo {
     const prepared = await this.#prepare(payload);
     if (recordTooLarge('revisions', { docId, revNo, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: Number.MAX_SAFE_INTEGER, opId })) return { ok: false, code: 'record_too_large' };
     const fp = await fpOf('doc.revise', docId, expectedLatestRevNo, prepared.contentHash);
-    return run(this.db, W(['meta', 'documents', 'revisions', 'links', 'events', 'opResults']), async (tx, abort) => {
+    return runCap(this.db, W(['meta', 'documents', 'revisions', 'links', 'events', 'opResults']), async (tx, abort, cap) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: [] }); if (g) return abort(g); // 世代・公開状態の検査（採番の検査は照合の後）
-      const lk = await opLookup(tx, opId, 'doc.revise', fp); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
+      const lk = await opLookup(tx, st, opId, 'doc.revise', fp); if (lk?.stale) return abort('stale_operation'); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
       if (!canAdvance(st.changeSeq)) return abort('sequence_exhausted'); // 再送の照合は採番に影響しないので、枯渇後も照合できる
       const d = await req(os(tx, 'documents').get(docId));
       if (!d || d.deletedAt) return abort('doc_deleted');
@@ -290,7 +334,7 @@ export class Repo {
       await req(os(tx, 'events').add({ id: 'ev_' + opId, createdSeq: seq, kind: 'doc.revise', entityId: docId }));
       const result = { docId, revNo, createdSeq: seq, contentHash: prepared.contentHash };
       await req(os(tx, 'opResults').put({ opId, kind: 'doc.revise', fingerprint: fp, epoch: st.epoch, result, createdSeq: seq }));
-      if (await overCapacity(tx)) return abort('capacity_exceeded'); bump(st); await putState(tx, st); return result;
+      if (await overCapacity(tx, cap)) return abort('capacity_exceeded'); bump(st); await putState(tx, st); return result;
     });
   }
   /** 承認・取り消し。ハッシュは先に別トランザクションで読んで再計算し、書き込みトランザクションで「版が存在し contentHash が同じ」を再確認する。 */
@@ -305,9 +349,9 @@ export class Repo {
     const recomputed = await hashRevision({ ...fields, docId, revNo, links: (await this.#linksOf(docId, revNo)) });
     if (recomputed !== contentHash) return { ok: false, code: 'hash_mismatch' };
     const fp = await fpOf('doc.' + kind, docId, revNo, approvalId ?? '', contentHash);
-    return run(this.db, W(['meta', 'revisions', 'approvals', 'documents', 'events', 'opResults']), async (tx, abort) => {
+    return runCap(this.db, W(['meta', 'revisions', 'approvals', 'documents', 'events', 'opResults']), async (tx, abort, cap) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: [] }); if (g) return abort(g); // 世代・公開状態の検査（採番の検査は照合の後）
-      const lk = await opLookup(tx, opId, 'doc.' + kind, fp); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
+      const lk = await opLookup(tx, st, opId, 'doc.' + kind, fp); if (lk?.stale) return abort('stale_operation'); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
       if (!canAdvance(st.changeSeq)) return abort('sequence_exhausted'); // 再送の照合は採番に影響しないので、枯渇後も照合できる
       const d = await req(os(tx, 'documents').get(docId)); if (!d || d.deletedAt) return abort('doc_deleted');
       const r = await req(os(tx, 'revisions').get([docId, revNo]));
@@ -320,7 +364,7 @@ export class Repo {
       await req(os(tx, 'events').add({ id: 'ev_' + opId, createdSeq: seq, kind: 'doc.' + kind, entityId: docId }));
       const result = { approvalId: ev.id, createdSeq: seq };
       await req(os(tx, 'opResults').put({ opId, kind: 'doc.' + kind, fingerprint: fp, epoch: st.epoch, result, createdSeq: seq }));
-      if (await overCapacity(tx)) return abort('capacity_exceeded'); bump(st); await putState(tx, st); return result;
+      if (await overCapacity(tx, cap)) return abort('capacity_exceeded'); bump(st); await putState(tx, st); return result;
     });
   }
   async #linksOf(docId, revNo) {
@@ -337,7 +381,7 @@ export class Repo {
     const { sessionId, docId = null, baseRevNo = null, title = '', body = '' } = a;
     if (idTooLong(sessionId)) return { ok: false, code: 'id_too_long' };
     if (recordTooLarge('drafts', { id: sessionId, docId, baseRevNo, title, body, updatedSeq: Number.MAX_SAFE_INTEGER })) return { ok: false, code: 'record_too_large' };
-    return run(this.db, W(['meta', 'drafts', 'documents', 'revisions', 'endedDrafts']), async (tx, abort) => {
+    return runCap(this.db, W(['meta', 'drafts', 'documents', 'revisions', 'endedDrafts']), async (tx, abort, cap) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { draft: true, now: this.clock }); if (g) return abort(g);
       if (await req(os(tx, 'endedDrafts').get(sessionId))) return abort('session_ended'); // 終了済みの編集セッションは遅延自動保存で復活させない
       if (docId) {
@@ -346,16 +390,16 @@ export class Repo {
         if (!isPosInt(baseRevNo) || !(await req(os(tx, 'revisions').get([docId, baseRevNo])))) return abort('draft_base_invalid');
       } else if (baseRevNo != null) return abort('draft_base_invalid'); // 新規の下書き（文書なし）は基底版を持たない
       await req(os(tx, 'drafts').put({ id: sessionId, docId, baseRevNo, title, body, updatedSeq: st.draftSeq + 1 }));
-      if (await overCapacity(tx)) return abort('capacity_exceeded'); bump(st, { data: false, draft: true }); await putState(tx, st); return true;
+      if (await overCapacity(tx, cap)) return abort('capacity_exceeded'); bump(st, { data: false, draft: true }); await putState(tx, st); return true;
     });
   }
   async endDraft(sessionId) {
     if (typeof sessionId !== 'string') return { ok: false, code: 'bad_input' };
     if (idTooLong(sessionId)) return { ok: false, code: 'id_too_long' };
-    return run(this.db, W(['meta', 'drafts', 'endedDrafts']), async (tx, abort) => {
+    return runCap(this.db, W(['meta', 'drafts', 'endedDrafts']), async (tx, abort, cap) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { draft: true, now: this.clock }); if (g) return abort(g);
       await req(os(tx, 'drafts').delete(sessionId)); await req(os(tx, 'endedDrafts').put({ id: sessionId }));
-      if (await overCapacity(tx)) return abort('capacity_exceeded'); bump(st, { data: false, draft: true }); await putState(tx, st); return true;
+      if (await overCapacity(tx, cap)) return abort('capacity_exceeded'); bump(st, { data: false, draft: true }); await putState(tx, st); return true;
     });
   }
   /** 照会（読み取りのみ）。新規操作とは別 API。結果が無ければ null。 */
@@ -370,7 +414,7 @@ export class Repo {
     if (!confirmed || !isSeq(confirmed.epoch) || !isSeq(confirmed.changeSeq) || !isSeq(confirmed.draftSeq)) return { ok: false, code: 'confirmation_required' };
     // 被参照版の完全削除（墓標による参照保全）は仕様が未確定のため、試作では常に拒否する（M03）。allowReferenced は受け付けない。
     if (allowReferenced) return { ok: false, code: 'allow_referenced_unsupported' };
-    return run(this.db, ['meta', 'documents', 'revisions', 'links', 'approvals', 'drafts', 'endedDrafts', 'events'], async (tx, abort) => {
+    return runCap(this.db, W(['meta', 'documents', 'revisions', 'links', 'approvals', 'drafts', 'endedDrafts', 'events']), async (tx, abort, cap) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: ['changeSeq', 'draftSeq'] }); if (g) return abort(g);
       if (st.epoch !== confirmed.epoch || st.changeSeq !== confirmed.changeSeq || st.draftSeq !== confirmed.draftSeq) return abort('changed_since_confirmation');
       const d = await req(os(tx, 'documents').get(docId)); if (!d || d.deletedAt) return abort('doc_missing');
@@ -391,6 +435,8 @@ export class Repo {
       await req(os(tx, 'documents').put(tombDoc));
       const seq = advance(st.changeSeq);
       await req(os(tx, 'events').add({ id: 'evdel/' + docId, createdSeq: seq, kind: 'doc.delete', entityId: docId }));
+      // 完全削除も容量契約の対象（F1）: 墓標・削除イベントで正味増加し得るので、削除が必ず縮小すると仮定しない。変更後の実測値で判定する
+      if (await overCapacity(tx, cap)) return abort('capacity_exceeded');
       bump(st, { draft: true }); await putState(tx, st); return { revisionsDeleted: revs.length };
     });
   }
@@ -405,8 +451,12 @@ export class Repo {
 }
 /** 操作 ID の結び付け: opId に「種別」と「正準入力の指紋」を固定する。
  *  同じ opId・種別・指紋 → 保存済みの結果を返す（再試行。書き込まない）。同じ opId でも種別か入力が違えば op_conflict（別操作の結果を返さない）。 */
-const opLookup = async (tx, opId, kind, fp) => {
+const opLookup = async (tx, st, opId, kind, fp) => {
+  // 世代の拘束（FR-H02。S-01）: 復元は新しい実行世代（epoch）を確立する。旧世代で記録された結果は「履歴」として残すが、現在の操作としては再送も再実行も拒否する。
+  // 結果の有無に依らない: ①世代つき操作 ID（Repo.newOpId）が現在より古い、②結果が旧世代で記録されている、のいずれでも stale。過去結果の照会は読み取り専用の opResult を使う。
+  const tag = /^g(\d+)\./.exec(opId); if (tag && Number(tag[1]) < st.epoch) return { stale: true };
   const prev = await req(os(tx, 'opResults').get(opId)); if (!prev) return null;
+  if (prev.epoch !== st.epoch) return { stale: true };
   if (prev.kind !== kind || prev.fingerprint !== fp) return { conflict: true };
   // 再送は、世代・公開状態の検査（guard。呼び出し側が先に実施）を通った後だけ照合し、記録した結果の対象が今も存在する場合だけ返す。
   // 対象が無い（完全削除など）なら、古い成功を返さず拒否する。過去の結果の照会は読み取り専用の Repo.opResult を使う。
@@ -444,7 +494,7 @@ export async function verifySnapshot(all) {
   const ids = (s) => new Set((all[s] ?? []).map((x) => x.id));
   const proj = ids('projects'), task = new Map((all.tasks ?? []).map((t) => [t.id, t])), agent = ids('agents');
   const docs = new Map((all.documents ?? []).map((d) => [d.id, d]));
-  for (const t of all.tasks ?? []) if (!proj.has(t.projectId)) P('task_project_missing', t.id);
+  for (const t of all.tasks ?? []) { if (!proj.has(t.projectId)) P('task_project_missing', t.id); if (t.assigneeAgentId != null && !agent.has(t.assigneeAgentId)) P('task_assignee_missing', t.id); }
   for (const w of all.workSessions ?? []) {
     if (!proj.has(w.projectId) || !agent.has(w.agentId) || (w.taskId && !task.has(w.taskId))) P('worksession_ref', w.id);
     else if (w.taskId && task.get(w.taskId).projectId !== w.projectId) P('worksession_task_mismatch', w.id); // H03: 所属の食い違う WorkSession

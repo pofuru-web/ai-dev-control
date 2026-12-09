@@ -63,7 +63,7 @@ export function register({ test, assert, eq }) {
     }, { db, target });
     eq([r.restore, r.lifecycle], [true, 'ready'], 'published restore');
     eq([r.ownerDelete, r.survives, r.unchanged], [false, true, true], 'the old owner cannot delete a published DB (data intact): ' + JSON.stringify(r));
-    eq([r.apply, r.epoch, r.ownerDelete2, r.survives2, r.problems], [true, 2, false, true, 0], 'successor generation is protected from the stale owner');
+    eq([r.apply, r.epoch, r.ownerDelete2, r.survives2, r.problems], [true, 3, false, true, 0], 'successor generation is protected from the stale owner (the fresh restore starts a new generation after the backup records, FR-H02)');
   });
 
   test('DH01c', [6], '2B-0D CR-H01: 所有者が作成直後・検証途中・公開直前に終了した領域（模擬）は一般利用できず、期限後の回収で同名を再開できる。公開済みは回収されない', async (env) => {
@@ -513,7 +513,7 @@ export function register({ test, assert, eq }) {
     eq([r.none, r.partial, r.badType, r.unchanged1], ['confirmation_required', 'confirmation_required', 'confirmation_required', true], 'confirmation numbers cannot be omitted: ' + JSON.stringify(r));
     eq([r.draftChanged, r.unchanged2, r.dataChanged, r.ok], ['changed_since_confirmation', true, 'changed_since_confirmation', true], 'changes after confirmation (draft or data) are refused');
     eq([r.lookupUnknown, r.lookupKnown, r.lookupNoWrite], [null, 'doc.create', true], 'lookup is read-only');
-    eq([r.staleLookup, r.staleWrite, r.staleLookupNoWrite, r.resend], ['doc.create', 'stale_epoch', true, true], 'old-generation lookup returns the record without writing; a stale-generation write is refused; a resend after restore follows the record');
+    eq([r.staleLookup, r.staleWrite, r.staleLookupNoWrite, r.resend], ['doc.create', 'stale_epoch', true, false], 'old-generation lookup returns the record without writing; a stale-generation write is refused; a resend after restore is refused (FR-H02)');
   });
 
   // ===================== CR-L01: 試験結果と採用 Gate の分離 =====================

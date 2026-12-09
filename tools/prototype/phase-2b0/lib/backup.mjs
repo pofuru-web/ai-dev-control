@@ -140,7 +140,7 @@ export async function validateBackup(text, limits = LIMITS, opts = {}) {
   if (problems.length) return fail('integrity', problems);
   // 行の連番がヘッダの高水位を超えるファイルは自己矛盾（復元後の採番を壊す）。
   if (Math.max(...['events', 'revisions', 'approvals', 'links', 'opResults'].map((x) => maxBy(data[x], 'createdSeq'))) > header.changeSeq || maxBy(data.drafts, 'updatedSeq') > header.draftSeq) return fail('seq_beyond_header');
-  const res = deepFreeze({ ok: true, header, data }); SEALED.set(res, { sizeBytes, digest: await contentDigest(data) });
+  const res = deepFreeze({ ok: true, header, data }); SEALED.set(res, { sizeBytes, digest: await contentDigest(data), measure: opts[MEASURE] === true, total: raw.slice(1, -1).reduce((n, l) => n + utf8Len(l) + 1, 0) });
   return res;
 }
 
@@ -177,6 +177,9 @@ async function acceptInput(input, { budgetBytes, signal, [MEASURE]: measure }) {
   if (input && typeof input === 'object' && !(input instanceof Uint8Array)) {
     const m = SEALED.get(input); if (!m) return { ok: false, code: 'unvalidated_input' };
     if (m.sizeBytes * MEMORY_FACTORS.import > budgetBytes) return { ok: false, code: 'over_budget' };
+    // 測定用に封印された結果（F3）は、通常制約（総量・予算の上限）を検査していない。封印の「真正さ」は通常制約の充足を意味しないので、通常の入口では制約を再検査する。
+    // 封印の印は WeakMap の内部記録で、呼び出し側が属性を付けても偽造できない。測定入口（MEASURE）だけが測定用の封印を受理する。
+    if (m.measure && measure !== true && (m.total > totalLimit() || m.sizeBytes > MAX_BUDGET_BYTES)) return { ok: false, code: 'measurement_seal_rejected' };
     return input;
   }
   if (input instanceof Uint8Array) return validateBackupBytes(input, LIMITS, { budgetBytes, signal, [MEASURE]: measure });
@@ -212,6 +215,9 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     if (st.epoch !== confirmed.epoch || st.changeSeq !== confirmed.changeSeq || st.draftSeq !== confirmed.draftSeq) return abort('changed_since_confirmation');
     const plan = planSeqs(parsed, st); if (!plan) return abort('sequence_exhausted'); // 加算が安全整数を超える復元はコミットしない
     if (signal?.aborted) return abort('cancelled');
+    // 履歴の保持（FR-H02）: 現在の DB の操作結果は、バックアップに無くても履歴として残す（無断で切り捨てない）。旧世代の記録になるので再送・再実行は拒否される。
+    // これにより「実行前のバックアップを戻して同じ操作 ID を送る」と新規操作として成功する抜け道が閉じる。同じ ID はバックアップ側の値を残さず現在の記録を優先する。
+    const curOps = await req(tx.objectStore('opResults').getAll());
     const curCtr = await req(tx.objectStore('counters').getAll()); // 採番は高水位統合: max(現在値, ファイル値, 最大 docNo+1)（巻き戻して番号を再利用しない）
     for (const s of PORTABLE) { const o = tx.objectStore(s); await req(o.clear()); for (const v of parsed.data[s]) await req(o.put(v)); if (signal?.aborted) return abort('cancelled'); }
     if (!syncHook(hooks.afterPuts, abort)) return undefined; if (signal?.aborted) return abort('cancelled');
@@ -219,8 +225,10 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     for (const c of curCtr) merged.set(c.key, Math.max(merged.get(c.key) ?? 0, c.value));
     for (const d of parsed.data.documents) { const k = 'docSeq:' + d.projectId; const nv = Math.max(merged.get(k) ?? 0, d.docNo + 1); if (!isSeq(nv)) return abort('sequence_exhausted'); merged.set(k, nv); }
     for (const [key, value] of merged) await req(tx.objectStore('counters').put({ key, value }));
+    for (const o of curOps) await req(tx.objectStore('opResults').put(o));
     st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq;
-    st.epoch = advance(st.epoch); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
+    // 新しい実行世代: 現在より、またバックアップ内の記録より後（FR-H02）
+    st.epoch = advance(Math.max(st.epoch, ...parsed.data.opResults.map((r) => (isSeq(r.epoch) ? r.epoch : 0)))); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
     await req(m.put(st)); await req(tx.objectStore('events').put({ id: 'evrestore/' + st.epoch + '/' + st.changeSeq, createdSeq: st.changeSeq, kind: 'restore', entityId: null })); /* 復元ファイル内の同種の行を上書きしないよう、epoch と changeSeq の組で一意にする */
     // 復元イベントを加えた後の総量も契約内であること。超えるなら全体を巻き戻す（復元は一切反映されない。履歴の自動削除はしない）
     if ((await portableBytes(tx)) > totalLimit()) return abort('capacity_exceeded');
@@ -239,6 +247,9 @@ export async function restoreIntoFresh(newName, input, { hooks = {}, signal = nu
   const v = await acceptInput(input, { budgetBytes, signal, [MEASURE]: measure }); if (!v.ok) return v;
   if (signal?.aborted) return { ok: false, code: 'cancelled' };
   const plan = planSeqs(v); if (!plan) return { ok: false, code: 'sequence_exhausted' }; // 領域を作る前に拒否
+  // 新しい隔離領域の実行世代（FR-H02）: 元の DB の世代をそのまま使わない。バックアップ内の結果が記録された最大の世代より後に確立する（旧世代の操作は再送も再実行も拒否される）。
+  const freshEpoch = v.data.opResults.reduce((m, r) => Math.max(m, isSeq(r.epoch) ? r.epoch : 0), 1) + 1;
+  if (!canAdvance(freshEpoch)) return { ok: false, code: 'sequence_exhausted' };
   const iso = await createIsolated(newName); if (!iso.ok) return iso;
   const { db, token } = iso;
   const crash = (at) => { if (hooks.crashAt === at) { db.close(); return { ok: false, code: 'simulated_owner_death', at }; } return null; };
@@ -269,7 +280,7 @@ export async function restoreIntoFresh(newName, input, { hooks = {}, signal = nu
     const r2 = await run(db, ['meta'], async (tx, abort) => {
       const st0 = await req(tx.objectStore('meta').get('state')); if (st0.createdBy !== token || st0.lifecycle !== 'verifying') return abort('not_owner');
       if (signal?.aborted) return abort('cancelled'); // 公開確定の境界。ここで取消が成立すれば未公開のまま回収される（DR2-M01）。公開完了後の取消は結果を変えない
-      const st = INITIAL_STATE(); st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq; st.epoch = 1; st.createdBy = token; st.createdAt = st0.createdAt; st.lifecycle = 'ready'; st.generation = 1; st.publishedAt = Date.now();
+      const st = INITIAL_STATE(); st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq; st.epoch = freshEpoch; st.createdBy = token; st.createdAt = st0.createdAt; st.lifecycle = 'ready'; st.generation = 1; st.publishedAt = Date.now();
       await req(tx.objectStore('meta').put(st)); return true;
     });
     if (!r2.ok) return await fail(r2.code);

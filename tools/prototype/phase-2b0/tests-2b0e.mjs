@@ -129,7 +129,7 @@ export function register({ test, assert, eq }) {
     eq(r.sameGen, { create: true, revise: true, approve: true, revoke: true }, 'same-generation resends return the recorded result');
     eq([r.lookups, r.lookupNoWrite], [['doc.create', 'doc.revise', 'doc.approve', 'doc.revoke', null], true], 'lookup is a separate read-only API');
     assert(r.afterDelete === 'replay_target_missing', 'a resend after full delete is refused, not replayed as success: ' + r.afterDelete); eq(r.afterDeleteQuery, 'doc.create', 'the old result is still visible through lookup');
-    eq([r.staleReplay, r.staleQuery, r.freshReplay], ['stale_epoch', 'doc.create', true], 'old-generation resend is refused; after reload the recorded result is returned');
+    eq([r.staleReplay, r.staleQuery, r.freshReplay], ['stale_epoch', 'doc.create', false], 'old-generation resend is refused; after reload it is still refused (FR-H02: a restore establishes a new generation; the old result stays visible through lookup only)');
   });
 
   // ===================== DR2-M04: 下書き・履歴・キャッシュ =====================
@@ -143,7 +143,7 @@ export function register({ test, assert, eq }) {
       o.noDoc = s(await repo.saveDraft({ sessionId: 's8', docId: 'doc_nope', baseRevNo: 1, title: 't', body: 'b' })); o.drafts = (await window.__snapAll(db)).drafts.map((d) => d.id).sort(); o.problems = (await repo.verifyAll()).map((x) => x.code); return o;
     }, db);
     eq([r.new, r.valid], ['ok', 'ok'], 'valid initial state and existing revision are accepted: ' + JSON.stringify(r));
-    eq([r.newWithBase, r.base999, r.noBase, r.zero, r.nan, r.noDoc], ['draft_base_invalid', 'draft_base_invalid', 'draft_base_invalid', 'draft_base_invalid', 'draft_base_invalid', 'doc_deleted'], 'invalid bases are refused before commit');
+    eq([r.newWithBase, r.base999, r.noBase, r.zero, r.nan, r.noDoc], ['draft_base_invalid', 'draft_base_invalid', 'draft_base_invalid', 'draft_base_invalid', 'bad_input', 'doc_deleted'], 'invalid bases are refused before commit (NaN is refused earlier, as an unsupported value, FR-H03)');
     eq([r.drafts, r.problems], [['s1', 's3'], []], 'only valid drafts were stored; the store stays consistent');
   });
 

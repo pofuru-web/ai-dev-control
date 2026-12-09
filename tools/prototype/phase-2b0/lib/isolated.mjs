@@ -7,12 +7,13 @@
 //  - 物理削除（deleteDatabase）は別 DB の状態更新と原子的ではない。そのため先に lifecycle='reclaiming' を書き込む（論理的な隔離）。
 //    以後は、物理削除が blocked でも、公開処理（verifying→ready）は失敗し、一般書き込みも拒否される。順序を入れ替えてはならない。
 //  - 所有者が途中で終了した領域は reclaimStale が、期限（createdAt からの経過）を過ぎたものだけ回収する。公開済みは回収しない。
-import { openPhysical, deleteDb, req, run } from './store.mjs';
+import { openPhysical, deleteDb, req, run, isInternalName } from './store.mjs';
 import * as catalog from './catalog.mjs';
 
 /** 隔離領域を新規作成する。この呼び出しが作成者（upgradeneeded を受けた 1 者）のときだけ token を返す。既存名は触れずに拒否する。 */
 export async function createIsolated(name) {
   // 論理名と同名の通常 DB が既にあれば触れず拒否する（名前の横取りを防ぐ）。物理名は世代ごとに一意で、再利用しない（DR-H01）。
+  if (isInternalName(name)) return { ok: false, code: 'internal_name' }; // 論理名として内部名前空間は使えない（FR-H01）
   if ((await indexedDB.databases()).some((d) => d.name === name)) return { ok: false, code: 'target_exists' };
   const token = crypto.randomUUID(); const physical = catalog.newPhysical(name); let created = false; let db;
   const c = await catalog.claim(name, physical, token); if (!c.ok) return { ok: false, code: c.code };

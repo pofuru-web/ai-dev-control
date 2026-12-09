@@ -1,0 +1,49 @@
+{
+ "purpose": "Phase 2B-0G 復旧契約・容量・世代の統合シナリオ結果（chromium-2b0g.json からの抽出）",
+ "source": {
+  "head": "5dfa412d0d98bc3c5bfcb61c67648541518cad87",
+  "prototypeSourceSha256": "ddec58d2e90d49db5d5bd2ffd786fcd44d9483b4f7305ac8fdab3d08b2cadf97",
+  "uncommittedInPrototype": 6,
+  "node": "v22.23.4",
+  "pbtSeedsEnv": null,
+  "filter": null
+ },
+ "tests": {
+  "GRC01": {
+   "status": "pass",
+   "title": "F2: 総量上限ちょうどのバックアップ → 現地復元は予約領域の不足で安全に拒否（全ストア・epoch 不変）→ 同じバックアップを新規隔離復元 → 検証 → 段階的減量 → 通常上限以下へ復帰 → 通常保存 → 再出力 → 再復元。旧 DB と隔離 DB は独立"
+  },
+  "GC01": {
+   "status": "pass",
+   "title": "F4: 通常上限を超えた状態（上限−1・ちょうど・+1・+12,000 バイト・総量上限−1・ちょうど）で、増加は拒否・減量は許可。段階的減量で通常上限以下へ復帰し、通常保存・再出力・再復元が成立。拒否は全ストア不変"
+  },
+  "GC02": {
+   "status": "pass",
+   "title": "F1: 完全削除も容量契約の対象。総量を上限ちょうどにした状態で、縮小する削除は成功し、増加し得る削除は変更後の実測で判定される（拒否時は全ストア不変）。複数版・下書き・承認・長い識別子・被参照版・墓標"
+  },
+  "GE01": {
+   "status": "pass",
+   "title": "FR-H02: 操作実行後のバックアップを新規隔離復元（複数回）しても、旧操作 ID の再送は replayed:true にならず拒否される。拒否は全ストア不変。過去結果は読み取り専用 API で照会できる"
+  },
+  "GE02": {
+   "status": "pass",
+   "title": "FR-H02: 実行前のバックアップを既存 DB へ復元し再読込しても、同じ操作 ID は新規操作として成功しない（操作記録は履歴として保持）。実行後のバックアップの復元・復元の繰り返し・旧タブも同様"
+  },
+  "GE03": {
+   "status": "pass",
+   "title": "FR-H02: 世代つき操作 ID は、過去結果が存在しない旧操作（復元前に発行された ID）も、復元後は結果の有無に関わらず拒否する"
+  },
+  "GN01": {
+   "status": "pass",
+   "title": "FR-H01: 回収が blocked になった後、旧物理名・現在の物理名を公開 API（openDb・createIsolated・restoreIntoFresh）へ渡しても通常 DB は作れず、sweepGarbage は後継のコミット済みデータを消さない"
+  },
+  "GN02": {
+   "status": "pass",
+   "title": "FR-H01: 旧回収要求・回収の再試行・openDb と createIsolated の競合で、後継世代と公開済みデータが保全される。内部名前空間に似た正当な論理名は拒否しない"
+  },
+  "GS01": {
+   "status": "pass",
+   "title": "F3: 測定用に封印された 16MiB 超の入力は、測定モード無効化後も通常の restoreIntoFresh・applyRestore に受理されない（DB を作らない・既存 DB 不変）。偽造した封印属性は無効。通常の封印は再利用できる"
+  }
+ }
+}

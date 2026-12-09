@@ -115,3 +115,6 @@
 - **予算（INV-13）**: 未指定は既定値、無制限の通常経路はない。旧版取り込み・互換出力も同じ規則。
 - **退役名（INV-14）**: 回収で対応を外した論理名は退役の印を残し、`openDb` が通常 DB として作り直さない。作成できるのは正規の後継作成（`createIsolated`）のみ。
 - **回収の世代固定（INV-15）**: `reclaimStale` は観測した物理名と現在の世代が一致するときだけ回収する。対応表だけが残った状態は、所有者トークンまたは期限切れの確認で、物理 DB が無いことを確かめたうえで対応を外す（公開済みデータには触れない）。
+
+## 11. Phase 2B-0G 横断確認用の不変条件（INV-G01〜G10）
+既存の INV-01〜INV-10 は置換しない。対応は `storage-api-invariant-matrix.md` 末尾。名前空間は `storage-namespace-contract.md`、世代と操作 ID は `storage-operation-generation-contract.md`、参照・保存値は `storage-value-and-reference-contract.md`、減量・復旧は `storage-recovery-contract.md`。

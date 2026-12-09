@@ -62,3 +62,11 @@
 - 予算の未指定は既定値 128MiB（export・validate・validateBytes・旧版取り込み・互換出力）。不正値は全入口で `invalid_budget`。
 - 世代: 退役した論理名は `openDb` で `NameRetired`（通常 DB として復活させない）。`reclaimStale` は観測した物理名（`observeGeneration`）の指定が必須で、回収の直前に現在の世代との一致を確認する（`generation_changed`）。対応表だけが残った状態（claim 後・物理 DB 作成前の中断）は、所有者トークンまたは期限切れの確認で `released_orphan` として回復する。
 - 公開 API の検査表の更新: `endDraft`・承認・`deleteDocFull`・`importV01` に ID 長・レコード・総量の検査を追加（上記 §2 の「容量」列は 16MiB の総量上限を含む）。
+
+## 9. Phase 2B-0G の追加契約（要約）
+- 公開 API は内部物理名（`<論理名>~<UUID>`）を通常 DB として開く・作る・回収できない。
+- 復元は新しい実行世代を確立し、旧世代の操作は結果の有無に関わらず `stale_operation`。復元で操作記録を切り捨てない（履歴として保持。対象が無いものは `retired:true`）。バックアップ header に任意項目 `epoch` を追加（旧ファイルは epoch 無しでも読める）。
+- tasks.assigneeAgentId は実在すること。参照中の担当者は削除できない。
+- 保存値は JSON で意味が変わらない値のみ（Infinity・NaN・-0・undefined・BigInt・非 plain・疎配列・循環・安全整数超の整数を拒否）。復元・検証の入口にも同じ検査。
+- 容量は変更前 B・変更後 A の実測で判定（A≤N、または A<B の減量）。完全削除にも適用。
+- 全ての封印は通常の入口で総量を再検査する（測定用封印の迂回を排除）。

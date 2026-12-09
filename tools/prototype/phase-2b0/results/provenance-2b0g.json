@@ -1,0 +1,21 @@
+{
+ "purpose": "測定証跡と対象ソースの対応（指示書 §28）",
+ "measurementStartHead": "bdec125ebf3f76e46e1f0f92c8aaf9ee789b9be9",
+ "prototypeSourceSha256": "ddec58d2e90d49db5d5bd2ffd786fcd44d9483b4f7305ac8fdab3d08b2cadf97",
+ "uncommittedInPrototypeAtMeasurement": 0,
+ "node": "v22.23.4",
+ "chromium": "153.0.8010.12",
+ "command": "PW_CHROMIUM_PATH=/opt/pw-browsers/chromium node tools/prototype/phase-2b0/run.mjs --out=chromium-2b0g.json",
+ "env": {
+  "ADC_PBT_SEEDS": "未設定（シードを減らしていない）"
+ },
+ "note": "測定開始時 HEAD は試験実行時点のコミット。結果 JSON をコミットすると HEAD が変わるため、JSON に最終 HEAD を自己参照させていない。対応は prototypeSourceSha256（results/ を除く試作ディレクトリのソースの SHA-256）で確認する。最終試験後に実装ソースを変更した場合は再試験する。",
+ "baseSha": "5d97dff7a3a445cc7c428ea5915245aba08ad596",
+ "summary": {
+  "pass": 104,
+  "fail": 0,
+  "unverified": 0,
+  "not_run": 0,
+  "not_applicable": 6
+ }
+}

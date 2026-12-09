@@ -1,0 +1,53 @@
+{
+ "purpose": "Phase 2B-0G PBT 結果（正式全体実行 chromium-2b0g.json からの抽出）",
+ "source": {
+  "head": "5dfa412d0d98bc3c5bfcb61c67648541518cad87",
+  "prototypeSourceSha256": "ddec58d2e90d49db5d5bd2ffd786fcd44d9483b4f7305ac8fdab3d08b2cadf97",
+  "uncommittedInPrototype": 6,
+  "node": "v22.23.4",
+  "pbtSeedsEnv": null,
+  "filter": null
+ },
+ "PB1": {
+  "seeds": "1〜100 と 1001〜1100",
+  "seedCount": 200,
+  "opsPerSeed": 100,
+  "operations": 20000,
+  "status": "pass"
+ },
+ "PB2": {
+  "seeds": "1〜20 と 1001〜1100（回帰シード 1008・1011・1012 を含む）",
+  "seedCount": 120,
+  "opsPerSeed": 50,
+  "status": "pass",
+  "detail": {
+   "seeds": 120,
+   "opsPerSeed": 50,
+   "operations": 6000,
+   "kinds": 22,
+   "independentModel": true
+  },
+  "modelChange": "復元後の旧世代の再送は拒否される（FR-H02）をモデルに反映（M.gen）。実装の検査関数は使わない"
+ },
+ "PB3": {
+  "seeds": "1〜20 と 1001〜1100",
+  "seedCount": 120,
+  "opsPerSeed": 30,
+  "operations": 3600,
+  "kinds": 9,
+  "status": "pass",
+  "detail": {
+   "seeds": 120,
+   "opsPerSeed": 30,
+   "operations": 3600,
+   "independentModel": true
+  }
+ },
+ "ST1": {
+  "status": "pass"
+ },
+ "EP01": {
+  "status": "pass"
+ },
+ "unavailable": "Phase 2B-0FR の追加シードは原票が取得できず未再実行"
+}

@@ -178,7 +178,7 @@ export function register({ test, assert, eq }) {
     assert(['bad_input', 'throw:bad_input'].includes(r.loneTitle), '孤立サロゲートを含む題名は拒否: ' + r.loneTitle);
     eq([r.goodPut, r.fresh, r.same], ['ok', true, true], '正当な値は往復で同値: ' + JSON.stringify(r));
     for (const [k, v] of Object.entries(r.epoch)) eq(v, 'invalid_epoch', `不正な epoch（${k}）は拒否`);
-    eq([r.epoch7, r.noEpoch, r.problems], [[true, 8], true, 0], 'epoch が有効なら新しい世代は epoch+1、欠落でも復元できる');
+    eq([r.epoch7, r.noEpoch, r.problems], [[true, 2], true, 0], 'epoch が有効でも新しい隔離領域の実行世代は初期値+1（ファイルの世代は履歴情報。I-04 で変更: 旧期待値は header.epoch+1=8）、欠落でも復元できる');
   });
 
   // ===================== H-G06 / HR-07・S-04: 旧版由来の長い ID =====================
@@ -218,7 +218,7 @@ export function register({ test, assert, eq }) {
     const { p } = await prep(env); const db = env.uniq(); const tgt = env.uniq(); const nf = env.uniq() + '_hc1';
     const r = await p.evaluate(async ({ db, tgt, nf }) => {
       const { h, backup, store } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {}; const c = await repo.createDoc(window.__docArgs(await repo.newOpId())); const text = (await backup.exportBackup(repo.db)).text; const st = await repo.state();
-      const value = (n) => ({ opId: `g${st.epoch}.${st.dbId}.big`, kind: 'doc.create', fingerprint: 'f', epoch: st.epoch, result: { docId: c.value.docId, pad: 'x'.repeat(n) }, createdSeq: 1 });
+      const value = (n) => ({ opId: `g${st.epoch}.${st.dbId}.big`, kind: 'doc.create', fingerprint: 'a'.repeat(64), epoch: st.epoch, result: { docId: c.value.docId, docNo: 1, revNo: 1, createdSeq: 1, contentHash: 'a'.repeat(64), pad: 'x'.repeat(n) }, createdSeq: 1 });
       const n = store.MAX_RECORD_LINE_BYTES - store.recordLineBytes('opResults', value(0)); const big = value(n); o.lineBytes = store.recordLineBytes('opResults', big);
       const forged = await window.__forge(text, ({ recs }) => { recs.push({ type: 'rec', store: 'opResults', value: big }); });
       // 隔離復元 → 通常出力 → 再復元

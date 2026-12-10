@@ -34,6 +34,7 @@ export const newPhysical = (logical) => `${logical}~${crypto.randomUUID()}`;
 /** 論理名を原子的に確保する。既に対応があれば target_exists（同名並行作成の成功は高々 1 件） */
 export function claim(logical, physical, token) {
   return tx(['names'], 'readwrite', async (t) => {
+    if (!validLogical(logical)) return { ok: false, code: 'invalid_name' }; // 低水準でも予約名（adc-catalog）・空・非文字列の論理名は確保しない（I-L03）
     const s = t.objectStore('names'); const cur = await rq(s.get(logical)); if (cur?.physical) return { ok: false, code: 'target_exists' }; // 退役の印（physical=null）だけなら、正規の後継作成として確保できる
     await rq(s.put({ logical, physical, token, claimedAt: Date.now() })); return { ok: true };
   });
@@ -53,6 +54,7 @@ export function release(logical, physical) {
  *  確保済みならその対応を返す。退役済みなら拒否。隔離作成が先に確保していれば、その物理名を返す（呼び出し側は隔離領域として扱う）。 */
 export function claimPlain(logical) {
   return tx(['names'], 'readwrite', async (t) => {
+    if (!validLogical(logical)) return { ok: false, code: 'invalid_name' }; // 予約名・空・非文字列は確保しない（I-L03）
     const s = t.objectStore('names'); const cur = await rq(s.get(logical));
     if (cur && cur.physical === null) return { ok: false, code: 'name_retired' };
     if (cur?.physical) { if (cur.kind === 'plain' && cur.physical === logical) await rq(s.put({ ...cur, opens: (cur.opens ?? 1) + 1 })); return { ok: true, physical: cur.physical, existing: true }; } // 通常 DB の open 数を数える（途中の失敗が他の open の確保を取り下げないため）

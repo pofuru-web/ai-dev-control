@@ -5,7 +5,7 @@
 //  - 復元は単一 readwrite トランザクションで「epoch・writable・リースのトークン・復元フラグ・確認時の changeSeq/draftSeq」を再検査してから置換する。
 //    確認後に他タブが保存していたら abort（古い状態を黙って上書きしない）。
 //  - 環境固有（meta の lease/restore/migration、legacyArchive）は可搬形式に含めず、復元でも保持する。
-import { req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance, MAX_RECORD_LINE_BYTES, freezeInput, valueProblem, isPosInt, recordLineBytes, PORTABLE_STORES, portableBytes, totalLimit } from './store.mjs';
+import { parseTag, req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance, MAX_RECORD_LINE_BYTES, freezeInput, valueProblem, isPosInt, recordLineBytes, PORTABLE_STORES, portableBytes, totalLimit } from './store.mjs';
 import { createIsolated, reclaimOwned } from './isolated.mjs';
 import * as catalog from './catalog.mjs';
 import { parseStrictJson } from './strict-json.mjs';
@@ -227,6 +227,11 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     if (!st.restore || st.restore.token !== token) return abort('restore_flag_lost');
     if (st.epoch !== confirmed.epoch || st.changeSeq !== confirmed.changeSeq || st.draftSeq !== confirmed.draftSeq) return abort('changed_since_confirmation');
     const plan = planSeqs(parsed, st); if (!plan) return abort('sequence_exhausted'); // 加算が安全整数を超える復元はコミットしない
+    // 実行世代とバックアップ世代の分離（I-04）: 復元後の実行世代は、この DB 自身の現在の世代の次（+1）に限る。ファイルの header.epoch・行の epoch は「履歴の世代情報」として保持するだけで、実行世代には採用しない
+    // （外部ファイルの値で世代の空間を使い切らせない）。代わりに、この DB を名乗る操作 ID・セッション ID が未来の世代（復元後の世代以上）を持つ行は、再送として通用し得る偽の履歴になるので復元全体を拒否する。
+    const newEpoch = st.epoch + 1;
+    for (const o of parsed.data.opResults) { const t = parseTag(o.opId); if ((t && t.dbId === st.dbId && t.epoch >= newEpoch) || (o.retired !== true && o.epoch >= newEpoch && t?.dbId === st.dbId)) return abort('future_generation'); }
+    for (const d of parsed.data.drafts) { const t = parseTag(d.id); if (t && t.dbId === st.dbId && t.epoch >= newEpoch) return abort('future_generation'); }
     if (signal?.aborted) return abort('cancelled');
     // 操作結果の扱い（S-05）: 復元は新しい世代を確立し、操作 ID は DB 固有 ID と世代を含むので、復元前に発行された ID は記録の有無に関わらず拒否される。
     // 以前の方式（現在の記録に retired 印を付けて保持）は、復元が既存の行を書き換えて行を増やし、8MiB ちょうどの結果で出力不能になる（HR-05）。
@@ -234,6 +239,8 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     // 終了済み下書き（S-06）は、現在の記録を失わない。バックアップ側に同じ ID の下書き本体があるものは、世代拘束（セッション ID の世代）で書き込みを拒否する。
     const curOps = await req(tx.objectStore('opResults').getAll()); // 履歴の保全（承認済み契約）: 復元前の操作結果は、バックアップに同じ操作 ID が無い限り、行を書き換えずにそのまま残す
     const curEnded = await req(tx.objectStore('endedDrafts').getAll());
+    // 終了済みセッションの復活禁止（S-06・I-03）: 現在の終了記録は常に保全する（バックアップが同じセッションの下書き本体＝終了前の状態を持っていても捨てない）。
+    // 復元後は実行世代が進むので、取り込まれた旧世代の下書きは保存できない（stale_session）。内容は参照でき、endDraft で下書きだけを消せる（終了記録は残る）。
     const curCtr = await req(tx.objectStore('counters').getAll()); // 採番は高水位統合: max(現在値, ファイル値, 最大 docNo+1)（巻き戻して番号を再利用しない）
     for (const s of PORTABLE) { const o = tx.objectStore(s); await req(o.clear()); for (const v of parsed.data[s]) await req(o.put(v)); if (signal?.aborted) return abort('cancelled'); }
     if (!syncHook(hooks.afterPuts, abort)) return undefined; if (signal?.aborted) return abort('cancelled');
@@ -242,11 +249,11 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     for (const d of parsed.data.documents) { const k = 'docSeq:' + d.projectId; const nv = Math.max(merged.get(k) ?? 0, d.docNo + 1); if (!isSeq(nv)) return abort('sequence_exhausted'); merged.set(k, nv); }
     { const fileRows = new Map(parsed.data.counters.map((c) => [c.key, c])); for (const [key, value] of merged) { const row = fileRows.get(key); if (!row || row.value !== value) await req(tx.objectStore('counters').put({ ...(row ?? {}), key, value })); } } // 値が変わるものだけ書く（ファイルの行を書き換えて増やさない・余分な項目を落とさない）
     { const inBk = new Set(parsed.data.opResults.map((x) => x.opId)); for (const o of curOps) if (!inBk.has(o.opId)) await req(tx.objectStore('opResults').put(o)); } // 旧世代の記録（再送は stale_operation。照会は可能）。容量超過になる場合は下の総量検査で復元全体を拒否する（履歴の無断切り捨てはしない）
-    { const dr = new Set(parsed.data.drafts.map((d) => d.id)); for (const e of curEnded) if (!dr.has(e.id)) await req(tx.objectStore('endedDrafts').put(e)); } // 終了記録の保全（復活の禁止）。
+    for (const e of curEnded) await req(tx.objectStore('endedDrafts').put(e)); // 終了記録の保全（復活の禁止）。バックアップに同じ記録があれば同一内容の上書き
     st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq;
     // 新しい実行世代: 現在より、またバックアップ内の記録より後（FR-H02）
-    st.epoch = advance(Math.max(st.epoch, isSeq(parsed.header.epoch) ? parsed.header.epoch : 0, ...parsed.data.opResults.map((r) => (isSeq(r.epoch) ? r.epoch : 0)), ...curOps.map((r) => (isSeq(r.epoch) ? r.epoch : 0)))); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
-    await req(m.put(st)); { let eid = 'evrestore/' + st.epoch + '/' + st.changeSeq; while (await req(tx.objectStore('events').get(eid))) eid += '+'; /* ファイルが同じ ID の行を持っていても上書きしない */ await req(tx.objectStore('events').put({ id: eid, createdSeq: st.changeSeq, kind: 'restore', entityId: null })); } /* 復元ファイル内の同種の行を上書きしないよう、epoch と changeSeq の組で一意にする */
+    st.epoch = advance(st.epoch); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
+    await req(m.put(st)); { const base = 'evrestore/' + st.epoch + '/' + st.changeSeq; let eid = base; /* 衝突は番号の付け替えで避ける（ID は有界: 末尾に /<n> だけ。n は上限つき）。ファイルが同じ ID の行を持っていても上書きしない（I-M02） */ for (let n = 1; await req(tx.objectStore('events').get(eid)); n++) { if (n > 64) return abort('event_id_unavailable'); eid = base + '/' + n; } await req(tx.objectStore('events').put({ id: eid, createdSeq: st.changeSeq, kind: 'restore', entityId: null })); } /* 復元ファイル内の同種の行を上書きしないよう、epoch と changeSeq の組で一意にする */
     // 復元イベントを加えた後の総量も契約内であること。超えるなら全体を巻き戻す（復元は一切反映されない。履歴の自動削除はしない）
     if ((await portableBytes(tx)) > totalLimit()) return abort('capacity_exceeded');
     await req(tx.objectStore('ghSnapshots').clear()); // 古い GitHub キャッシュは復元後の状態と一致しないため無効化する（成功時のみ。失敗・取消はトランザクションごと破棄）
@@ -265,8 +272,8 @@ export async function restoreIntoFresh(newName, input, { hooks = {}, signal = nu
   if (signal?.aborted) return { ok: false, code: 'cancelled' };
   const plan = planSeqs(v); if (!plan) return { ok: false, code: 'sequence_exhausted' }; // 領域を作る前に拒否
   // 新しい隔離領域の実行世代（FR-H02）: 元の DB の世代をそのまま使わない。バックアップ内の結果が記録された最大の世代より後に確立する（旧世代の操作は再送も再実行も拒否される）。
-  const freshEpoch = v.data.opResults.reduce((m, r) => Math.max(m, isSeq(r.epoch) ? r.epoch : 0), isSeq(v.header.epoch) ? v.header.epoch : 1) + 1;
-  if (!canAdvance(freshEpoch)) return { ok: false, code: 'sequence_exhausted' };
+  // 新しい隔離領域は新しい DB 固有 ID を持つので、バックアップ内のどの操作 ID・セッション ID も別 DB 扱い（foreign）になる。実行世代は初期値の次で十分で、ファイルの世代は採用しない（I-04）。
+  const freshEpoch = INITIAL_STATE().epoch + 1;
   const iso = await createIsolated(newName); if (!iso.ok) return iso;
   const { db, token } = iso;
   const crash = (at) => { if (hooks.crashAt === at) { db.close(); return { ok: false, code: 'simulated_owner_death', at }; } return null; };

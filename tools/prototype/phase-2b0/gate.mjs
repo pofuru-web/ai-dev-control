@@ -86,6 +86,17 @@ export const H_GATE = [
 ];
 /** 必須条件が参照するが登録されていない試験 ID（設定の不整合。ランナーは起動前に拒否する）。 */
 export const missingRequired = (registeredIds) => { const have = new Set(registeredIds); const out = new Set(); for (const g of Object.values(GATE)) for (const c of g.conditions) for (const i of c[2]) if (!have.has(i)) out.add(i); return [...out]; };
+/** Phase 2B-0I の管理上の追加 Gate（I-G01〜I-G08 の試験で判定できる部分。I-G09・I-G10 は品質検査・文書整備を含むため手動評価）。製品仕様・正式採用条件の追加ではない（指示書 §41）。 */
+export const I_GATE = [
+  ['I-G01', '全 ID 項目の型・空値検査が成立（falsy・不正型の参照 ID を全入口と復元側で拒否）', ['IA01', 'IA02', 'IA03', 'PB5']],
+  ['I-G02', '派生 ID の有界化と 512 バイト条件の技術的根拠（文書 ID 256・evrestore 有界・最大長の往復）', ['IB01', 'IB02', 'HI01']],
+  ['I-G03', '終了記録・下書き・操作履歴の保全', ['IC01', 'IC02', 'HD01', 'GE02', 'PB4']],
+  ['I-G04', 'バックアップ世代と実行世代の分離（header.epoch で枯渇しない・未来世代の偽履歴を拒否）', ['ID01', 'HV01']],
+  ['I-G05', 'DB 識別子の別表記による迂回の防止', ['IE01', 'HE01', 'PB4']],
+  ['I-G06', '旧世代操作履歴の安全性検査（形状・型・値）と正当な履歴の受理', ['IA02', 'GE02']],
+  ['I-G07', '全書き込み入口の異常入力試験と拒否時不変性', ['IA01', 'IL01', 'PB5']],
+  ['I-G08', '正常保存・取り込み・復元後のバックアップ往復', ['IG01', 'IA01', 'IB01', 'IC01']],
+];
 export function evaluateGate(results) {
   const by = new Map(results.map((r) => [r.id, r.status]));
   const verdict = (ids) => {
@@ -103,9 +114,10 @@ export function evaluateGate(results) {
   }
   const hStatus = (ids) => verdict(ids);
   const hGate = H_GATE.map(([id, title, req]) => ({ id, title, required: req, status: hStatus(req) === 'pass' ? 'met' : 'not_met', detail: hStatus(req) }));
+  const iGate = I_GATE.map(([id, title, req]) => ({ id, title, required: req, status: hStatus(req) === 'pass' ? 'met' : 'not_met', detail: hStatus(req) }));
   const technical = Object.values(gates).every((g) => g.status === 'pass') ? 'met' : 'not_met';
   const residual = RESIDUAL.map(([id, title, status]) => ({ id, title, status }));
-  return { phase2b0hGates: hGate, technicalGate: technical, adoptionGate: technical === 'met' && residual.every((x) => x.status === 'pass' || x.status === 'not_applicable') ? 'met' : 'not_met', gates, residual };
+  return { phase2b0hGates: hGate, phase2b0iGates: iGate, technicalGate: technical, adoptionGate: technical === 'met' && residual.every((x) => x.status === 'pass' || x.status === 'not_applicable') ? 'met' : 'not_met', gates, residual };
 }
 const fmt = (g) => Object.entries(g.gates).map(([n, x]) => `Gate ${n} ${x.title}: ${x.status}\n` + x.conditions.map((c) => `  ${c.id} ${c.status.padEnd(14)} ${c.title}${c.missing.length ? ' (結果に無い試験: ' + c.missing.join(',') + ')' : ''}`).join('\n')).join('\n') + `\n試験で扱う範囲の Gate: ${g.technicalGate} / 採用 Gate 全体: ${g.adoptionGate}（未検証・未実施の残存事項 ${g.residual.filter((x) => x.status !== 'pass' && x.status !== 'not_applicable').length} 件）`;
 export { fmt as formatGate };
@@ -115,3 +127,4 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const fs = await import('node:fs'); const f = process.argv[2] ?? new URL('./results/chromium-2b0e.json', import.meta.url).pathname;
   const g = evaluateGate(JSON.parse(fs.readFileSync(f, 'utf8')).results); console.log(fmt(g)); process.exit(g.adoptionGate === 'met' ? 0 : 5);
 }
+export const formatIGate = (g) => g.phase2b0iGates.map((x) => `  ${x.id} ${x.status.padEnd(7)} ${x.title}${x.detail !== 'pass' ? ' [' + x.detail + ']' : ''}`).join('\n');

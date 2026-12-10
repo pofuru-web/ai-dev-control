@@ -1,0 +1,17 @@
+{
+ "recomputedSourceSha256": "933a6509974be7e96b7c787ba340f118e9e8f77f6eac6ddfdafea08aa14d1136",
+ "measuredInChromium2b0h": "933a6509974be7e96b7c787ba340f118e9e8f77f6eac6ddfdafea08aa14d1136",
+ "match": true,
+ "measuredHead": "41c6a7497a22d914527e815dfb3c176703d8a41e",
+ "resultSummary": {
+  "pass": 120,
+  "fail": 0,
+  "unverified": 0,
+  "not_run": 0,
+  "not_applicable": 6
+ },
+ "registered": 126,
+ "manifestFiles": 55,
+ "manifestMismatches": [],
+ "contentCommit": "ca495284dcb29765418ad74d4345f7c1cb388213"
+}

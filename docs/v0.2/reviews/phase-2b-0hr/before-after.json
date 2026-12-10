@@ -1,0 +1,7 @@
+{
+ "tool": "compare-2b0h.mjs（実装担当作成。独立の新規反証ではない）を faa25f5 と 2eead15 の隔離コピーに同一条件で再実行",
+ "before": "before.json",
+ "after": "after.json",
+ "independentCounterexamples": "A-*/C-* は最終 HEAD のみで実行（faa25f5 では未実行）",
+ "hr09": "挙動としては再現不能（静的検討のみ）"
+}

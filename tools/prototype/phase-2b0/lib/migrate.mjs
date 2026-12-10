@@ -57,6 +57,8 @@ export async function importV01(repo, text, { hooks = {}, legacy = null, budgetB
   // 旧版パーサの出力は信頼しない（注入できる・getter や Proxy で検査後に変わり得る）: 検査の前に複製して固定し、以後は複製だけを検査・書き込みする
   let p; try { p = { ...p0, data: structuredClone(p0.data) }; } catch { return { ok: false, code: 'unsupported_value' }; }
   if (!p.data || typeof p.data !== 'object' || KINDS.some((k) => !Array.isArray(p.data[k]))) return { ok: false, code: 'integrity', detail: ['legacy_data_shape'] };
+  // 同一種別内の主キー重複は拒否する（後の行が前の行を黙って上書きして件数と食い違うのを防ぐ。I-L07。旧版の実パーサも重複を拒否する）
+  for (const k of KINDS) { const seen = new Set(); for (const e of p.data[k]) { if (e && typeof e === 'object' && typeof e.id === 'string') { if (seen.has(e.id)) return { ok: false, code: 'integrity', detail: ['duplicate_primary_key'] }; seen.add(e.id); } } }
   // 取り込み後のデータが新しい容量契約（レコード上限・総量上限）を満たさなければ、書き込み前に拒否する（R-08）。部分取り込みは残さない。
   for (const k of KINDS) for (const e of p.data[k]) { if (e === null || typeof e !== 'object') return { ok: false, code: 'unsupported_value' }; if (valueProblem(e)) return { ok: false, code: 'unsupported_value' }; if (recordTooLarge(k, e)) return { ok: false, code: 'record_too_large' }; }
   // 参照・主キーの独立検査（HR-04）: 旧版パーサの検証結果を信頼しない（パーサは注入でき、差し替えや不具合で不正な参照が通り得る）。

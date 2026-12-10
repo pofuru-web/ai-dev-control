@@ -1,0 +1,289 @@
+{
+ "purpose": "Phase 2B-0HR 独立再レビュー用の引き継ぎ資料（公開可能な情報のみ。合成データのみ）",
+ "branch": "feature/phase2b-0h-storage-safety-boundary",
+ "contentCommit": "ca495284dcb29765418ad74d4345f7c1cb388213",
+ "baseCommits": {
+  "initialHead": "faa25f5e5803bf97621e511ed11873cc6ca68be8",
+  "additionalWorkBase": "41c6a7497a22d914527e815dfb3c176703d8a41e",
+  "main": "d91e09776533605980c3feaa3da0bc85849ad3f7"
+ },
+ "prototypeSourceSha256": "933a6509974be7e96b7c787ba340f118e9e8f77f6eac6ddfdafea08aa14d1136",
+ "note": "指示書・承認原文は書き起こし（逐語原本は未取得）。未取得資料は phase-2b0h-results.md §9。ZIP 自体はコミット contentCommit の内容から作成し、そのコミットの次のコミットで追加した。",
+ "files": [
+  {
+   "path": "docs/v0.2/phase-2b0h-instructions.md",
+   "sha256": "0e2ab26e48bdea1b2486735eb22ed89e59cc203bf7af57fe16324de1165d1daa",
+   "bytes": 48298
+  },
+  {
+   "path": "docs/v0.2/approvals/phase-2b-0h-approval-record.md",
+   "sha256": "08ba6954eb341de053e5278d0d09286c04fbf026bcde1a07f67c3573d6a0024b",
+   "bytes": 2206
+  },
+  {
+   "path": "docs/v0.2/phase-2b0h-completion-instructions.md",
+   "sha256": "a2fb0bff279d454d77d58c06b08d0ff5575c4851c14cfa15347e655ceb95e42d",
+   "bytes": 8976
+  },
+  {
+   "path": "docs/v0.2/phase-2b0h-results.md",
+   "sha256": "90c3f98494841440d46b2f62e4a63814a7a424500d39e114f99c785cd152d233",
+   "bytes": 14627
+  },
+  {
+   "path": "docs/v0.2/phase-2b0h-evaluation-tables.md",
+   "sha256": "222146ba010a055275606d8d6a23e01d350c0d964471230e78ac1c337f482431",
+   "bytes": 14402
+  },
+  {
+   "path": "docs/v0.2/storage-safety-boundary.md",
+   "sha256": "4c22dcfb2ca1e7b284eee26ebade1a616a80ed759e1de0f803e7550ff4918159",
+   "bytes": 18405
+  },
+  {
+   "path": "docs/v0.2/storage-contracts.md",
+   "sha256": "606b3dd49ed98cf5bc0bf0297d555c2cf2bc71b0d27129648a5bfb774b7256b9",
+   "bytes": 8605
+  },
+  {
+   "path": "docs/v0.2/storage-invariants.md",
+   "sha256": "8d5db75aa173417e2a894cafe57d2503491b18760e8aa3d9fba0aa0c91e9d337",
+   "bytes": 23208
+  },
+  {
+   "path": "docs/v0.2/storage-capacity-contract.md",
+   "sha256": "821147ab48d7a227f2ee37f06f13a2d3c33980363f18465dd9c50bfda7d2b10c",
+   "bytes": 9104
+  },
+  {
+   "path": "docs/v0.2/storage-api-invariant-matrix.md",
+   "sha256": "a2fc8361c71fc30d7f822c2e35a0d4fd55a7f67a78700ff83e903dd8b0184b70",
+   "bytes": 12513
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0h-review-response.md",
+   "sha256": "70f2604daf417758f85a2338b6c1cbcbbc181184330472e3242aa84d6d93bb99",
+   "bytes": 1984
+  },
+  {
+   "path": "docs/v0.2/codex-review-request-2b-0hr.md",
+   "sha256": "fb9bb39fe68fcaea9394e1c0e9f2c83eb166ab7b13cc2328b588dced3d32ef92",
+   "bytes": 1747
+  },
+  {
+   "path": "tools/prototype/phase-2b0/README.md",
+   "sha256": "75ab3b11b1569061c5f2f3adcf83d571992e0fa675382b98d07b1073ebab1adf",
+   "bytes": 3394
+  },
+  {
+   "path": "tools/prototype/phase-2b0/compare-2b0g.mjs",
+   "sha256": "1bd547d0841a9700f7d28d438b0c25b888f3a88b020c92f78deed5e66d624866",
+   "bytes": 10714
+  },
+  {
+   "path": "tools/prototype/phase-2b0/compare-2b0h.mjs",
+   "sha256": "b21cca73fd3e016e77dff07fd8aba9c3d9c253b6ef444110e3f008480b3d15be",
+   "bytes": 12829
+  },
+  {
+   "path": "tools/prototype/phase-2b0/compare-prefix.mjs",
+   "sha256": "150902f6a4f86061b825d7b5ff8dcbb6fa397b219b106ad8a601b7a6a0409501",
+   "bytes": 8024
+  },
+  {
+   "path": "tools/prototype/phase-2b0/gate.mjs",
+   "sha256": "eef65e9073daf51622a601eba8eadb4491759da45d329a64e0e65c13ed3c582b",
+   "bytes": 12329
+  },
+  {
+   "path": "tools/prototype/phase-2b0/lib/approval.mjs",
+   "sha256": "315a0e6151ffc3ed1104939721951081450a317897f208c2adeb497a6f5fc14f",
+   "bytes": 2696
+  },
+  {
+   "path": "tools/prototype/phase-2b0/lib/backup.mjs",
+   "sha256": "0524f9a1de029a8b1863104d45013bd360828a388eb06762853fa1cb4c068423",
+   "bytes": 35440
+  },
+  {
+   "path": "tools/prototype/phase-2b0/lib/canonical.mjs",
+   "sha256": "241fdb97d4f93004fe004f4fd0e632544d1fb325474c326f25c9d9bea5c84151",
+   "bytes": 7175
+  },
+  {
+   "path": "tools/prototype/phase-2b0/lib/catalog.mjs",
+   "sha256": "58804eaaa032a0accf4bd744d931d90f7ad955e63ca0b325e02babc19589f1e2",
+   "bytes": 7889
+  },
+  {
+   "path": "tools/prototype/phase-2b0/lib/isolated.mjs",
+   "sha256": "2d4d013adf88a6d0f36dc9375e2544a9df4b456f07c20e90097c0b36fdcf5762",
+   "bytes": 10638
+  },
+  {
+   "path": "tools/prototype/phase-2b0/lib/m2.mjs",
+   "sha256": "dc19397ee5f5eaa981baed286f55a435c3c6c7fabc625589931773150dccb6ee",
+   "bytes": 2737
+  },
+  {
+   "path": "tools/prototype/phase-2b0/lib/merge3.mjs",
+   "sha256": "a7c84ea0776d64111c12762d3a96991711f688f6a61459b7379375e320c02236",
+   "bytes": 2821
+  },
+  {
+   "path": "tools/prototype/phase-2b0/lib/migrate.mjs",
+   "sha256": "6dc4485dee85c9202e3813708eb636ceced39a21aa597db745bc860ce2764df0",
+   "bytes": 10770
+  },
+  {
+   "path": "tools/prototype/phase-2b0/lib/physical.mjs",
+   "sha256": "f6276937aea32fc832354cb0a9191087a28e6618646758751792ff2c500f141b",
+   "bytes": 4080
+  },
+  {
+   "path": "tools/prototype/phase-2b0/lib/schema.mjs",
+   "sha256": "080136e0ba3ad6d9abfc1f0eb930659e23682a2f6dc3c8d4bbf8f66dac477fc0",
+   "bytes": 934
+  },
+  {
+   "path": "tools/prototype/phase-2b0/lib/store.mjs",
+   "sha256": "81c6af6be386a90661e00d812ac0cd42992023d188dbb30371e2cf6ca3aa3691",
+   "bytes": 62167
+  },
+  {
+   "path": "tools/prototype/phase-2b0/lib/strict-json.mjs",
+   "sha256": "3a465a121e1f3d4ee8a6c3826650dcb08d2efc138de396bf13f2dea4d86b6d68",
+   "bytes": 1959
+  },
+  {
+   "path": "tools/prototype/phase-2b0/lib/utf8.mjs",
+   "sha256": "b4e0e641c9df6031fab14f8b3b924f28cfa19135cb49214cc5d6eb38aec932cb",
+   "bytes": 749
+  },
+  {
+   "path": "tools/prototype/phase-2b0/page/index.html",
+   "sha256": "65a83a3c5b036cd6399b8f1c748304128655e7d05e40309024b7d9f9547700fa",
+   "bytes": 5285
+  },
+  {
+   "path": "tools/prototype/phase-2b0/run.mjs",
+   "sha256": "7e3109735b95c9eb3bc8ce0d325c6c05da33a1399a747383cff82b3086a1df90",
+   "bytes": 13538
+  },
+  {
+   "path": "tools/prototype/phase-2b0/tests-2b0d.mjs",
+   "sha256": "addfad2b8e3615b135fc8dffd3e893565ef8adfde74ad778c987f3e210ccf804",
+   "bytes": 69084
+  },
+  {
+   "path": "tools/prototype/phase-2b0/tests-2b0e.mjs",
+   "sha256": "fa027382f6a1b6ac506bcfba0b59e7271d921c387adde8ea12aa07a64aff5971",
+   "bytes": 41124
+  },
+  {
+   "path": "tools/prototype/phase-2b0/tests-2b0f.mjs",
+   "sha256": "288348bc09ee84066e245d9f8fa1af5adc1de3c924aaaf020da023a676bc7d51",
+   "bytes": 37262
+  },
+  {
+   "path": "tools/prototype/phase-2b0/tests-2b0g.mjs",
+   "sha256": "6bc7e7c1da0d86fca69eb70eb332ebcc9ba0d9fd833b4227b658e114831b7396",
+   "bytes": 32124
+  },
+  {
+   "path": "tools/prototype/phase-2b0/tests-2b0h.mjs",
+   "sha256": "facd91687af89a57626954a3d535ac930331104014b666c5232831dc315b3dc5",
+   "bytes": 54973
+  },
+  {
+   "path": "tools/prototype/phase-2b0/tests-2b0i.mjs",
+   "sha256": "b3a10eda7f18350ed624d0753ec882cecd0d1d8df6e6fadcac0e1101984faae6",
+   "bytes": 54062
+  },
+  {
+   "path": "tools/prototype/phase-2b0/tests-browser.mjs",
+   "sha256": "0d21b38c45463f64f6558b04f7eb9f3d0cc461af62f1c1674ebcb07f4af9ad55",
+   "bytes": 56557
+  },
+  {
+   "path": "tools/prototype/phase-2b0/tests-gates.mjs",
+   "sha256": "b13566aafc763bdb5f341f94ade9cde2023b2cb09a2249d2bb8018242b4837c0",
+   "bytes": 44574
+  },
+  {
+   "path": "tools/prototype/phase-2b0/tests-pbt.mjs",
+   "sha256": "cfa529af7b1230d7f8915f16f9927c644470263c7336829518a81db038a9b875",
+   "bytes": 32226
+  },
+  {
+   "path": "tools/prototype/phase-2b0/tests/pure.test.mjs",
+   "sha256": "2054a6add95aea0e748184bed369fc196e59f773bdcb2b034667b46eb1be123f",
+   "bytes": 9877
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/chromium-2b0h.json",
+   "sha256": "5a977497b9dbd4c4a1ace8e224fe28577899c849a318206ffea057d286e5ed3f",
+   "bytes": 80231
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pbt-extra-seeds-2b0h.json",
+   "sha256": "ed169e875ed1df85728d3b704b1240cc980a277505b268e87ee404b10b72320c",
+   "bytes": 47620
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pbt-regression-seeds-2b0h.json",
+   "sha256": "eec88bea0ed7393083fc72e78208b0ec84d671940338809f7a8c88e3dff11f29",
+   "bytes": 47421
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/hm01-raw.json",
+   "sha256": "139a311822cd012e8a97099a85f44c72503e59dac74dc0fbdf4c45bce1936e7d",
+   "bytes": 48092
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/provenance-2b0h.json",
+   "sha256": "590f7606511de5555af9660e72b9d1cc2c3b36e953dac1e93fec58bed070df50",
+   "bytes": 1554
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/recovery-2b0h.json",
+   "sha256": "40129423e5fc3b7546f930e7b7cec54ef3fc0130a5b0c33aa8075cd2988c14c3",
+   "bytes": 4669
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/compatibility-2b0h.json",
+   "sha256": "4ce412c7198ad39c97d23000153f0de7e7bf7f6a2eb1f8f94c94620b5bb3f5ef",
+   "bytes": 3156
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/capacity-2b0h.json",
+   "sha256": "ec2632847ae203f156b873da500b90d56bf645d32ca2239e7f6292b06d38e36f",
+   "bytes": 6724
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/quality-2b0h.json",
+   "sha256": "dcb56922449a22feee1c85eb03043974d8167f7761b2e4b9eede1b9e64bb36c2",
+   "bytes": 1019
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/before-after-2b0h.json",
+   "sha256": "3c47f7535aee83ed49785ce70ee268bee3d6d9c7ae60d68e1913ddbcbb3e5c61",
+   "bytes": 595
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/make-evidence-2b0h.mjs",
+   "sha256": "16c957f15e45c7dfff8a22d202248b22a702b16a05c2ee82d6fbf9476e82172f",
+   "bytes": 5955
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pre-fix/2b0h-before-fix.json",
+   "sha256": "f9a257921507aea2fd5ae745d7f2f4a697a66965d7fd791df9f6e0aba2d11c36",
+   "bytes": 2204
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pre-fix/2b0h-after-fix.json",
+   "sha256": "a1afb1f14dcca6063be5f1ecfdbcf0bead5c84b118a0e4654f40791c271a4432",
+   "bytes": 2172
+  }
+ ]
+}

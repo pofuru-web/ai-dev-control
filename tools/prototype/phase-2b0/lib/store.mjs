@@ -6,14 +6,16 @@
 //  - トランザクション内で await してよいのは IndexedDB のリクエストだけ（crypto.subtle などを待つと自動コミットされる）。
 //    ハッシュは必ずトランザクションの外で先に計算する。
 //  - 「保存した」と言ってよいのは tx.oncomplete の後だけ。結果は opResults に opId で残し、下書きが消えた後でも確認できる（Q-05）。
-import { entryOf } from './catalog.mjs';
+import { validLogical, claimPlain, unclaim, entryOf } from './catalog.mjs';
+import { openPhysical } from './physical.mjs';
+import { INITIAL_STATE } from './schema.mjs';
+import { utf8Bytes } from './utf8.mjs';
 import { hashRevision, sha256Hex } from './canonical.mjs';
 import { foldApprovals, checkAppend } from './approval.mjs';
 
 export const USER_STORES = ['projects', 'agents', 'tasks', 'workSessions', 'counters', 'documents', 'revisions', 'links', 'approvals', 'templates', 'events', 'legacyArchive', 'opResults'];
 export const ALL_STORES = ['meta', ...USER_STORES, 'drafts', 'endedDrafts', 'ghSnapshots'];
 export const MANAGED = ['projects', 'agents', 'tasks', 'workSessions'];
-const KEYPATHS = { meta: 'key', projects: 'id', agents: 'id', tasks: 'id', workSessions: 'id', counters: 'key', documents: 'id', revisions: ['docId', 'revNo'], links: 'id', approvals: 'id', templates: 'id', drafts: 'id', endedDrafts: 'id', events: 'id', legacyArchive: 'id', opResults: 'opId', ghSnapshots: 'projectId' };
 
 export const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 export const uuid = () => crypto.randomUUID();
@@ -34,13 +36,14 @@ const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o
  *  Infinity・NaN・-0・undefined・BigInt・関数・Symbol・Date/Map/Set 等の非 plain オブジェクト・疎配列・循環は、黙って別の値（null など）へ変換されて出力されるので拒否する。
  *  拒否は入力の確定時（最初の非同期境界の前）に行い、検査した複製だけを保存する。 */
 export function valueProblem(x, seen = new Set()) {
-  if (x === null || typeof x === 'string' || typeof x === 'boolean') return null;
+  if (x === null || typeof x === 'boolean') return null;
+  if (typeof x === 'string') return x.isWellFormed() ? null : 'lone_surrogate'; // 孤立サロゲートは UTF-8 で U+FFFD に変わり、往復で別の文字列になる（HR-06）
   if (typeof x === 'number') { if (!Number.isFinite(x) || Object.is(x, -0)) return 'non_finite_or_negative_zero'; return Number.isInteger(x) && !Number.isSafeInteger(x) ? 'unsafe_integer' : null; } // 安全整数を超える整数は、JSON の解析で最近接の値に丸められ得る（9007199254740993 → ...992）ので受け付けない
   if (typeof x !== 'object') return 'unsupported_type:' + typeof x;
   if (seen.has(x)) return 'circular'; seen.add(x);
-  if (Array.isArray(x)) { for (let i = 0; i < x.length; i++) { if (!(i in x)) return 'sparse_array'; const p = valueProblem(x[i], seen); if (p) return p; } seen.delete(x); return null; }
+  if (Array.isArray(x)) { for (let i = 0; i < x.length; i++) { if (!(i in x)) return 'sparse_array'; const p = valueProblem(x[i], seen); if (p) return p; } if (Reflect.ownKeys(x).length !== x.length + 1) return 'array_extra_property'; /* 添字以外の自前プロパティは JSON で失われる（HR-06） */ seen.delete(x); return null; }
   const proto = Object.getPrototypeOf(x); if (proto !== Object.prototype && proto !== null) return 'non_plain_object';
-  for (const k of Reflect.ownKeys(x)) { if (typeof k !== 'string') return 'symbol_key'; const p = valueProblem(x[k], seen); if (p) return p; }
+  for (const k of Reflect.ownKeys(x)) { if (typeof k !== 'string') return 'symbol_key'; if (!k.isWellFormed()) return 'lone_surrogate'; const p = valueProblem(x[k], seen); if (p) return p; }
   seen.delete(x); return null;
 }
 export const freezeInput = (x) => {
@@ -52,8 +55,7 @@ export const freezeInput = (x) => {
 // ---- 容量契約（DR-H05）。レコード 1 件の最大は、出力する NDJSON の 1 行（`{"type":"rec","store":...,"value":...}`）の UTF-8 バイト数で定義する。
 // 復元側の最大行と同じ値なので、「保存はできたが自分の出力を復元できない」状態を作らない。保存の前（トランザクションの外）に検査する。
 export const MAX_RECORD_LINE_BYTES = 8 * 1024 * 1024;
-const enc = new TextEncoder();
-export const recordLineBytes = (storeName, value) => enc.encode(JSON.stringify({ type: 'rec', store: storeName, value })).length;
+export const recordLineBytes = (storeName, value) => utf8Bytes(JSON.stringify({ type: 'rec', store: storeName, value })); // 中間バッファを作らない計数（HR-09）
 export const recordTooLarge = (storeName, value) => recordLineBytes(storeName, value) > MAX_RECORD_LINE_BYTES;
 
 // ---- 容量契約（Phase 2B-0F・R-01/R-03。詳細は docs/v0.2/storage-capacity-contract.md） ----
@@ -74,14 +76,14 @@ export const testOnly = {
   setTotalLimit(n) { if (n === null) { limitsForTest.total = null; return true; } if (!Number.isSafeInteger(n) || n <= 0 || n > MAX_TOTAL_BYTES) return false; limitsForTest.total = n; return true; } };
 export const totalLimit = () => (limitsForTest.measure ? Number.MAX_SAFE_INTEGER : limitsForTest.total ?? MAX_TOTAL_BYTES);
 export const writeLimit = () => (limitsForTest.measure ? Number.MAX_SAFE_INTEGER : limitsForTest.total ?? MAX_TOTAL_BYTES - RESERVE_BYTES);
-export const idTooLong = (v) => typeof v === 'string' && enc.encode(v).length > MAX_ID_BYTES;
+export const idTooLong = (v) => typeof v === 'string' && (v.length > MAX_ID_BYTES || utf8Bytes(v) > MAX_ID_BYTES);
 /** トランザクション内でバックアップ対象の総量（レコード行の UTF-8 バイト + 改行）を数える。ストアごとに getAll するので、ピークは最大ストア 1 つ分。 */
 export async function portableBytes(tx) {
   let n = 0;
   for (const sname of PORTABLE_STORES) for (const v of await req(tx.objectStore(sname).getAll())) n += recordLineBytes(sname, v) + 1;
   return n;
 }
-export const INITIAL_STATE = () => ({ key: 'state', leaseGen: 0, epoch: 1, managedRevision: 0, changeSeq: 0, draftSeq: 0, writable: true, schemaVersion: 3, lease: null, restore: null, migration: null });
+export { INITIAL_STATE };
 
 /** create=true のとき、この呼び出しが DB を「作成した」場合だけ createdBy に creatorToken を刻む（作成権＝所有権）。
  *  同名の並行 open では upgradeneeded が走るのは 1 回だけなので、作成者は常に高々 1 人になる。 */
@@ -89,52 +91,23 @@ export async function openDb(name, opts = {}) {
   // 論理名 → 現在の物理名（DR-H01）。隔離領域の作成（creatorToken あり）は、呼び出し側が確保した物理名をそのまま開く
   // 内部物理名（`<論理名>~<UUID>`）は内部専用の名前空間。公開の openDb からは、現在・退役済み・回収中・過去に発行された内部名のどれも通常 DB として開く／作ることができない（FR-H01）。
   // 名前の「退役」を個別に追跡するだけでは、回収の blocked 後に旧物理名を通常 DB として作り直し、sweepGarbage に消される経路が残る。内部名は接頭辞ではなく UUID 形の末尾で判定する。
+  if (!validLogical(name)) throw Object.assign(new Error('invalid_name'), { name: 'InvalidName' }); // 文字列でない・空・カタログ自身／予約接頭辞（adc-）の名前は論理名にできない
   if (isInternalName(name)) throw Object.assign(new Error('internal_name'), { name: 'InternalName' });
   opts = { ...opts, creatorToken: undefined }; // 公開の openDb から隔離領域の作成権（createdBy）を持つ DB は作れない（作成は createIsolated 経由のみ）
-  const ent = await entryOf(name);
-  // 退役済みの論理名は一般の open で作り直さない（R-02）。作成できるのは正規の後継作成（createIsolated）だけ。
-  if (ent && ent.physical === null) throw Object.assign(new Error('name_retired'), { name: 'NameRetired' });
-  // 対応表で解決した物理名は、回収済みなら再作成しない（遅れて来た開き手が退役済みの物理 DB を作り直さない）
-  if (ent?.physical) return openPhysical(ent.physical, { ...opts, create: false });
-  // 対応の無い名前は通常の DB（論理名＝物理名）。作成した直後に対応が確保されていたら（open と claim の競合）、自分が作った通常 DB を取り下げる。
-  let created = false; const db = await openPhysical(name, { ...opts, onCreated: () => { created = true; opts.onCreated?.(); } });
-  if (created && (await entryOf(name))) { // 対応が確保された（後継の作成）か、退役の印がついた: 自分が作った通常 DB を取り下げる
-     db.close(); await deleteDb(name); throw Object.assign(new Error('name_taken'), { name: 'NameTaken' }); }
-  return db;
+  // 名前確保（HR-01）: 通常 DB の作成も、隔離作成と同じカタログの原子的な確保（claimPlain）を先に通す。確保の前に物理 DB を作らない。
+  // これにより「通常 open が DB を作った後に隔離作成が同名を確保し、先に保存したデータが論理名から見えなくなる」競合が成立しない（どちらかの確保が必ず先）。
+  // 既存の DB を開くだけ（create:false）で、まだ存在しない名前を確保しない（確保だけが残って隔離作成を妨げない）。
+  if (opts.create === false) { const e = await entryOf(name); if (!e?.physical && !(e === undefined && (await indexedDB.databases()).some((d) => d.name === name))) { if (e && e.physical === null) throw Object.assign(new Error('name_retired'), { name: 'NameRetired' }); throw Object.assign(new Error('not_found'), { name: 'AbortError' }); } }
+  const c = await claimPlain(name);
+  if (!c.ok) throw Object.assign(new Error(c.code), { name: 'NameRetired' }); // 退役済みの論理名は一般の open で作り直さない（R-02）
+  // 確保された物理名が論理名と異なる＝隔離領域（作成中・公開済み）。作成は呼び出し側の責務なので create:false で開く。
+  if (c.physical !== name) return openPhysical(c.physical, { ...opts, create: false });
+  // 確保した本人が、DB を作らずに開くことに失敗したとき（容量・blocked・中止）は、確保だけを取り下げる（幻の確保を残さない）
+  let created = false;
+  try { return await openPhysical(name, { ...opts, onCreated: () => { created = true; opts.onCreated?.(); } }); } catch (e) { if (!c.existing && !created) { try { await unclaim(name, name); } catch { /* 取り下げに失敗しても元の失敗を返す */ } } throw e; }
 }
 /** 内部物理名の形（論理名 + '~' + UUID）。内部経路（newPhysical）だけがこの形の名前を作る。 */
 export const isInternalName = (n) => typeof n === 'string' && /~[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(n);
-export function openPhysical(name, { create = true, creatorToken = null, onCreated = null } = {}) {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open(name, 1);
-    r.onupgradeneeded = () => {
-      if (!create) { r.transaction.abort(); return; }
-      onCreated?.();
-      const db = r.result;
-      for (const [s, kp] of Object.entries(KEYPATHS)) db.createObjectStore(s, { keyPath: kp });
-      r.transaction.objectStore('tasks').createIndex('byProject', 'projectId');
-      r.transaction.objectStore('workSessions').createIndex('byProject', 'projectId');
-      const d = r.transaction.objectStore('documents'); d.createIndex('byProjectNo', ['projectId', 'docNo'], { unique: true }); d.createIndex('byProject', 'projectId');
-      r.transaction.objectStore('revisions').createIndex('byCreatedSeq', 'createdSeq', { unique: true });
-      r.transaction.objectStore('approvals').createIndex('byDocRev', ['docId', 'revNo']);
-      r.transaction.objectStore('links').createIndex('byTarget', ['targetDocId', 'targetRevNo']);
-      r.transaction.objectStore('drafts').createIndex('byDoc', 'docId');
-      // 隔離領域（creatorToken あり）は 'creating' で生まれ、公開（ready）されるまで一般の保存処理から使えない（INV-01）。
-      r.transaction.objectStore('meta').put({ ...INITIAL_STATE(), ...(creatorToken ? { createdBy: creatorToken, lifecycle: 'creating', createdAt: Date.now() } : {}) });
-    };
-    r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); res(r.result); }; // 他タブの削除・更新を妨げない
-    r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked'));
-  });
-}
-/** DB の物理削除。結果を 3 種に区別する: deleted（完了）/ blocked（他の接続が閉じるまで保留。削除は未完了）/ error。
- *  blocked を成功として扱わない。呼び出し側は、削除前に論理的な隔離（lifecycle）を済ませておくこと（物理削除は別 DB の状態と原子的ではない）。 */
-/** 物理名を直接削除する低水準 API。論理名は受け付けない（呼び出しは reclaim 経由に限る） */
-export const deleteDb = (name, { waitMs = 1500 } = {}) => new Promise((res) => {
-  // 先行する削除が保留中だと、後続の削除要求では onblocked が来ないことがある。無期限に待たず、期限で blocked を返す（削除要求自体は保留のまま残る）。
-  let done = false; const fin = (v) => { if (!done) { done = true; clearTimeout(timer); res(v); } }; const timer = setTimeout(() => fin({ status: 'blocked' }), waitMs);
-  const r = indexedDB.deleteDatabase(name); r.onsuccess = () => fin({ status: 'deleted' }); r.onerror = () => fin({ status: 'error', error: r.error?.name ?? 'error' }); r.onblocked = () => fin({ status: 'blocked' });
-});
-
 /** トランザクションの実行。fn は (tx, st) を受け取る非同期関数（中で待ってよいのは IDB のリクエストのみ）。結果は oncomplete の後に解決する。 */
 export function run(db, stores, fn, { mode = 'readwrite' } = {}) {
   return new Promise((resolve) => {
@@ -179,6 +152,8 @@ async function runCap(db, stores, fn) {
   }
 }
 const getState = (tx) => req(os(tx, 'meta').get('state'));
+/** 派生行（links・events・opResults・approvals）の書き込み前に、保存後の行長が 1 行の上限内か確認する（超えるなら例外 → トランザクション全体を破棄）。長い互換 ID が派生行で倍増しても、出力できない行を作らない。 */
+const osz = (tx, n) => { const o = os(tx, n); const chk = (v) => { if (recordTooLarge(n, v)) throw Object.assign(new Error('record_too_large'), { code: 'record_too_large' }); return v; }; return { add: (v) => o.add(chk(v)), put: (v) => o.put(chk(v)) }; };
 const putState = (tx, st) => req(os(tx, 'meta').put(st));
 const leaseLive = (st, now) => !!st.lease && now <= st.lease.expiresAt;
 
@@ -201,20 +176,27 @@ const bump = (st, { data = true, draft = false } = {}) => { if (data) st.changeS
 
 export class Repo {
   constructor(db, { clock = () => Date.now() } = {}) { this.db = db; this.clock = clock; this.ctx = null; }
-  /** 世代つきの操作 ID を発行する（現在の epoch を含む）。復元後（世代が進んだ後）に旧世代の ID を再送しても、結果の有無に関わらず拒否される。 */
-  async newOpId() { const st = await this.state(); return `g${st.epoch}.${uuid()}`; }
-  async load() { const r = await run(this.db, ['meta'], async (tx) => getState(tx), { mode: 'readonly' }); this.ctx = { epoch: r.value.epoch, managedRevision: r.value.managedRevision }; return r.value; }
+  /** 操作 ID を発行する（S-05。`g<世代>.<DB 固有 ID>.<UUID>`）。通常の書き込みはこの形式の ID だけを受け付ける。復元後（世代が進んだ後）に旧世代の ID を再送しても、結果の有無に関わらず拒否される。 */
+  async newOpId(suffix = uuid()) { const st = await this.state(); return `g${st.epoch}.${st.dbId}.${suffix}`; } // suffix は呼び出し側が決める識別部分（既定は UUID）。文書 ID などの派生 ID はこの部分から決定的に作る
+  /** 下書きセッション ID を発行する（S-06）。DB 固有 ID と実行世代を含み、別 DB・復元前の世代のセッションでは書き込めない。 */
+  async newSessionId(suffix = uuid()) { const st = await this.state(); return `s${st.epoch}.${st.dbId}.${suffix}`; }
+  async load() {
+    // dbId を持たない既存の DB には、読み込み時に一度だけ発行する（試作中に作られた DB の移行。発行後は不変）
+    const r = await run(this.db, ['meta'], async (tx) => { const st = await getState(tx); if (!st.dbId) { st.dbId = uuid(); await putState(tx, st); } return st; });
+    this.ctx = { epoch: r.value.epoch, managedRevision: r.value.managedRevision, dbId: r.value.dbId }; return r.value;
+  }
   state() { return run(this.db, ['meta'], async (tx) => getState(tx), { mode: 'readonly' }).then((r) => r.value); }
 
   // ---- 管理データ（v0.1 の 4 エンティティ）。managedRevision（全体の楽観的排他）と epoch を検査する
   async putEntity(kind, obj0) {
     let obj; try { obj = freezeInput(obj0); } catch { return { ok: false, code: 'bad_input' }; }
     if (!MANAGED.includes(kind) || !obj || typeof obj.id !== 'string' || !obj.id) return { ok: false, code: 'bad_input' };
-    if (idTooLong(obj.id)) return { ok: false, code: 'id_too_long' };
+    // 新規 ID の 256 バイト制限は維持する。ただし、旧版から取り込まれた既存の長い ID（S-04）の更新は、記録が既に存在する場合に限り許す（トランザクション内で判定。新規 ID の迂回に使えない）
     if (recordTooLarge(kind, obj)) return { ok: false, code: 'record_too_large' }; // 容量契約: 保存後に復元できないレコードを作らない
     return this.#managedGrow([kind, 'documents', 'tasks', 'projects', 'agents', 'workSessions'], async (tx, _st, abort) => {
       // 参照整合性は書き込みと同じトランザクションで検査する（IndexedDB に外部キーは無い。事後検査には頼らない。INV-04）。
       const get = (s, id) => (typeof id === 'string' ? req(os(tx, s).get(id)) : Promise.resolve(undefined));
+      if (idTooLong(obj.id) && !(await get(kind, obj.id))) return abort('id_too_long');
       if (kind === 'tasks') {
         if (!(await get('projects', obj.projectId))) return abort('project_missing');
         if (obj.assigneeAgentId != null && !(await get('agents', obj.assigneeAgentId))) return abort('reference_missing'); // FR-H03: 担当者は実在すること（履歴の復元でも verifySnapshot が同じ規則を検査する）
@@ -283,14 +265,16 @@ export class Repo {
     if (typeof opId !== 'string' || !opId) throw Object.assign(new Error('opId required'), { code: 'bad_input' });
     if (idTooLong(opId)) return { ok: false, code: 'id_too_long' }; // 識別子の長さ契約（R-03）: opId はレコード・イベント・結果に複製されるので、検査なしでは容量契約を迂回できる
     // docId は opId から決定的に作る（再試行・二重実行で別の文書を作らない）
-    const docId = 'doc_' + opId;
+    if (!OPID_RE.test(opId)) return { ok: false, code: 'invalid_op_id' };
+    // 派生 ID（文書・イベント・承認）は操作 ID の識別部分（DB 固有 ID・世代の後ろ）から作る。操作 ID 全体は世代ごとに異なるが、識別部分が同じなら主キー衝突で拒否される（同じ識別部分の再利用による二重作成の防止）。
+    const docId = 'doc_' + sfxOf(opId);
     const payload = { docId, docType, revNo: 1, projectId, taskId, authorAgentId, title, body, git, links, ...(reviewOutcome ? { reviewOutcome } : {}), ...(acceptanceResult ? { acceptanceResult } : {}) };
     const prepared = await this.#prepare(payload); // 不正入力はここで例外（書き込みの前に拒否）
     if (recordTooLarge('revisions', { docId, revNo: 1, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: Number.MAX_SAFE_INTEGER, opId })) return { ok: false, code: 'record_too_large' };
     const fp = await fpOf('doc.create', prepared.contentHash);
     return runCap(this.db, W(['meta', 'projects', 'tasks', 'agents', 'counters', 'documents', 'revisions', 'links', 'events', 'opResults']), async (tx, abort, cap) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: [] }); if (g) return abort(g); // 世代・公開状態の検査（採番の検査は照合の後）
-      const lk = await opLookup(tx, st, opId, 'doc.create', fp); if (lk?.stale) return abort('stale_operation'); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
+      const lk = await opLookup(tx, st, opId, 'doc.create', fp); if (lk?.bad) return abort(lk.bad); if (lk?.stale) return abort('stale_operation'); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
       if (!canAdvance(st.changeSeq)) return abort('sequence_exhausted'); // 再送の照合は採番に影響しないので、枯渇後も照合できる
       if (!(await req(os(tx, 'projects').get(projectId)))) return abort('project_missing');
       if (taskId) { const t = await req(os(tx, 'tasks').get(taskId)); if (!t || t.projectId !== projectId) return abort('task_mismatch'); }
@@ -304,17 +288,17 @@ export class Repo {
       const header = { id: docId, projectId, taskId, docNo, type: docType, title, currentRevisionNo: 1, authorAgentId, sensitive: false, status: 'active' };
       await req(os(tx, 'documents').add(header));
       await req(os(tx, 'revisions').add({ docId, revNo: 1, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: seq, opId }));
-      for (const [i, l] of links.entries()) await req(os(tx, 'links').add({ id: `${docId}:1:${i}`, docId, revNo: 1, ...l, createdSeq: seq }));
-      await req(os(tx, 'events').add({ id: 'ev_' + opId, createdSeq: seq, kind: 'doc.create', entityId: docId }));
+      for (const [i, l] of links.entries()) await req(osz(tx, 'links').add({ id: `${docId}:1:${i}`, docId, revNo: 1, ...l, createdSeq: seq }));
+      await req(osz(tx, 'events').add({ id: 'ev_' + sfxOf(opId), createdSeq: seq, kind: 'doc.create', entityId: docId }));
       const result = { docId, docNo, revNo: 1, createdSeq: seq, contentHash: prepared.contentHash };
-      await req(os(tx, 'opResults').put({ opId, kind: 'doc.create', fingerprint: fp, epoch: st.epoch, result, createdSeq: seq }));
+      await req(osz(tx, 'opResults').put({ opId, kind: 'doc.create', fingerprint: fp, epoch: st.epoch, result, createdSeq: seq }));
       if (await overCapacity(tx, cap)) return abort('capacity_exceeded'); bump(st); await putState(tx, st); return result;
     });
   }
   async reviseDoc(args0) {
     let args; try { args = freezeInput(args0); } catch { return { ok: false, code: 'bad_input' }; }
     const { docId, expectedLatestRevNo, title, body, git = null, links = [], opId } = args ?? {};
-    if (!canAdvance(expectedLatestRevNo) || expectedLatestRevNo < 1 || typeof opId !== 'string' || !opId) return { ok: false, code: 'bad_input' }; if (idTooLong(opId)) return { ok: false, code: 'id_too_long' }; // NaN・小数・負数・上限は書き込み前に拒否
+    if (!canAdvance(expectedLatestRevNo) || expectedLatestRevNo < 1 || typeof opId !== 'string' || !opId) return { ok: false, code: 'bad_input' }; if (idTooLong(opId)) return { ok: false, code: 'id_too_long' }; if (!OPID_RE.test(opId)) return { ok: false, code: 'invalid_op_id' }; // NaN・小数・負数・上限は書き込み前に拒否
     const cur = (await run(this.db, ['documents', 'revisions'], async (tx) => ({ d: await req(os(tx, 'documents').get(docId)), r: await req(os(tx, 'revisions').get([docId, expectedLatestRevNo])) }), { mode: 'readonly' })).value;
     if (!cur?.d || !cur.r) return { ok: false, code: 'doc_or_base_missing' };
     const revNo = expectedLatestRevNo + 1;
@@ -324,7 +308,7 @@ export class Repo {
     const fp = await fpOf('doc.revise', docId, expectedLatestRevNo, prepared.contentHash);
     return runCap(this.db, W(['meta', 'documents', 'revisions', 'links', 'events', 'opResults']), async (tx, abort, cap) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: [] }); if (g) return abort(g); // 世代・公開状態の検査（採番の検査は照合の後）
-      const lk = await opLookup(tx, st, opId, 'doc.revise', fp); if (lk?.stale) return abort('stale_operation'); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
+      const lk = await opLookup(tx, st, opId, 'doc.revise', fp); if (lk?.bad) return abort(lk.bad); if (lk?.stale) return abort('stale_operation'); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
       if (!canAdvance(st.changeSeq)) return abort('sequence_exhausted'); // 再送の照合は採番に影響しないので、枯渇後も照合できる
       const d = await req(os(tx, 'documents').get(docId));
       if (!d || d.deletedAt) return abort('doc_deleted');
@@ -332,11 +316,11 @@ export class Repo {
       const seq = st.changeSeq + 1;
       if (!(await this.#checkLinks(tx, links, seq, abort))) return undefined;
       await req(os(tx, 'revisions').add({ docId, revNo, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: seq, opId }));
-      for (const [i, l] of links.entries()) await req(os(tx, 'links').add({ id: `${docId}:${revNo}:${i}`, docId, revNo, ...l, createdSeq: seq }));
+      for (const [i, l] of links.entries()) await req(osz(tx, 'links').add({ id: `${docId}:${revNo}:${i}`, docId, revNo, ...l, createdSeq: seq }));
       await req(os(tx, 'documents').put({ ...d, title, currentRevisionNo: revNo }));
-      await req(os(tx, 'events').add({ id: 'ev_' + opId, createdSeq: seq, kind: 'doc.revise', entityId: docId }));
+      await req(osz(tx, 'events').add({ id: 'ev_' + sfxOf(opId), createdSeq: seq, kind: 'doc.revise', entityId: docId }));
       const result = { docId, revNo, createdSeq: seq, contentHash: prepared.contentHash };
-      await req(os(tx, 'opResults').put({ opId, kind: 'doc.revise', fingerprint: fp, epoch: st.epoch, result, createdSeq: seq }));
+      await req(osz(tx, 'opResults').put({ opId, kind: 'doc.revise', fingerprint: fp, epoch: st.epoch, result, createdSeq: seq }));
       if (await overCapacity(tx, cap)) return abort('capacity_exceeded'); bump(st); await putState(tx, st); return result;
     });
   }
@@ -346,6 +330,7 @@ export class Repo {
     const { docId, revNo, approvalId, opId } = a;
     if (!isPosInt(revNo) || typeof opId !== 'string' || !opId) return { ok: false, code: 'bad_input' };
     if (idTooLong(opId)) return { ok: false, code: 'id_too_long' };
+    if (!OPID_RE.test(opId)) return { ok: false, code: 'invalid_op_id' };
     const pre = (await run(this.db, ['revisions'], async (tx) => req(os(tx, 'revisions').get([docId, revNo])), { mode: 'readonly' })).value;
     if (!pre) return { ok: false, code: 'revision_missing' };
     const { contentHash, hashVersion, createdSeq, opId: _o, ...fields } = pre; void _o; void createdSeq;
@@ -354,19 +339,19 @@ export class Repo {
     const fp = await fpOf('doc.' + kind, docId, revNo, approvalId ?? '', contentHash);
     return runCap(this.db, W(['meta', 'revisions', 'approvals', 'documents', 'events', 'opResults']), async (tx, abort, cap) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { now: this.clock, seqs: [] }); if (g) return abort(g); // 世代・公開状態の検査（採番の検査は照合の後）
-      const lk = await opLookup(tx, st, opId, 'doc.' + kind, fp); if (lk?.stale) return abort('stale_operation'); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
+      const lk = await opLookup(tx, st, opId, 'doc.' + kind, fp); if (lk?.bad) return abort(lk.bad); if (lk?.stale) return abort('stale_operation'); if (lk?.conflict) return abort('op_conflict'); if (lk?.gone) return abort('replay_target_missing'); if (lk) return lk.replay;
       if (!canAdvance(st.changeSeq)) return abort('sequence_exhausted'); // 再送の照合は採番に影響しないので、枯渇後も照合できる
       const d = await req(os(tx, 'documents').get(docId)); if (!d || d.deletedAt) return abort('doc_deleted');
       const r = await req(os(tx, 'revisions').get([docId, revNo]));
       if (!r || r.contentHash !== contentHash) return abort('revision_changed');
       const existing = (await req(os(tx, 'approvals').index('byDocRev').getAll([docId, revNo])));
       const seq = st.changeSeq + 1;
-      const ev = { id: 'ap_' + opId, docId, revNo, kind, contentHash, hashVersion, createdSeq: seq, createdAt: new Date(this.clock()).toISOString(), ...(approvalId ? { revokesApprovalId: approvalId } : {}) };
+      const ev = { id: 'ap_' + sfxOf(opId), docId, revNo, kind, contentHash, hashVersion, createdSeq: seq, createdAt: new Date(this.clock()).toISOString(), ...(approvalId ? { revokesApprovalId: approvalId } : {}) };
       const c = checkAppend(existing, ev); if (!c.ok) return abort('approval_' + c.code);
-      await req(os(tx, 'approvals').add(ev));
-      await req(os(tx, 'events').add({ id: 'ev_' + opId, createdSeq: seq, kind: 'doc.' + kind, entityId: docId }));
+      await req(osz(tx, 'approvals').add(ev));
+      await req(osz(tx, 'events').add({ id: 'ev_' + sfxOf(opId), createdSeq: seq, kind: 'doc.' + kind, entityId: docId }));
       const result = { approvalId: ev.id, createdSeq: seq };
-      await req(os(tx, 'opResults').put({ opId, kind: 'doc.' + kind, fingerprint: fp, epoch: st.epoch, result, createdSeq: seq }));
+      await req(osz(tx, 'opResults').put({ opId, kind: 'doc.' + kind, fingerprint: fp, epoch: st.epoch, result, createdSeq: seq }));
       if (await overCapacity(tx, cap)) return abort('capacity_exceeded'); bump(st); await putState(tx, st); return result;
     });
   }
@@ -382,10 +367,13 @@ export class Repo {
   async saveDraft(args0) {
     const a = this.#freeze(args0); if (!a) return { ok: false, code: 'bad_input' };
     const { sessionId, docId = null, baseRevNo = null, title = '', body = '' } = a;
+    if (typeof sessionId !== 'string' || !sessionId) return { ok: false, code: 'bad_input' }; // 主キーは空でない文字列（数値 ID は復元側が拒否するので、保存側でも受理しない。HR-04）
     if (idTooLong(sessionId)) return { ok: false, code: 'id_too_long' };
     if (recordTooLarge('drafts', { id: sessionId, docId, baseRevNo, title, body, updatedSeq: Number.MAX_SAFE_INTEGER })) return { ok: false, code: 'record_too_large' };
     return runCap(this.db, W(['meta', 'drafts', 'documents', 'revisions', 'endedDrafts']), async (tx, abort, cap) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { draft: true, now: this.clock }); if (g) return abort(g);
+      // セッションの拘束（S-06）: この DB で、現在の世代に発行されたセッションだけが書き込める。復元前のセッション・別 DB のセッションは再有効化されない。
+      { const bad = idTagProblem(SESSION_RE, sessionId, st, 'session'); if (bad) return abort(bad); }
       if (await req(os(tx, 'endedDrafts').get(sessionId))) return abort('session_ended'); // 終了済みの編集セッションは遅延自動保存で復活させない
       if (docId) {
         const d = await req(os(tx, 'documents').get(docId)); if (!d || d.deletedAt) return abort('doc_deleted');
@@ -397,10 +385,11 @@ export class Repo {
     });
   }
   async endDraft(sessionId) {
-    if (typeof sessionId !== 'string') return { ok: false, code: 'bad_input' };
+    if (typeof sessionId !== 'string' || !sessionId) return { ok: false, code: 'bad_input' };
     if (idTooLong(sessionId)) return { ok: false, code: 'id_too_long' };
     return runCap(this.db, W(['meta', 'drafts', 'endedDrafts']), async (tx, abort, cap) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { draft: true, now: this.clock }); if (g) return abort(g);
+      { const bad = idTagProblem(SESSION_RE, sessionId, st, 'session'); if (bad) return abort(bad); }
       await req(os(tx, 'drafts').delete(sessionId)); await req(os(tx, 'endedDrafts').put({ id: sessionId }));
       if (await overCapacity(tx, cap)) return abort('capacity_exceeded'); bump(st, { data: false, draft: true }); await putState(tx, st); return true;
     });
@@ -437,7 +426,7 @@ export class Repo {
       for (const dr of await req(os(tx, 'drafts').index('byDoc').getAll(docId))) { await req(os(tx, 'drafts').delete(dr.id)); await req(os(tx, 'endedDrafts').put({ id: dr.id })); }
       await req(os(tx, 'documents').put(tombDoc));
       const seq = advance(st.changeSeq);
-      await req(os(tx, 'events').add({ id: 'evdel/' + docId, createdSeq: seq, kind: 'doc.delete', entityId: docId }));
+      await req(osz(tx, 'events').add({ id: 'evdel/' + docId, createdSeq: seq, kind: 'doc.delete', entityId: docId }));
       // 完全削除も容量契約の対象（F1）: 墓標・削除イベントで正味増加し得るので、削除が必ず縮小すると仮定しない。変更後の実測値で判定する
       if (await overCapacity(tx, cap)) return abort('capacity_exceeded');
       bump(st, { draft: true }); await putState(tx, st); return { revisionsDeleted: revs.length };
@@ -454,10 +443,21 @@ export class Repo {
 }
 /** 操作 ID の結び付け: opId に「種別」と「正準入力の指紋」を固定する。
  *  同じ opId・種別・指紋 → 保存済みの結果を返す（再試行。書き込まない）。同じ opId でも種別か入力が違えば op_conflict（別操作の結果を返さない）。 */
+const sfxOf = (opId) => OPID_RE.exec(opId)?.[3];
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const OPID_RE = new RegExp(`^g([1-9]\\d*)\\.(${UUID})\\.(.+)$`, 'i');
+const SESSION_RE = new RegExp(`^s([1-9]\\d*)\\.(${UUID})\\.(.+)$`, 'i');
+/** 操作 ID・セッション ID の受付検査。st は書き込みと同じトランザクションで読んだ状態（DB 固有 ID と現在の世代）。 */
+const idTagProblem = (re, id, st, what) => {
+  const m = typeof id === 'string' ? re.exec(id) : null; if (!m) return 'invalid_' + (what === 'operation' ? 'op_id' : 'session_id');
+  if (!st.dbId || m[2].toLowerCase() !== st.dbId) return 'foreign_' + what; // 別 DB（別の隔離領域・同じバックアップから作った別 DB を含む）で発行された ID
+  if (Number(m[1]) !== st.epoch) return what === 'operation' ? 'stale_operation' : 'stale_session'; // 現在より古い世代も、未来の世代も受け付けない
+  return null;
+};
 const opLookup = async (tx, st, opId, kind, fp) => {
   // 世代の拘束（FR-H02。S-01）: 復元は新しい実行世代（epoch）を確立する。旧世代で記録された結果は「履歴」として残すが、現在の操作としては再送も再実行も拒否する。
   // 結果の有無に依らない: ①世代つき操作 ID（Repo.newOpId）が現在より古い、②結果が旧世代で記録されている、のいずれでも stale。過去結果の照会は読み取り専用の opResult を使う。
-  const tag = /^g(\d+)\./.exec(opId); if (tag && Number(tag[1]) !== st.epoch) return { stale: true }; // 現在より古い世代だけでなく、未来の世代の ID も受け付けない（別 DB の世代の持ち込み）
+  const bad = idTagProblem(OPID_RE, opId, st, 'operation'); if (bad) return { bad }; // 形式・DB 固有 ID・世代のいずれかが現在と違えば、記録の有無に関わらず拒否（S-05。任意文字列 ID は受け付けない）
   const prev = await req(os(tx, 'opResults').get(opId)); if (!prev) return null;
   if (prev.epoch !== st.epoch) return { stale: true };
   if (prev.kind !== kind || prev.fingerprint !== fp) return { conflict: true };
@@ -505,6 +505,7 @@ export async function verifySnapshot(all) {
   // 番号類は安全整数の範囲内（INV-05）。範囲外の値は、復元で次の加算が不正確になるため意味上の不正として拒否する。
   for (const [st, f] of [['revisions', 'createdSeq'], ['approvals', 'createdSeq'], ['links', 'createdSeq'], ['events', 'createdSeq'], ['opResults', 'createdSeq'], ['drafts', 'updatedSeq'], ['counters', 'value']]) for (const r of all[st] ?? []) if (!isSeq(r[f])) P('seq_invalid', st + ':' + (r.id ?? r.key ?? r.opId ?? r.docId));
   for (const d of all.documents ?? []) if (!isPosInt(d.docNo)) P('seq_invalid', 'documents:' + d.id);
+  for (const o of all.opResults ?? []) if (o.retired !== true && !isPosInt(o.epoch)) P('seq_invalid', 'opResults.epoch:' + o.opId); // 操作結果の世代は 1 以上の安全整数（不正な世代を黙って受理しない。S-07）
   for (const c of all.counters ?? []) if (typeof c.key === 'string' && c.key.startsWith('docSeq:') && !isPosInt(c.value)) P('counter_invalid', c.key); // 文書番号の次番号は 1 以上（0 から番号 0 が発行されるのを防ぐ。DR-H04）
   const revByDoc = new Map();
   for (const r of all.revisions ?? []) { if (!revByDoc.has(r.docId)) revByDoc.set(r.docId, []); revByDoc.get(r.docId).push(r); }

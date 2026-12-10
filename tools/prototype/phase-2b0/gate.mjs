@@ -70,7 +70,19 @@ export const RESIDUAL = [
   ['R-3', 'ブラウザプロセスの強制終了・実際のディスク枯渇（ENOSPC）・電源断', 'not_run'],
   ['R-4', 'ブラウザ全体のメモリピークと実機のメモリ圧', 'not_run'],
   ['R-5', 'M2（同一オリジン移行）と旧版への実復帰（保留）', 'not_applicable'],
-  ['R-6', 'F6: 旧版由来の長い識別子の互換方式（拒否・互換保持・変換のいずれかは家主の承認が必要。未承認のため未解決）', 'unverified'],
+  // R-6（F6）は、2B-0H で家主が S-04（旧版由来の長い ID の互換保持）を承認したため、方式が確定した。成立は HL01（H-G06）で個別に判定する。
+];
+/** Phase 2B-0H 追加 Gate（指示書 §27）。既存の試作 Gate（GATE）とは別に評価する。必須試験が 1 つでも pass 以外なら、その Gate は met としない。 */
+export const H_GATE = [
+  ['H-G01', '名前確保: 通常作成と隔離作成の競合後も、コミット済みデータが正規論理名からアクセス可能。低水準 API は迂回に使えない', ['HN01', 'HN02', 'HX01', 'GN01', 'GN02']],
+  ['H-G02', '操作世代: 旧操作・任意文字列・別 DB の操作を拒否し、正当な冪等再送を維持', ['HE01', 'GE01', 'GE02', 'GE03']],
+  ['H-G03', '下書き: 終了済みセッションが復元・再接続後も復活しない', ['HD01']],
+  ['H-G04', '共通保存契約: 全保存・取り込み・復元経路で主キー・参照・保存値の不変条件が成立', ['HR01', 'HV01', 'GR01', 'GV01']],
+  ['H-G05', '容量と派生行: 成功した保存・復元が容量・レコード長契約を満たし、通常出力可能', ['HC01', 'HX02', 'GC01', 'GC02']],
+  ['H-G06', '旧版互換: 旧版由来の長い ID を保持し、編集・参照・削除・バックアップ往復が可能', ['HL01', 'GL01']],
+  ['H-G07', '復旧・処理予算: 隔離復元による復旧契約・封印の再検査・検査前コピーの排除', ['GRC01', 'GS01', 'GB01', 'HB01']],
+  ['H-G08', 'バックアップ互換: 旧形式・新形式・DB 固有世代・不正 header の扱いが承認内容に一致', ['HB01', 'HV01', 'GE01']],
+  ['H-G09', '回帰試験・PBT: 既存試験の安全条件を維持し、追加試験と PBT が成立', ['PB1', 'PB2', 'PB3', 'PB4']],
 ];
 /** 必須条件が参照するが登録されていない試験 ID（設定の不整合。ランナーは起動前に拒否する）。 */
 export const missingRequired = (registeredIds) => { const have = new Set(registeredIds); const out = new Set(); for (const g of Object.values(GATE)) for (const c of g.conditions) for (const i of c[2]) if (!have.has(i)) out.add(i); return [...out]; };
@@ -89,12 +101,15 @@ export function evaluateGate(results) {
     const conds = g.conditions.map(([id, title, req]) => ({ id, title, required: req, status: verdict(req), missing: req.filter((i) => !by.has(i)) }));
     gates[n] = { title: g.title, status: conds.every((c) => c.status === 'pass') ? 'pass' : conds.some((c) => c.status === 'fail') ? 'fail' : 'incomplete', conditions: conds };
   }
+  const hStatus = (ids) => verdict(ids);
+  const hGate = H_GATE.map(([id, title, req]) => ({ id, title, required: req, status: hStatus(req) === 'pass' ? 'met' : 'not_met', detail: hStatus(req) }));
   const technical = Object.values(gates).every((g) => g.status === 'pass') ? 'met' : 'not_met';
   const residual = RESIDUAL.map(([id, title, status]) => ({ id, title, status }));
-  return { technicalGate: technical, adoptionGate: technical === 'met' && residual.every((x) => x.status === 'pass' || x.status === 'not_applicable') ? 'met' : 'not_met', gates, residual };
+  return { phase2b0hGates: hGate, technicalGate: technical, adoptionGate: technical === 'met' && residual.every((x) => x.status === 'pass' || x.status === 'not_applicable') ? 'met' : 'not_met', gates, residual };
 }
 const fmt = (g) => Object.entries(g.gates).map(([n, x]) => `Gate ${n} ${x.title}: ${x.status}\n` + x.conditions.map((c) => `  ${c.id} ${c.status.padEnd(14)} ${c.title}${c.missing.length ? ' (結果に無い試験: ' + c.missing.join(',') + ')' : ''}`).join('\n')).join('\n') + `\n試験で扱う範囲の Gate: ${g.technicalGate} / 採用 Gate 全体: ${g.adoptionGate}（未検証・未実施の残存事項 ${g.residual.filter((x) => x.status !== 'pass' && x.status !== 'not_applicable').length} 件）`;
 export { fmt as formatGate };
+export const formatHGate = (g) => g.phase2b0hGates.map((x) => `  ${x.id} ${x.status.padEnd(7)} ${x.title}${x.detail !== 'pass' ? ' [' + x.detail + ']' : ''}`).join('\n');
 // CLI: node gate.mjs [results.json] → 採用 Gate が未達なら終了コード 5（試験ランナーの終了コードとは独立）
 if (import.meta.url === `file://${process.argv[1]}`) {
   const fs = await import('node:fs'); const f = process.argv[2] ?? new URL('./results/chromium-2b0e.json', import.meta.url).pathname;

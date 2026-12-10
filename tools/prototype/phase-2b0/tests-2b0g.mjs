@@ -89,8 +89,9 @@ export function register({ test, assert, eq, Unverified }) {
       const { h, backup, store } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {}; const d = await h.doc(repo, 'i1');
       const big = 'x'.repeat(5 * 1024 * 1024); const code = (x) => (x.ok ? 'ok' : x.code);
       o.approveBig = code(await repo.approve({ docId: d.value.docId, revNo: 1, opId: big })); o.exportAfter = (await backup.exportBackup(repo.db)).ok;
-      const b256 = 'o'.repeat(256); const b257 = 'o'.repeat(257); const jp = 'あ'.repeat(86); // 258 バイト
-      o.opId256 = code(await h.doc(repo, b256)); o.opId257 = code(await h.doc(repo, b257)); o.opIdJp = code(await h.doc(repo, jp)); o.opId3byteOk = code(await h.doc(repo, 'あ'.repeat(85)));
+      const b257 = 'o'.repeat(257); const pre = (await repo.newOpId('')).length; /* 2B-0H: 操作 ID 全体（g<世代>.<DB 固有 ID>.<識別部分>）が 256 バイト以下 */ const mk = async (suffix) => (await repo.newOpId(suffix));
+      const b256 = await mk('o'.repeat(256 - pre)); const b257x = await mk('o'.repeat(257 - pre)); const jp = await mk('あ'.repeat(Math.ceil((258 - pre) / 3))); const ok3 = await mk('あ'.repeat(Math.floor((256 - pre) / 3)));
+      o.opId256 = code(await h.doc(repo, b256)); o.opId257 = code(await h.doc(repo, b257x)); o.opIdJp = code(await h.doc(repo, jp)); o.opId3byteOk = code(await h.doc(repo, ok3));
       o.revise = code(await repo.reviseDoc({ docId: d.value.docId, expectedLatestRevNo: 1, title: 't', body: 'b', opId: b257 }));
       o.session = code(await repo.saveDraft({ sessionId: b257, title: 'd', body: 'b' })); o.endDraft = code(await repo.endDraft(big)); o.entity = code(await repo.putEntity('projects', { id: b257, name: 'n' }));
       o.entityOk = code(await repo.putEntity('projects', { id: b256, name: 'n' })); o.exportOk = (await backup.exportBackup(repo.db)).ok;

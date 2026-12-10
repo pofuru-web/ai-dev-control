@@ -63,13 +63,13 @@ export function register({ test, assert, eq }) {
       for (let i = 0; i < 3; i++) {
         const nm = n + i; const f = await backup.restoreIntoFresh(nm, text); if (!f.ok) { o.codes.push('restore:' + f.code); continue; }
         const rr = await window.__openRepo(nm); const st0 = await rr.state(); const s = await window.__snapAll(nm);
-        const res = await h.doc(rr, 'old1'); o.codes.push(res.ok ? (res.value.replayed ? 'REPLAYED' : 'EXECUTED') : res.code); o.same.push(JSON.stringify(s) === JSON.stringify(await window.__snapAll(nm)));
-        o.lookup.push((await rr.opResult('old1'))?.kind ?? null); o.epochUp = st0.epoch > 1; o.afterLookup = JSON.stringify(s) === JSON.stringify(await window.__snapAll(nm));
+        const res = await h.doc(rr, await window.proto.oid(repo, 'old1')); /* 2B-0H: 発行元（元の DB）の ID をそのまま送る */ o.codes.push(res.ok ? (res.value.replayed ? 'REPLAYED' : 'EXECUTED') : res.code); o.same.push(JSON.stringify(s) === JSON.stringify(await window.__snapAll(nm)));
+        o.lookup.push((await rr.opResult(await window.proto.oid(repo, 'old1')))?.kind ?? null); o.epochUp = st0.epoch > 1; o.afterLookup = JSON.stringify(s) === JSON.stringify(await window.__snapAll(nm));
         const fresh = await h.doc(rr, 'new' + i); o.fresh = (o.fresh ?? []).concat(fresh.ok && !fresh.value.replayed); // 新しい世代の正当な操作は成功する
       }
       return o;
     }, { db, n });
-    eq(r.codes, ['stale_operation', 'stale_operation', 'stale_operation'], '旧操作 ID の再送は新規隔離復元でも拒否: ' + JSON.stringify(r)); eq(r.same, [true, true, true], '拒否は全ストア不変'); eq(r.lookup, ['doc.create', 'doc.create', 'doc.create'], '過去結果は照会できる');
+    eq(r.codes, ['foreign_operation', 'foreign_operation', 'foreign_operation'], '2B-0H(S-05): 旧操作 ID の再送は新規隔離復元（別 DB）で foreign_operation として拒否: ' + JSON.stringify(r)); eq(r.same, [true, true, true], '拒否は全ストア不変'); eq(r.lookup, ['doc.create', 'doc.create', 'doc.create'], '過去結果は照会できる');
     eq([r.epochUp, r.afterLookup, r.fresh], [true, true, [true, true, true]], '新しい世代が確立され、照会は書き込まず、新しい操作は成功する');
   });
 
@@ -80,7 +80,7 @@ export function register({ test, assert, eq }) {
       const x = await h.doc(repo, 'op1'); o.first = x.ok; const post = (await backup.exportBackup(repo.db)).text; const stale = { ...repo.ctx };
       o.restorePre = (await window.__ip(repo, pre)).ok; const r2 = await window.__openRepo(db); const s = await window.__snapAll(db);
       const again = await h.doc(r2, 'op1'); o.again = again.ok ? (again.value.replayed ? 'REPLAYED' : 'EXECUTED') : again.code; o.unchanged = JSON.stringify(s) === JSON.stringify(await window.__snapAll(db));
-      o.history = (await r2.opResult('op1'))?.kind ?? null; // 履歴は切り捨てない
+      o.history = (await r2.opResult('op1'))?.kind ?? null; // 2B-0H: 復元はバックアップ内容への置換（派生行を作らない。HR-05）。復元前に実行した結果は履歴に残らないが、操作 ID は DB 固有 ID・世代で拒否される
       o.verifyAfter = (await r2.verifyAll()).length; const ex1 = await backup.exportBackup(r2.db); o.reexport = ex1.ok && (await backup.validateBackup(ex1.text)).ok; // 履歴（対象の無い旧結果）を持つ状態も整合・出力・再検証できる（内部レビュー）
       o.restorePost = (await window.__ip(r2, post)).ok; const r3 = await window.__openRepo(db); const again2 = await h.doc(r3, 'op1'); o.again2 = again2.ok ? 'ok' : again2.code;
       o.restoreTwice = (await window.__ip(r3, post)).ok; const r4 = await window.__openRepo(db); o.again3 = (await h.doc(r4, 'op1')).code;
@@ -89,7 +89,7 @@ export function register({ test, assert, eq }) {
       const diff = await r4.createDoc({ projectId: 'p1', taskId: 't1', docType: 'instruction', title: 'changed', body: 'x', opId: tagged }); o.conflict = diff.code; // 同一 ID・異なる入力
       o.problems = (await r4.verifyAll()).length; void store; return o;
     }, { db });
-    eq([r.first, r.restorePre, r.again, r.unchanged, r.history], [true, true, 'stale_operation', true, 'doc.create'], '実行前のバックアップの復元後に同じ操作 ID は拒否され、履歴は保持される: ' + JSON.stringify(r)); eq([r.verifyAfter, r.reexport], [0, true], '履歴を保持した状態も整合し、再出力・再検証できる');
+    eq([r.first, r.restorePre, r.again, r.unchanged, r.history], [true, true, 'stale_operation', true, null], '2B-0H(S-05・HR-05): 実行前のバックアップの復元後に同じ操作 ID は記録が無くても拒否される（復元は置換で、派生行を作らない）: ' + JSON.stringify(r)); eq([r.verifyAfter, r.reexport], [0, true], '履歴を保持した状態も整合し、再出力・再検証できる');
     eq([r.restorePost, r.again2, r.restoreTwice, r.again3, r.oldTab], [true, 'stale_operation', true, 'stale_operation', 'stale_epoch'], '実行後の復元・復元の繰り返し・旧タブでも旧操作は拒否: ' + JSON.stringify(r));
     eq([r.taggedOk, r.sameGenReplay, r.conflict, r.problems], [true, true, 'op_conflict', 0], '現在の世代の冪等な再送と、同一 ID・異なる入力の拒否は維持される');
   });
@@ -134,7 +134,7 @@ export function register({ test, assert, eq }) {
       const s = await window.__snapAll(db);
       for (const [k, v] of Object.entries(cases)) { const a = await repo.putEntity('tasks', { id: 'bad_' + k, projectId: 'p1', title: 'T', notes: v }).then((x) => window.__code(x), (e) => 'throw:' + e.code); const b = await repo.createDoc({ projectId: 'p1', docType: 'instruction', title: 'T', body: 'B', git: { v }, opId: 'bd_' + k }).then((x) => window.__code(x), (e) => e.code ?? 'throw'); const c = await repo.saveDraft({ sessionId: 'sd_' + k, title: v, body: 'b' }).then((x) => window.__code(x), (e) => 'throw:' + e.code); o.bad[k] = [a, b, c]; }
       o.badSame = JSON.stringify(s) === JSON.stringify(await window.__snapAll(db));
-      const legit = { n: 0, f: 1.5, neg: -3, big: Number.MAX_SAFE_INTEGER, jp: '日本語の本文', emoji: '😀👨‍👩‍👧', esc: '"\\\n\t \u0000/', empty: '', nul: null, nest: { a: [1, { b: [null, '', 0] }] }, lone: '\ud800x' };
+      const legit = { n: 0, f: 1.5, neg: -3, big: Number.MAX_SAFE_INTEGER, jp: '日本語の本文', emoji: '😀👨‍👩‍👧', esc: '"\\\n\t \u0000/', empty: '', nul: null, nest: { a: [1, { b: [null, '', 0] }] } }; /* 2B-0H(S-08): 孤立サロゲートは通常保存で拒否する（HV01 で検証）ので、正当な値の集合から除外 */
       o.p1 = (await repo.putEntity('tasks', { id: 'okt', projectId: 'p1', title: 'タイトル😀', notes: legit.jp, extra: legit })).ok; o.d1 = (await repo.createDoc({ projectId: 'p1', taskId: 't1', docType: 'instruction', title: '日本語😀', body: legit.esc + legit.jp, opId: 'good1' })).ok;
       o.dr = (await repo.saveDraft({ sessionId: 'sd1', title: legit.emoji, body: '' })).ok; const ex = await backup.exportBackup(repo.db); o.export = ex.ok;
       const f = await backup.restoreIntoFresh(db + '_v', ex.text); o.restore = f.ok; const a = await window.__snapAll(db); const b = await window.__snapAll(db + '_v'); const strip = (x) => { const y = JSON.parse(JSON.stringify(x)); delete y.meta; delete y.ghSnapshots; return y; };
@@ -261,7 +261,7 @@ export function register({ test, assert, eq }) {
     eq([r.over, r.slicedOver, r.restoreOver, r.sliced2, r.str], ['over_budget', 0, 'over_budget', 0, 'over_budget'], '予算超過は複製前に拒否: ' + JSON.stringify(r)); eq([r.unchangedAfterMutation, r.frozen], [true, true], '検証後の入力変更は保存内容に影響しない');
   });
 
-  test('GL01', [6, 9], 'F6（調査・特性記録）: 旧版由来の 300 バイトの識別子は旧版パーサ経由では取り込め、通常 API の 256 バイト制限とは非対称。取り込み後の操作可否を事実として記録する（互換方式は未承認のため、結果を仕様として固定しない）', async (env) => {
+  test('GL01', [6, 9], 'F6→S-04（2B-0H で互換保持に確定）: 旧版由来の 300 バイトの識別子は旧版パーサ経由では取り込め、通常 API の 256 バイト制限とは非対称。取り込み後の操作可否を事実として記録する（互換方式は未承認のため、結果を仕様として固定しない）', async (env) => {
     const { p } = await prep(env); const db = env.uniq();
     const r = await p.evaluate(async ({ db }) => {
       const { h, store } = window.proto; await h.mk(db); const repo = h.repo(db); const long = 'あ'.repeat(100); const o = { bytes: new TextEncoder().encode(long).length };
@@ -272,12 +272,12 @@ export function register({ test, assert, eq }) {
     }, { db });
     assert(r.bytes > 256 && r.normalPut === 'id_too_long' && r.injected, '前提（非対称性の再現）: ' + JSON.stringify(r));
     // 事実の記録: 取り込み後に編集は拒否されるが、削除はできる。互換方式の選択（拒否 / 互換保持 / 変換）は家主の承認事項
-    eq([r.update, r.del], ['id_too_long', 'ok'], 'F6: 取り込み済みの長い ID は編集不可・削除可（未解決: 互換方式は未承認）: ' + JSON.stringify(r));
+    eq([r.update, r.del], ['ok', 'ok'], '2B-0H(S-04 承認): 取り込み済みの長い ID は互換保持され、編集・削除できる（2B-0G では編集不可と記録していた事実の更新。詳細は HL01）: ' + JSON.stringify(r));
   });
 
   // ===================== G-PBT: 今回の不変条件の状態遷移モデル（既存 PB1・PB2・ST1 とは独立） =====================
   test('PB3', [6, 9, 10], 'G-PBT: 復元世代・操作 ID・担当者参照・保存値・内部名前空間の独立モデル（シード 1〜20 と 1001〜1100 の 120 シード × 30 操作）。拒否された操作は全ストア不変。モデルは実装の検査関数を使わない', async (env) => {
-    const SEEDS = [...Array.from({ length: 20 }, (_, i) => i + 1), ...Array.from({ length: 100 }, (_, i) => 1001 + i)]; const OPS = 30; const c = await env.ctx(); const pg = await env.page(c); await pg.evaluate(SETUP + HELP + ';0'); const base = env.uniq();
+    const SEEDS = process.env.ADC_PBT_SEEDS ? process.env.ADC_PBT_SEEDS.split(',').map(Number).filter(Number.isFinite) : [...Array.from({ length: 20 }, (_, i) => i + 1), ...Array.from({ length: 100 }, (_, i) => 1001 + i)]; const OPS = 30; /* 2B-0H: ADC_PBT_SEEDS で独立した追加シードを指定できる */ const c = await env.ctx(); const pg = await env.page(c); await pg.evaluate(SETUP + HELP + ';0'); const base = env.uniq();
     const out = await pg.evaluate(async ({ SEEDS, OPS, base }) => {
       const { h, backup, store } = window.proto; const failures = []; let total = 0; const kinds = new Set();
       const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -291,7 +291,7 @@ export function register({ test, assert, eq }) {
           if (k === 0) { const id = 'o' + i; const res = await h.doc(repo, id); if (!res.ok || res.value.replayed) rec(i, 'new op executes', 'ok', res.code); else M.log.push({ id, gen: M.gen }); }
           else if (k === 1 && M.log.length) { const e = pick(M.log); if (e.gen === M.gen) { const res = await h.doc(repo, e.id); if (!res.ok || res.value.replayed !== true) rec(i, 'same-generation resend replays', 'replayed', res.code ?? 'executed'); } else await reject('FR-H02 old-generation resend', () => h.doc(repo, e.id), 'stale_operation'); }
           else if (k === 2) { const ex = await backup.exportBackup(repo.db); const r = await window.__ip(repo, ex.text); if (!r.ok) rec(i, 'in-place restore of own export', 'ok', r.code); else { M.gen++; repo = await window.__openRepo(db); } }
-          else if (k === 3) { const ex = await backup.exportBackup(repo.db); const nm = db + '_f' + i; const f = await backup.restoreIntoFresh(nm, ex.text); if (!f.ok) rec(i, 'fresh restore', 'ok', f.code); else { const rr = await window.__openRepo(nm); if (M.log.length) { const e = pick(M.log); const res = await h.doc(rr, e.id); if (res.ok) rec(i, 'old op in fresh DB', 'stale_operation', res.value?.replayed ? 'REPLAYED' : 'EXECUTED'); else if (res.code !== 'stale_operation') rec(i, 'old op in fresh DB', 'stale_operation', res.code); } if (!(await h.doc(rr, 'fresh' + i)).ok) rec(i, 'new op in fresh DB', 'ok', 'rejected'); } }
+          else if (k === 3) { const ex = await backup.exportBackup(repo.db); const nm = db + '_f' + i; const f = await backup.restoreIntoFresh(nm, ex.text); if (!f.ok) rec(i, 'fresh restore', 'ok', f.code); else { const rr = await window.__openRepo(nm); if (M.log.length) { const e = pick(M.log); const res = await h.doc(rr, await window.proto.oid(repo, e.id)); /* 2B-0H: 別 DB で発行された ID をそのまま送る */ if (res.ok) rec(i, 'old op in fresh DB', 'foreign_operation', res.value?.replayed ? 'REPLAYED' : 'EXECUTED'); else if (res.code !== 'foreign_operation') rec(i, 'old op in fresh DB', 'foreign_operation', res.code); } if (!(await h.doc(rr, 'fresh' + i)).ok) rec(i, 'new op in fresh DB', 'ok', 'rejected'); } }
           else if (k === 4) { const a = 'ax' + i; await repo.load(); await repo.putEntity('agents', { id: a, name: a }); M.agents.add(a); const tid = 'tx' + i; const res = await repo.putEntity('tasks', { id: tid, projectId: 'p1', title: 't', assigneeAgentId: a }); if (!res.ok) rec(i, 'assigned task saves', 'ok', res.code); else M.assign.set(tid, a); }
           else if (k === 5) { const cand = [...M.agents].filter((a) => a !== 'a1'); if (cand.length) { const a = pick(cand); await repo.load(); const used = [...M.assign.values()].includes(a); if (used) await reject('agent referenced by a task', () => repo.deleteEntity('agents', a), 'referenced_by_tasks'); else { const res = await repo.deleteEntity('agents', a); if (!res.ok) rec(i, 'unreferenced agent deletes', 'ok', res.code); else M.agents.delete(a); } } }
           else if (k === 6) { await repo.load(); await reject('ghost assignee', () => repo.putEntity('tasks', { id: 'tg' + i, projectId: 'p1', title: 't', assigneeAgentId: 'ghost' + i }), 'reference_missing'); }
@@ -303,6 +303,45 @@ export function register({ test, assert, eq }) {
       }
       return { failures, total, kinds: [...kinds].sort() };
     }, { SEEDS, OPS, base });
+    if (out.failures.length) (await import('node:fs')).writeFileSync(new URL('./results/pbt-failure-PB3.json', import.meta.url), JSON.stringify(out.failures, null, 2)); // 失敗時はシード・操作列・期待・実測を保存する
     eq(out.failures, [], `PB3 held for ${SEEDS.length} seeds × ${OPS} ops (${out.total} operations)`); eq(out.kinds, [0, 1, 2, 3, 4, 5, 6, 7, 8], '全種類の操作が実行された'); return { seeds: SEEDS.length, opsPerSeed: OPS, operations: out.total, independentModel: true };
+  });
+
+  // ===================== PB4: 操作世代・セッション・DB 間の独立状態遷移モデル（2B-0H） =====================
+  test('PB4', [6, 9, 10], 'H-PBT: DB 固有の操作世代・別 DB の操作・復元後の旧操作・終了済み下書きの独立モデル（シード 1〜20 と 2001〜2100 の 120 シード × 30 操作）。期待結果は「発行元の DB・世代・終了記録」だけから決め、実装の検査関数を使わない。拒否は全ストア不変', async (env) => {
+    const SEEDS = process.env.ADC_PBT_SEEDS ? process.env.ADC_PBT_SEEDS.split(',').map(Number).filter(Number.isFinite) : [...Array.from({ length: 20 }, (_, i) => i + 1), ...Array.from({ length: 100 }, (_, i) => 2001 + i)]; const OPS = 30;
+    const c = await env.ctx(); const pg = await env.page(c); await pg.evaluate(SETUP + HELP + ';0'); const base = env.uniq();
+    const out = await pg.evaluate(async ({ SEEDS, OPS, base }) => {
+      const { h, backup } = window.proto; const failures = []; let total = 0; const kinds = new Set();
+      const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+      const strip = async (n) => { const x = await window.__snapAll(n); delete x.meta; delete x.ghSnapshots; return JSON.stringify(x); };
+      for (const seed of SEEDS) {
+        const R = rng(seed); const pick = (a) => a[Math.floor(R() * a.length)]; let cur = base + '_s' + seed; await h.mk(cur); let repo = h.repo(cur);
+        // モデル: DB ごとの現在の世代番号と、発行された ID の「発行元（DB 名・世代）」。期待結果は発行元と現在の世代だけで決まる
+        const gen = new Map([[cur, 0]]); const issuedOps = []; const issuedSess = []; const ended = new Set(); const ops = []; let fail = null;
+        const rec = (step, prop, expected, actual) => { if (!fail) fail = { seed, step, prop, expected, actual, ops: ops.slice(-8), model: { cur, gen: [...gen], ended: [...ended] }, repro: 'ADC_PBT_SEEDS=' + seed + ' (PB4)' }; };
+        const expectOp = (it) => it.db !== cur ? 'foreign_operation' : it.gen !== gen.get(cur) ? 'stale_operation' : null;
+        const expectSess = (it) => it.db !== cur ? 'foreign_session' : it.gen !== gen.get(cur) ? 'stale_session' : ended.has(it.id) ? 'session_ended' : null;
+        const docId = (await h.doc(repo, 'seedDoc')).value.docId; gen.set(cur, 0);
+        for (let i = 0; i < OPS && !fail; i++) {
+          const k = Math.floor(R() * 8); ops.push('k' + k); kinds.add(k); total++;
+          if (k === 0) { const id = await repo.newOpId(); const res = await repo.createDoc({ projectId: 'p1', taskId: 't1', docType: 'instruction', title: 'T' + i, body: 'B' + i, opId: id }); if (!res.ok || res.value.replayed) rec(i, 'new op executes', 'ok', res.code ?? 'replayed'); else issuedOps.push({ id, db: cur, gen: gen.get(cur), title: 'T' + i, body: 'B' + i }); }
+          else if (k === 1 && issuedOps.length) { const it = pick(issuedOps); const before = await strip(cur); const res = await repo.createDoc({ projectId: 'p1', taskId: 't1', docType: 'instruction', title: it.title, body: it.body, opId: it.id }); const want = expectOp(it);
+            if (want) { if (res.ok || res.code !== want) rec(i, 'resend of op from ' + (it.db === cur ? 'old generation' : 'another DB'), want, res.ok ? 'ok' : res.code); else if ((await strip(cur)) !== before) rec(i, 'rejected resend changed stores', 'unchanged', 'changed'); }
+            else if (!res.ok || res.value.replayed !== true) rec(i, 'same DB / same generation resend replays', 'replayed', res.ok ? 'executed' : res.code); }
+          else if (k === 2) { const ex = await backup.exportBackup(repo.db); if (!ex.ok) { rec(i, 'export', 'ok', ex.code); continue; } const r = await window.__ip(repo, ex.text); if (!r.ok) rec(i, 'in-place restore', 'ok', r.code); else { gen.set(cur, gen.get(cur) + 1); repo = await window.__openRepo(cur); } }
+          else if (k === 3) { const ex = await backup.exportBackup(repo.db); const nm = cur + '_f' + i; const f = await backup.restoreIntoFresh(nm, ex.text); if (!f.ok) rec(i, 'fresh restore', 'ok', f.code); else { cur = nm; gen.set(cur, 0); repo = await window.__openRepo(cur); } }
+          else if (k === 4) { const id = await repo.newSessionId(); const res = await repo.saveDraft({ sessionId: id, docId, baseRevNo: 1, title: 't' + i, body: 'b' + i }); if (!res.ok) rec(i, 'new session saves', 'ok', res.code); else issuedSess.push({ id, db: cur, gen: gen.get(cur) }); }
+          else if (k === 5 && issuedSess.length) { const it = pick(issuedSess); const before = await strip(cur); const res = await repo.saveDraft({ sessionId: it.id, docId, baseRevNo: 1, title: 'x', body: 'y' }); const want = expectSess(it); if (want) { if (res.ok || res.code !== want) rec(i, 'session save', want, res.ok ? 'ok' : res.code); else if ((await strip(cur)) !== before) rec(i, 'rejected session save changed stores', 'unchanged', 'changed'); } else if (!res.ok) rec(i, 'live session saves', 'ok', res.code); }
+          else if (k === 6 && issuedSess.length) { const it = pick(issuedSess); const want = expectSess(it); if (want === null) { const res = await repo.endDraft(it.id); if (!res.ok) rec(i, 'live session ends', 'ok', res.code); else ended.add(it.id); } else if (want !== 'session_ended') { const res = await repo.endDraft(it.id); if (res.ok || res.code !== want) rec(i, 'end of foreign/stale session', want, res.ok ? 'ok' : res.code); } }
+          else if (k === 7) { /* 終了前の状態を現地復元: 終了済みセッションが復活しない（世代が進むので、旧セッションはすべて stale） */ const ex = await backup.exportBackup(repo.db); const t = ex.text; if (issuedSess.length) { const it = pick(issuedSess.filter((x) => x.db === cur)); if (it) { await repo.endDraft(it.id).then((r) => { if (r.ok) ended.add(it.id); }); } } const r = await window.__ip(repo, t); if (!r.ok) rec(i, 'restore of pre-end backup', 'ok', r.code); else { gen.set(cur, gen.get(cur) + 1); repo = await window.__openRepo(cur); for (const it of issuedSess.filter((x) => x.db === cur)) { const res = await repo.saveDraft({ sessionId: it.id, docId, baseRevNo: 1, title: 'z', body: 'z' }); if (res.ok || !['stale_session', 'session_ended'].includes(res.code)) { rec(i, 'session after restore must not resume', 'stale_session', res.ok ? 'ok' : res.code); break; } } } }
+        }
+        if (!fail) { const pr = await repo.verifyAll(); if (pr.length) rec(OPS, 'verifyAll', [], pr.map((x) => x.code)); }
+        if (fail) failures.push(fail);
+      }
+      return { failures, total, kinds: [...kinds].sort() };
+    }, { SEEDS, OPS, base });
+    if (out.failures.length) (await import('node:fs')).writeFileSync(new URL('./results/pbt-failure-PB4.json', import.meta.url), JSON.stringify(out.failures, null, 2));
+    eq(out.failures, [], `PB4 held for ${SEEDS.length} seeds × ${OPS} ops (${out.total} operations)`); eq(out.kinds, [0, 1, 2, 3, 4, 5, 6, 7], '全種類の操作が実行された'); return { seeds: SEEDS.length, opsPerSeed: OPS, operations: out.total, independentModel: true };
   });
 }

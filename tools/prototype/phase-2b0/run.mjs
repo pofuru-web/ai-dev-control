@@ -3,7 +3,7 @@
 // 各試験の結果は pass / fail / unverified / not_run のいずれか。予期しない例外は fail（unverified に隠さない）。
 // unverified は「その試験が必要とする条件（例: 容量制限の適用）を再現できなかった」場合に限り、試験自身が明示して返す。
 // 終了コード: fail が 1 件でもあれば 1、unverified/not_run のみなら 0 だが結果 JSON に必ず残る。
-import { evaluateGate, formatGate, missingRequired } from './gate.mjs';
+import { evaluateGate, formatGate, formatHGate, H_GATE, missingRequired } from './gate.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -63,7 +63,7 @@ const results = [];
 const waits = [];
 
 async function main() {
-  for (const f of ['./tests-browser.mjs', './tests-gates.mjs', './tests-2b0d.mjs', './tests-2b0e.mjs', './tests-2b0f.mjs', './tests-2b0g.mjs', './tests-2b0h.mjs', './tests-pbt.mjs']) await import(f).then((m) => m.register({ test, assert, eq, Unverified }));
+  for (const f of ['./tests-browser.mjs', './tests-gates.mjs', './tests-2b0d.mjs', './tests-2b0e.mjs', './tests-2b0f.mjs', './tests-2b0g.mjs', './tests-2b0h.mjs', './tests-2b0i.mjs', './tests-pbt.mjs']) await import(f).then((m) => m.register({ test, assert, eq, Unverified }));
   // 不明な試験名・0 件実行は失敗（黙って成功にしない）
   const unknown = only.filter((o) => !tests.some((t) => t.id.startsWith(o)));
   if (unknown.length) { console.error('unknown test id/prefix:', unknown.join(',')); process.exit(3); }
@@ -73,7 +73,7 @@ async function main() {
   const ids = tests.map((t) => t.id); const dups = [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))];
   if (dups.length) { console.error('duplicate test id:', dups.join(',')); process.exit(3); }
   // 採用 Gate の必須条件が参照する試験 ID は、すべて登録されていなければならない
-  const missingReq = missingRequired(ids); if (missingReq.length) { console.error('gate requires unregistered test id:', missingReq.join(',')); process.exit(3); }
+  const missingReq = [...missingRequired(ids), ...[...new Set(H_GATE.flatMap((x) => x[2]))].filter((i) => !ids.includes(i))]; if (missingReq.length) { console.error('gate requires unregistered test id:', missingReq.join(',')); process.exit(3); }
   // 選択した試験がすべて保留（実行されない）なら、サーバ起動前に失敗させる
   if (only.length && tests.filter((t) => only.some((o) => t.id.startsWith(o))).every((t) => DEFERRED[t.id])) { console.error('0 tests executed (all selected tests are deferred)'); process.exit(3); }
   try { if (process.env.ADC_FORCE_NO_LEGACY) throw new Error('forced (test)'); legacyDir = buildLegacyOracle(); } catch (e) { legacyErr = e.message; console.error('legacy oracle unavailable:', e.message); }
@@ -118,13 +118,13 @@ async function main() {
   fs.writeFileSync(file, JSON.stringify({ phase: '2B-0', browser: 'chromium', version: browser.version?.(), generatedAt: new Date().toISOString(), source, summary: sum, adoptionGate: only.length ? null : evaluateGate(results), waits: { count: waits.length, plannedMs: waits.reduce((a, w) => a + w.plannedMs, 0), measuredMs: waits.reduce((a, w) => a + w.measuredMs, 0), entries: waits }, results }, null, 2) + '\n');
   console.log(sum, '->', path.relative(ROOT, file));
   // CR-L01: ランナーの成否（fail の有無）と採用 Gate の達成は別。ランナーが成功でも採用 Gate が未達なら明示する。
-  if (!only.length) console.log('--- 採用 Gate（試験の実行成否とは別の集計）---\n' + formatGate(evaluateGate(results)));
+  if (!only.length) console.log('--- 採用 Gate（試験の実行成否とは別の集計）---\n' + formatGate(evaluateGate(results)) + '\n--- Phase 2B-0H 追加 Gate ---\n' + formatHGate(evaluateGate(results)));
   // B0R-09: 報告書の件数表記は測定 JSON と一致させる（不一致は終了コード 4）。全件実行時のみ検査する。
   if (!only.length) {
-    const docPath = path.join(ROOT, 'docs/v0.2/phase-2b0g-results.md'); const m = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8').match(/<!--counts:pass=(\d+) fail=(\d+) unverified=(\d+) not_run=(\d+) not_applicable=(\d+) total=(\d+)-->/) : null;
+    const docPath = path.join(ROOT, 'docs/v0.2/phase-2b0h-results.md'); const m = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8').match(/<!--counts:pass=(\d+) fail=(\d+) unverified=(\d+) not_run=(\d+) not_applicable=(\d+) total=(\d+)-->/) : null;
     const got = [sum.pass, sum.fail, sum.unverified, sum.not_run, sum.not_applicable, results.length];
     if (m && JSON.stringify(m.slice(1).map(Number)) !== JSON.stringify(got)) { console.error('report counts differ from measurement JSON:', m.slice(1).join(','), 'vs', got.join(',')); process.exit(4); }
-    if (!m) console.error('note: no counts marker in docs/v0.2/phase-2b0g-results.md');
+    if (!m) console.error('note: no counts marker in docs/v0.2/phase-2b0h-results.md');
   }
   process.exit(sum.fail ? 1 : 0);
 }

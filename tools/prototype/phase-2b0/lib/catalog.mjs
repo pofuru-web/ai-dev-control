@@ -6,6 +6,8 @@
 //  - 物理削除が済んでいない旧物理名は garbage に残し、sweep で再試行する。blocked を削除成功と扱わない。
 const CAT = 'adc-catalog';
 let conn = null;
+/** 論理名として使える名前: 空でない文字列で、カタログ自身の名前（adc-catalog）や予約接頭辞 `adc-` を使わない（2B-0H レビュー: カタログ DB を通常 DB として開けてしまう経路の遮断）。 */
+export const validLogical = (n) => typeof n === 'string' && n.length > 0 && !n.startsWith('adc-');
 function open() {
   if (conn) return conn;
   conn = new Promise((res, rej) => {
@@ -42,10 +44,27 @@ export function release(logical, physical) {
     const s = t.objectStore('names'); const cur = await rq(s.get(logical));
     // 対応を外す代わりに「退役済み」の印を残す（R-02）: 一般の open が同名の通常 DB を作り直して、後継の作成を妨げないようにする
     if (cur?.physical === physical) await rq(s.put({ logical, physical: null, retiredAt: Date.now() }));
-    await rq(t.objectStore('garbage').put({ physical, logical, since: Date.now() }));
+    // 対応が別の物理名（他の論理名・後継）を指しているなら、その物理名を garbage に入れない（生きている DB を削除可能にしない）
+    if (cur?.physical === physical || (physical !== logical && physical.startsWith(logical + '~'))) await rq(t.objectStore('garbage').put({ physical, logical, since: Date.now() }));
     return { released: cur?.physical === physical };
   });
 }
+/** 通常 DB（論理名＝物理名）の名前確保（HR-01）。通常の open も隔離作成と同じカタログの原子的な確保を通す。
+ *  確保済みならその対応を返す。退役済みなら拒否。隔離作成が先に確保していれば、その物理名を返す（呼び出し側は隔離領域として扱う）。 */
+export function claimPlain(logical) {
+  return tx(['names'], 'readwrite', async (t) => {
+    const s = t.objectStore('names'); const cur = await rq(s.get(logical));
+    if (cur && cur.physical === null) return { ok: false, code: 'name_retired' };
+    if (cur?.physical) return { ok: true, physical: cur.physical, existing: true };
+    await rq(s.put({ logical, physical: logical, token: null, kind: 'plain', claimedAt: Date.now() })); return { ok: true, physical: logical, existing: false };
+  });
+}
+/** 確保しただけで DB を作らなかった対応を、退役の印も garbage も残さず取り下げる（確保した本人が、自分の確保だけを取り下げる）。 */
+export const unclaim = (logical, physical) => tx(['names'], 'readwrite', async (t) => { const s = t.objectStore('names'); const cur = await rq(s.get(logical)); if (cur?.physical === physical) { await rq(s.delete(logical)); return true; } return false; });
+/** 物理名がカタログに確保されている（現在の対応）か。低水準の open はこの確保を必須とする（HR-08）。 */
+export const isReserved = (physical) => tx(['names'], 'readonly', async (t) => (await rq(t.objectStore('names').getAll())).some((e) => e.physical === physical));
+/** 物理名が回収待ち（garbage）か。低水準の削除はこの記録を必須とする（HR-08: 生きている DB を消せない）。 */
+export const isGarbage = (physical) => tx(['garbage'], 'readonly', async (t) => !!(await rq(t.objectStore('garbage').get(physical))));
 export const settle = (physical) => tx(['garbage'], 'readwrite', (t) => rq(t.objectStore('garbage').delete(physical)));
 export const garbage = () => tx(['garbage'], 'readonly', (t) => rq(t.objectStore('garbage').getAll()));
 /** 論理名が退役済み（かつて隔離領域があり、回収で対応が外れた）か。 */

@@ -118,3 +118,14 @@
 
 ## 11. Phase 2B-0G 横断確認用の不変条件（INV-G01〜G10）
 既存の INV-01〜INV-10 は置換しない。対応は `storage-api-invariant-matrix.md` 末尾。名前空間は `storage-namespace-contract.md`、世代と操作 ID は `storage-operation-generation-contract.md`、参照・保存値は `storage-value-and-reference-contract.md`、減量・復旧は `storage-recovery-contract.md`。
+
+## 12. Phase 2B-0H による追補（INV-H01〜H08。詳細は [`storage-safety-boundary.md`](./storage-safety-boundary.md)）
+
+- **INV-H01（名前確保の排他）**: 通常 open と隔離作成は、同じカタログの原子的な確保（`claimPlain` / `claim`）を物理 DB の作成前に通す。確保失敗は既存 DB を変更しない。確保だけで何も作らなかった場合は `unclaim`（退役・garbage を残さない）。
+- **INV-H02（低水準の自己検査）**: `openPhysical` は確保済みの物理名のみ、`deleteDb` は garbage の物理名のみ。公開 API から再公開しない。
+- **INV-H03（DB 固有の操作世代）**: 全操作入口は `g<epoch>.<dbId>.<識別>` 形式のみ受理し、DB 固有 ID・世代をトランザクション内で検査する。記録の有無・再接続・別 DB・同じ数値 epoch で迂回できない。INV-06 を強化する。
+- **INV-H04（セッションの拘束）**: 下書きセッション ID は `s<epoch>.<dbId>.<識別>`。復元前・別 DB のセッションは書き込めない。現在の終了記録は復元で失わない。
+- **INV-H05（保存値の同値性）**: 値は複製に対して検査（配列の追加プロパティ・孤立サロゲート・`-0`・安全整数超を含む）。復元入口・旧版取り込みにも同じ検査。header の `epoch` は 1 以上の安全整数。
+- **INV-H06（独立した参照検査）**: 旧版取り込みは旧版パーサの結果を信頼せず、`verifySnapshot` を適用する。保存・取り込み・復元が同じ参照規則を共有する。
+- **INV-H07（派生行を作らない復元）**: 復元は既存行を書き換えない。8MiB ちょうどの行が復元後に出力不能にならない。復元で追加する行は復元イベントのみで、総量を同一トランザクションで検査。
+- **INV-H08（互換 ID）**: 既存の長い ID（旧版由来）は記録の存在を条件に編集可。新規 ID は 256 バイト以下のまま。互換扱いはレコード長・総量・予算・値・参照の検査を免除しない。

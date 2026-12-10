@@ -7,6 +7,28 @@ import * as backup from '../lib/backup.mjs';
 import * as migrate from '../lib/migrate.mjs';
 import * as catalog from '../lib/catalog.mjs';
 const repos = {};
+// ---- 試験ハーネス専用: 操作 ID・セッション ID の「ラベル」を、正規の発行方式（Repo.newOpId / newSessionId）で発行した ID に対応づける。
+// 本体（lib）は S-05 により正規形式の ID だけを受け付ける。既存の試験は読みやすさのため短いラベル（'g1' など）を使っているので、ここで同じ DB（dbId）・同じラベルには
+// 同じ発行済み ID を返す（再送の試験意図を維持）。正規形式の ID・長すぎる ID・文字列でない値は変換せずそのまま本体へ渡す（拒否の試験を妨げない）。
+// 本体の拒否そのものを試す試験は window.proto.rawRepo（変換しない原本のメソッド）を使う。製品コードではない。
+const RAW = {}; const WRAPPED = ['createDoc', 'reviseDoc', 'approve', 'revoke', 'saveDraft', 'endDraft', 'opResult'];
+for (const m of WRAPPED) RAW[m] = store.Repo.prototype[m];
+const OPRE = /^g[1-9]\d*\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\..+$/i, SSRE = /^s[1-9]\d*\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\..+$/i;
+const LABELS = new Map();
+async function issued(repo, kind, label) {
+  const dbId = repo.ctx?.dbId ?? (await repo.state()).dbId; const k = dbId + '|' + kind + '|' + (kind === 'ss' ? (repo.ctx?.epoch ?? '') + '|' : '') + label; // 下書きセッションは世代ごとに別（復元後は新しい世代で再接続する）。操作 ID は世代をまたいで同じ（旧世代の再送試験のため）
+  if (!LABELS.has(k)) LABELS.set(k, repo.ctx?.dbId ? `${kind === 'op' ? 'g' : 's'}${repo.ctx.epoch}.${repo.ctx.dbId}.${label}` : kind === 'op' ? await repo.newOpId(label) : await repo.newSessionId(label)); // 読み込み済みの Repo は、その時点の接続の世代（ctx）で発行する（余分な往復を挟まない）
+  return LABELS.get(k);
+}
+const convertible = (v, re) => typeof v === 'string' && v.length > 0 && v.length <= 200 && !re.test(v);
+// 呼び出し元が API 呼び出し直後に入力を変更しても影響を受けないよう（DR-H02）、最初の非同期境界の前に入力を複製する（複製できない入力は本体の拒否に任せる）。
+const snap = (a) => { try { return structuredClone(a); } catch { return a; } };
+for (const m of ['createDoc', 'reviseDoc', 'approve', 'revoke']) store.Repo.prototype[m] = async function (a0) { let a = snap(a0); if (a && typeof a === 'object' && convertible(a.opId, OPRE) && !window.__rawIds) a = { ...a, opId: await issued(this, 'op', a.opId) }; return RAW[m].call(this, a); };
+store.Repo.prototype.saveDraft = async function (a0) { let a = snap(a0); if (a && typeof a === 'object' && convertible(a.sessionId, SSRE) && !window.__rawIds) a = { ...a, sessionId: await issued(this, 'ss', a.sessionId) }; return RAW.saveDraft.call(this, a); };
+store.Repo.prototype.endDraft = async function (s) { if (convertible(s, SSRE) && !window.__rawIds) s = await issued(this, 'ss', s); return RAW.endDraft.call(this, s); };
+store.Repo.prototype.opResult = async function (o) { if (convertible(o, OPRE) && !window.__rawIds) o = await issued(this, 'op', o); return RAW.opResult.call(this, o); };
+/** ラベルに対応する発行済み ID（なければ今の世代で発行）。別 DB・復元後の DB へ「旧 ID をそのまま」送る試験に使う */
+const oid = (repo, label) => issued(repo, 'op', label), sid = (repo, label) => issued(repo, 'ss', label);
 const h = {
   /** 合成データの Repo を作る（project p1 / agent a1 / task t1）。 */
   async mk(name, { seed = true, clock } = {}) {
@@ -24,6 +46,6 @@ const h = {
 };
 // 旧版の実パーサ（run.mjs が一時変換して配信。メモリ上の検証専用）。無ければ null
 const legacy = await import('/__legacy/lib/backup.js').catch(() => null);
-window.proto = { store, canon, backup, migrate, catalog, legacy, h, ready: true };
+window.proto = { store, canon, backup, migrate, catalog, legacy, h, oid, sid, RAW, ready: true };
 </script>
 <body>prototype harness

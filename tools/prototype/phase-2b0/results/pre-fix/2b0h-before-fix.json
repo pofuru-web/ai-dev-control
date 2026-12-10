@@ -1,0 +1,69 @@
+{
+  "root": "base-2b0g",
+  "generatedAt": "2026-12-10T00:02:53.375Z",
+  "note": "2B-0GR の原反証コード・測定 JSON は取得できないため、指示書 §6 の記述に基づく独自の再現（原反証の完全な再実行ではない）",
+  "results": {
+    "HR01_name_claim_primitive": {
+      "plainSaved": "ok",
+      "isolatedClaimAfterPlain": "claim_succeeded",
+      "keepVisibleByLogicalName": false,
+      "after": "open_failed:AbortError"
+    },
+    "HR01_name_claim_race_30": {
+      "bothSucceeded": 0,
+      "savedButInvisible": 0,
+      "runs": 30
+    },
+    "HR02a_op_in_fresh_restore_no_record": {
+      "fresh": "ok",
+      "resendOpFromSource": "EXECUTED_AS_NEW"
+    },
+    "HR02b_cross_db_same_epoch": {
+      "sameEpoch": true,
+      "otherDbOpId": "ACCEPTED"
+    },
+    "HR03_ended_session_resurrection": {
+      "endedLateSave": "session_ended",
+      "restorePre": "ok",
+      "saveWithEndedSessionAfterReconnect": "RESURRECTED(saved)"
+    },
+    "HR04a_injected_parser_bad_ref": {
+      "importResult": "imported",
+      "verifyProblems": [
+        "task_project_missing"
+      ]
+    },
+    "HR04b_numeric_session_id": {
+      "saveNumericSession": "ok",
+      "exportThenFreshRestore": "integrity"
+    },
+    "HR05_8MiB_opresult_retired": {
+      "forgedFreshRestore": "ok",
+      "restoreOther": "ok",
+      "exportAfterRestore": "record_too_large"
+    },
+    "HR06_values_and_header": {
+      "arrayExtraProp": "ok",
+      "arrayExtraAfterRoundTrip": "[1]",
+      "loneSurrogate": "ok",
+      "stringEpochHeader": "ok"
+    },
+    "HR07_long_id_edit": {
+      "newLongId": "id_too_long",
+      "editImportedLongId": "id_too_long",
+      "idBytes": 300
+    },
+    "HR08_low_level_exports": {
+      "exportsStoreBackup": [
+        "function/undefined",
+        "function/undefined"
+      ],
+      "deleteLivePlainDb": "deleted",
+      "liveDbStillExists": false
+    },
+    "HR09_utf8_count_allocation": {
+      "reproducible": false,
+      "note": "処理予算の検査前のメモリ確保は挙動では観測できない（静的確認: Blob 作成・TextEncoder.encode の使用箇所を計数関数へ置換）。再現済みとは報告しない"
+    }
+  }
+}

@@ -5,11 +5,12 @@
 //  - 復元は単一 readwrite トランザクションで「epoch・writable・リースのトークン・復元フラグ・確認時の changeSeq/draftSeq」を再検査してから置換する。
 //    確認後に他タブが保存していたら abort（古い状態を黙って上書きしない）。
 //  - 環境固有（meta の lease/restore/migration、legacyArchive）は可搬形式に含めず、復元でも保持する。
-import { req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance, MAX_RECORD_LINE_BYTES, freezeInput, valueProblem, PORTABLE_STORES, portableBytes, totalLimit } from './store.mjs';
+import { req, run, verifySnapshot, INITIAL_STATE, isSeq, canAdvance, advance, MAX_RECORD_LINE_BYTES, freezeInput, valueProblem, isPosInt, recordLineBytes, PORTABLE_STORES, portableBytes, totalLimit } from './store.mjs';
 import { createIsolated, reclaimOwned } from './isolated.mjs';
 import * as catalog from './catalog.mjs';
 import { parseStrictJson } from './strict-json.mjs';
 import { sha256Hex } from './canonical.mjs';
+import { utf8Bytes } from './utf8.mjs';
 
 export const PORTABLE = PORTABLE_STORES; // 容量計算（store.mjs）と同じ一覧。食い違うと「保存できたのに復元できない」が起きる
 const KP = { counters: 'key', revisions: ['docId', 'revNo'], opResults: 'opId' };
@@ -19,7 +20,7 @@ export const LIMITS = { maxBytes: 512 * 1024 * 1024, maxLine: MAX_RECORD_LINE_BY
  *  ピークの目安 = 係数 × 入力の UTF-8 バイト数。export: 読み出したレコード＋NDJSON 行配列＋結合文字列で約 3 倍。
  *  import/復元: バイト列＋復号文字列＋行配列＋解析済みオブジェクト＋IDB 書き込み時の複製で約 6 倍。係数は ASCII（最悪ケース）で測る。 */
 export const MEMORY_FACTORS = { export: 3, import: 6 };
-const utf8Len = (s) => new TextEncoder().encode(s).length;
+const utf8Len = utf8Bytes; // 中間バッファを作らない計数（HR-09）
 /** 復元入口の既定のメモリ予算（UTF-8 バイト）。呼び出し側が budgetBytes を明示しない限りこの値が適用される（「未指定＝無制限」の入口を作らない）。
  *  無制限にしたい場合（計測など）は Infinity を明示すること。 */
 export const DEFAULT_BUDGET_BYTES = 128 * 1024 * 1024;
@@ -109,7 +110,7 @@ export async function validateBackup(text, limits = LIMITS, opts = {}) {
   if (budgetBytes === undefined) budgetBytes = DEFAULT_BUDGET_BYTES; else if (!validBudget(budgetBytes, ceilingOf(opts))) return fail('invalid_budget'); // 未指定は安全な既定値（R-04）
   // F5: UTF-16 の長さ（文字数）は UTF-8 バイト数の下限。Blob を作る前に、確実に超過する入力を安価に拒否する
   if (text.length > limits.maxBytes) return fail('too_large'); if (text.length * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget');
-  const sizeBytes = new Blob([text]).size;
+  const sizeBytes = utf8Len(text); // Blob を作らず数える（HR-09）
   if (sizeBytes > limits.maxBytes) return fail('too_large');
   if (sizeBytes * MEMORY_FACTORS.import > budgetBytes) return fail('over_budget'); // UTF-8 バイト数。不正 UTF-8 の検出は、ファイルを読む境界の TextDecoder(fatal) で行う（U+FFFD は正当な利用者文字として許す）
   if (!text.endsWith('\n')) return fail('truncated_or_no_final_lf');
@@ -125,17 +126,24 @@ export async function validateBackup(text, limits = LIMITS, opts = {}) {
     for (let i = 1; i < raw.length - 1; i++) { recs.push(parseStrictJson(raw[i])); if (i % 500 === 0) { await new Promise((r) => setTimeout(r)); if (signal?.aborted) return fail('cancelled'); } } // 区切りごとに取消を確認
   } catch (e) { return fail('bad_json', e.message); }
   if (signal?.aborted) return fail('cancelled');
+  const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x); // null・配列・数値の行は例外にせず拒否する
+  if (!isObj(header)) return fail('bad_header'); if (!isObj(footer)) return fail('no_complete_footer');
   if (header.type !== 'header' || header.format !== 'adc-backup') return fail('bad_header');
   if (header.formatVersion !== 3 || header.schemaVersion !== 3 || header.hashVersion !== 1) return fail('unknown_version');
   if (JSON.stringify(header.stores) !== JSON.stringify(PORTABLE)) return fail('unknown_or_missing_store');
   if (!Number.isSafeInteger(header.changeSeq) || header.changeSeq < 0 || !Number.isSafeInteger(header.draftSeq) || header.draftSeq < 0) return fail('bad_seq');
+  // 世代 epoch は任意項目（旧ファイルには無い）。ある場合は 1 以上の安全整数でなければならない（文字列・負数・小数・範囲外を黙って無視しない。S-07）
+  if ('epoch' in header && !isPosInt(header.epoch)) return fail('invalid_epoch');
   if (footer.type !== 'footer' || footer.complete !== true) return fail('no_complete_footer');
   const bodyLen = raw.slice(0, -1).reduce((n, l) => n + l.length + 1, 0);
   if ((await sha256Hex(text.slice(0, bodyLen))) !== footer.sha256) return fail('digest_mismatch');
   const counts = Object.fromEntries(PORTABLE.map((s) => [s, 0])); const data = Object.fromEntries(PORTABLE.map((s) => [s, []])); const seen = new Set();
+  let canonTotal = 0; // 保存後に再直列化した行の合計（1e9 のような別表記は保存後に長くなる。ファイル上の長さではなく保存形で契約を判定する）
   for (const r of recs) {
+    if (!isObj(r)) return fail('bad_record');
     if (r.type !== 'rec' || !PORTABLE.includes(r.store) || typeof r.value !== 'object' || r.value === null) return fail('bad_record');
     { const vp = valueProblem(r.value); if (vp) return fail('unsupported_value', vp); } // 保存値の契約を復元入口でも適用する（1e999→Infinity、-0、丸められる整数は、次の出力で別の値になる。FR-H03）
+    { const lb = recordLineBytes(r.store, r.value); if (lb > limits.maxLine) return fail('line_too_large'); canonTotal += lb + 1; if (canonTotal > totalLimit()) return fail('total_too_large'); }
     const k = r.store + '|' + keyOf(r.store, r.value); if (seen.has(k)) return fail('duplicate_primary_key', k); seen.add(k);
     counts[r.store]++; data[r.store].push(r.value);
   }
@@ -144,7 +152,7 @@ export async function validateBackup(text, limits = LIMITS, opts = {}) {
   if (problems.length) return fail('integrity', problems);
   // 行の連番がヘッダの高水位を超えるファイルは自己矛盾（復元後の採番を壊す）。
   if (Math.max(...['events', 'revisions', 'approvals', 'links', 'opResults'].map((x) => maxBy(data[x], 'createdSeq'))) > header.changeSeq || maxBy(data.drafts, 'updatedSeq') > header.draftSeq) return fail('seq_beyond_header');
-  const res = deepFreeze({ ok: true, header, data }); SEALED.set(res, { sizeBytes, digest: await contentDigest(data), measure: opts[MEASURE] === true, total: raw.slice(1, -1).reduce((n, l) => n + utf8Len(l) + 1, 0) });
+  const res = deepFreeze({ ok: true, header, data }); SEALED.set(res, { sizeBytes, digest: await contentDigest(data), measure: opts[MEASURE] === true, total: canonTotal });
   return res;
 }
 
@@ -220,21 +228,23 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     if (st.epoch !== confirmed.epoch || st.changeSeq !== confirmed.changeSeq || st.draftSeq !== confirmed.draftSeq) return abort('changed_since_confirmation');
     const plan = planSeqs(parsed, st); if (!plan) return abort('sequence_exhausted'); // 加算が安全整数を超える復元はコミットしない
     if (signal?.aborted) return abort('cancelled');
-    // 履歴の保持（FR-H02）: 現在の DB の操作結果は、バックアップに無くても履歴として残す（無断で切り捨てない）。旧世代の記録になるので再送・再実行は拒否される。
-    // これにより「実行前のバックアップを戻して同じ操作 ID を送る」と新規操作として成功する抜け道が閉じる。同じ ID はバックアップ側の値を残さず現在の記録を優先する。
-    const curOps = await req(tx.objectStore('opResults').getAll());
+    // 操作結果の扱い（S-05）: 復元は新しい世代を確立し、操作 ID は DB 固有 ID と世代を含むので、復元前に発行された ID は記録の有無に関わらず拒否される。
+    // 以前の方式（現在の記録に retired 印を付けて保持）は、復元が既存の行を書き換えて行を増やし、8MiB ちょうどの結果で出力不能になる（HR-05）。
+    // 復元は「バックアップの内容への置換」であり、既存の行を変更して残す処理は持たない（派生行を作らない）。
+    // 終了済み下書き（S-06）は、現在の記録を失わない。バックアップ側に同じ ID の下書き本体があるものは、世代拘束（セッション ID の世代）で書き込みを拒否する。
+    const curEnded = await req(tx.objectStore('endedDrafts').getAll());
     const curCtr = await req(tx.objectStore('counters').getAll()); // 採番は高水位統合: max(現在値, ファイル値, 最大 docNo+1)（巻き戻して番号を再利用しない）
     for (const s of PORTABLE) { const o = tx.objectStore(s); await req(o.clear()); for (const v of parsed.data[s]) await req(o.put(v)); if (signal?.aborted) return abort('cancelled'); }
     if (!syncHook(hooks.afterPuts, abort)) return undefined; if (signal?.aborted) return abort('cancelled');
     const merged = new Map(parsed.data.counters.map((c) => [c.key, c.value]));
     for (const c of curCtr) merged.set(c.key, Math.max(merged.get(c.key) ?? 0, c.value));
     for (const d of parsed.data.documents) { const k = 'docSeq:' + d.projectId; const nv = Math.max(merged.get(k) ?? 0, d.docNo + 1); if (!isSeq(nv)) return abort('sequence_exhausted'); merged.set(k, nv); }
-    for (const [key, value] of merged) await req(tx.objectStore('counters').put({ key, value }));
-    { const inBackup = new Map(parsed.data.opResults.map((x) => [x.opId, JSON.stringify(x)])); for (const o of curOps) await req(tx.objectStore('opResults').put(inBackup.get(o.opId) === JSON.stringify(o) ? o : { ...o, retired: true })); } // 履歴の印: 対象が復元で無くなっても整合性検査の対象外
+    { const fileRows = new Map(parsed.data.counters.map((c) => [c.key, c])); for (const [key, value] of merged) { const row = fileRows.get(key); if (!row || row.value !== value) await req(tx.objectStore('counters').put({ ...(row ?? {}), key, value })); } } // 値が変わるものだけ書く（ファイルの行を書き換えて増やさない・余分な項目を落とさない）
+    { const dr = new Set(parsed.data.drafts.map((d) => d.id)); for (const e of curEnded) if (!dr.has(e.id)) await req(tx.objectStore('endedDrafts').put(e)); } // 終了記録の保全（復活の禁止）。
     st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq;
     // 新しい実行世代: 現在より、またバックアップ内の記録より後（FR-H02）
     st.epoch = advance(Math.max(st.epoch, isSeq(parsed.header.epoch) ? parsed.header.epoch : 0, ...parsed.data.opResults.map((r) => (isSeq(r.epoch) ? r.epoch : 0)))); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
-    await req(m.put(st)); await req(tx.objectStore('events').put({ id: 'evrestore/' + st.epoch + '/' + st.changeSeq, createdSeq: st.changeSeq, kind: 'restore', entityId: null })); /* 復元ファイル内の同種の行を上書きしないよう、epoch と changeSeq の組で一意にする */
+    await req(m.put(st)); { let eid = 'evrestore/' + st.epoch + '/' + st.changeSeq; while (await req(tx.objectStore('events').get(eid))) eid += '+'; /* ファイルが同じ ID の行を持っていても上書きしない */ await req(tx.objectStore('events').put({ id: eid, createdSeq: st.changeSeq, kind: 'restore', entityId: null })); } /* 復元ファイル内の同種の行を上書きしないよう、epoch と changeSeq の組で一意にする */
     // 復元イベントを加えた後の総量も契約内であること。超えるなら全体を巻き戻す（復元は一切反映されない。履歴の自動削除はしない）
     if ((await portableBytes(tx)) > totalLimit()) return abort('capacity_exceeded');
     await req(tx.objectStore('ghSnapshots').clear()); // 古い GitHub キャッシュは復元後の状態と一致しないため無効化する（成功時のみ。失敗・取消はトランザクションごと破棄）

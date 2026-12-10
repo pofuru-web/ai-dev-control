@@ -405,7 +405,7 @@ export function register({ test, assert, eq }) {
       if (o.bytes > o.chars) eq(o.charLimit, 'line_too_large', label + ': a limit equal to the character count must still reject the longer-in-bytes line');
     }
     eq(r.codex.code, 'line_too_large', 'maxLine=3000 rejects the 6KB row whose character count is below 3000: ' + JSON.stringify(r.codex));
-    eq([r.lone, r.rawBad], ['integrity', 'invalid_utf8'], 'lone surrogate (semantic, digest recomputed) and raw invalid UTF-8 (byte entry) are rejected');
+    eq([r.lone, r.rawBad], ['unsupported_value', 'invalid_utf8'], 'lone surrogate (semantic, digest recomputed) and raw invalid UTF-8 (byte entry) are rejected'); // 2B-0H: 孤立サロゲートは意味検査（integrity）より前の値契約（S-08・HR-06）で拒否される。拒否は維持（コードのみ変更）
   });
 
   test('DM01b', [10], '2B-0D CR-M01: 日本語・絵文字の本文でも、V8 ヒープ 128MiB で予算直下の復元（バイト列入口）が完了する。メモリ係数は ASCII 最悪ケースで定めた値（ブラウザ全体のピークは測定不能）', async (env) => {

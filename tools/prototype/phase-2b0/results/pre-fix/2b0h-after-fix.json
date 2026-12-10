@@ -1,0 +1,69 @@
+{
+  "root": "ai-dev-control",
+  "generatedAt": "2026-12-10T00:02:56.191Z",
+  "note": "2B-0GR の原反証コード・測定 JSON は取得できないため、指示書 §6 の記述に基づく独自の再現（原反証の完全な再実行ではない）",
+  "results": {
+    "HR01_name_claim_primitive": {
+      "plainSaved": "ok",
+      "isolatedClaimAfterPlain": "target_exists",
+      "keepVisibleByLogicalName": true,
+      "after": [
+        "keep"
+      ]
+    },
+    "HR01_name_claim_race_30": {
+      "bothSucceeded": 0,
+      "savedButInvisible": 0,
+      "runs": 30
+    },
+    "HR02a_op_in_fresh_restore_no_record": {
+      "fresh": "ok",
+      "resendOpFromSource": "foreign_operation"
+    },
+    "HR02b_cross_db_same_epoch": {
+      "sameEpoch": true,
+      "otherDbOpId": "foreign_operation"
+    },
+    "HR03_ended_session_resurrection": {
+      "endedLateSave": "session_ended",
+      "restorePre": "ok",
+      "saveWithEndedSessionAfterReconnect": "stale_session"
+    },
+    "HR04a_injected_parser_bad_ref": {
+      "importResult": "integrity",
+      "verifyProblems": []
+    },
+    "HR04b_numeric_session_id": {
+      "saveNumericSession": "bad_input",
+      "exportThenFreshRestore": "ok"
+    },
+    "HR05_8MiB_opresult_retired": {
+      "forgedFreshRestore": "ok",
+      "restoreOther": "ok",
+      "exportAfterRestore": "ok"
+    },
+    "HR06_values_and_header": {
+      "arrayExtraProp": "bad_input",
+      "arrayExtraAfterRoundTrip": null,
+      "loneSurrogate": "bad_input",
+      "stringEpochHeader": "invalid_epoch"
+    },
+    "HR07_long_id_edit": {
+      "newLongId": "id_too_long",
+      "editImportedLongId": "ok",
+      "idBytes": 300
+    },
+    "HR08_low_level_exports": {
+      "exportsStoreBackup": [
+        "undefined/undefined",
+        "undefined/undefined"
+      ],
+      "deleteLivePlainDb": null,
+      "liveDbStillExists": true
+    },
+    "HR09_utf8_count_allocation": {
+      "reproducible": false,
+      "note": "処理予算の検査前のメモリ確保は挙動では観測できない（静的確認: Blob 作成・TextEncoder.encode の使用箇所を計数関数へ置換）。再現済みとは報告しない"
+    }
+  }
+}

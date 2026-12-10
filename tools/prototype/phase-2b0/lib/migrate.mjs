@@ -5,16 +5,17 @@
 //    書き出し時刻を記録し、再取り込み時は前回との差分を示して止まる（黙って上書き・統合しない）。
 //  - 取り込みは 1 トランザクション。コミット前の中断は痕跡を残さない。同じ ID（SHA-256）の再取り込みは何もしない（冪等）。
 //  - 移行済み DB に別スナップショットが来たら停止して差分を返す（三者比較による再移行は別機能）。
-import { req, run, guard, advance, PORTABLE_STORES, portableBytes, writeLimit, recordTooLarge, valueProblem } from './store.mjs';
+import { req, run, guard, advance, PORTABLE_STORES, portableBytes, writeLimit, recordTooLarge, valueProblem, verifySnapshot } from './store.mjs';
 import { parseStrictJson } from './strict-json.mjs';
 import { sha256Hex } from './canonical.mjs';
+import { utf8Bytes } from './utf8.mjs';
 
 /** 旧版ファイルの取り込み・互換ファイル出力の処理予算（バックアップと同じ 128MiB が既定かつ上限。厳しくはできるが緩められない）。
  *  メモリの見積りはバックアップの復元と同じ係数（入力の約 6 倍）で判定する。係数は backup.mjs の MEMORY_FACTORS.import と同値（循環参照を避けて複製）。 */
 export const MAX_LEGACY_BYTES = 128 * 1024 * 1024;
 const IMPORT_FACTOR = 6;
 const budgetOk = (b) => Number.isSafeInteger(b) && b > 0 && b <= MAX_LEGACY_BYTES;
-const utf8Len = (t) => new TextEncoder().encode(t).length;
+const utf8Len = utf8Bytes;
 
 const KINDS = ['projects', 'agents', 'tasks', 'workSessions'];
 /** v0.1 が受理するエンティティの許可項目（src/types の定義）。R-b の互換ファイルはこの項目だけを出力する（新側の追加項目を漏らさない）。 */
@@ -52,9 +53,16 @@ const isEmptyDiff = (d) => Object.values(d).every((x) => !x.added.length && !x.r
 
 /** hooks.failAt: 'before_put' | 'after_puts'（テスト用の障害注入。例外で abort する） */
 export async function importV01(repo, text, { hooks = {}, legacy = null, budgetBytes = MAX_LEGACY_BYTES } = {}) {
-  const p = await parseV01(text, { legacy, budgetBytes }); if (!p.ok) return p;
+  const p0 = await parseV01(text, { legacy, budgetBytes }); if (!p0.ok) return p0;
+  // 旧版パーサの出力は信頼しない（注入できる・getter や Proxy で検査後に変わり得る）: 検査の前に複製して固定し、以後は複製だけを検査・書き込みする
+  let p; try { p = { ...p0, data: structuredClone(p0.data) }; } catch { return { ok: false, code: 'unsupported_value' }; }
+  if (!p.data || typeof p.data !== 'object' || KINDS.some((k) => !Array.isArray(p.data[k]))) return { ok: false, code: 'integrity', detail: ['legacy_data_shape'] };
   // 取り込み後のデータが新しい容量契約（レコード上限・総量上限）を満たさなければ、書き込み前に拒否する（R-08）。部分取り込みは残さない。
-  for (const k of KINDS) for (const e of p.data[k]) { if (recordTooLarge(k, e)) return { ok: false, code: 'record_too_large' }; if (valueProblem(e)) return { ok: false, code: 'unsupported_value' }; }
+  for (const k of KINDS) for (const e of p.data[k]) { if (e === null || typeof e !== 'object') return { ok: false, code: 'unsupported_value' }; if (valueProblem(e)) return { ok: false, code: 'unsupported_value' }; if (recordTooLarge(k, e)) return { ok: false, code: 'record_too_large' }; }
+  // 参照・主キーの独立検査（HR-04）: 旧版パーサの検証結果を信頼しない（パーサは注入でき、差し替えや不具合で不正な参照が通り得る）。
+  // 新保存基盤自身の検査（verifySnapshot。復元・通常保存と同じ規則）を、取り込み後に成立する状態へ適用する。旧版由来の長い ID は互換のため許可する（S-04）。
+  { const snap = Object.fromEntries([...PORTABLE_STORES, 'ghSnapshots'].map((s) => [s, []])); for (const k of KINDS) snap[k] = p.data[k];
+    const problems = await verifySnapshot(snap); if (problems.length) return { ok: false, code: 'integrity', detail: problems }; }
   return run(repo.db, [...new Set(['meta', ...KINDS, ...PORTABLE_STORES])], async (tx, abort) => {
     const m = tx.objectStore('meta'); const st = await req(m.get('state'));
     if (st.epoch !== repo.ctx.epoch) return abort('stale_epoch');

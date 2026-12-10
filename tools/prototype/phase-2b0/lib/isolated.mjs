@@ -7,17 +7,21 @@
 //  - 物理削除（deleteDatabase）は別 DB の状態更新と原子的ではない。そのため先に lifecycle='reclaiming' を書き込む（論理的な隔離）。
 //    以後は、物理削除が blocked でも、公開処理（verifying→ready）は失敗し、一般書き込みも拒否される。順序を入れ替えてはならない。
 //  - 所有者が途中で終了した領域は reclaimStale が、期限（createdAt からの経過）を過ぎたものだけ回収する。公開済みは回収しない。
-import { openPhysical, deleteDb, req, run, isInternalName } from './store.mjs';
+import { req, run, isInternalName } from './store.mjs';
+import { openPhysical, deleteDb } from './physical.mjs';
 import * as catalog from './catalog.mjs';
 
 /** 隔離領域を新規作成する。この呼び出しが作成者（upgradeneeded を受けた 1 者）のときだけ token を返す。既存名は触れずに拒否する。 */
 export async function createIsolated(name) {
   // 論理名と同名の通常 DB が既にあれば触れず拒否する（名前の横取りを防ぐ）。物理名は世代ごとに一意で、再利用しない（DR-H01）。
+  if (!catalog.validLogical(name)) return { ok: false, code: 'invalid_name' }; // 文字列でない・空・カタログ自身／予約接頭辞（adc-）の名前は使えない
   if (isInternalName(name)) return { ok: false, code: 'internal_name' }; // 論理名として内部名前空間は使えない（FR-H01）
-  if ((await indexedDB.databases()).some((d) => d.name === name)) return { ok: false, code: 'target_exists' };
+  // 名前確保が先（HR-01）: 通常 open も同じ原子的な確保を通すので、どちらかの確保が必ず先に成立する。確保の後に、確保前から存在した通常 DB（確保の無い既存 DB）を確認する。
   const token = crypto.randomUUID(); const physical = catalog.newPhysical(name); let created = false; let db;
   const c = await catalog.claim(name, physical, token); if (!c.ok) return { ok: false, code: c.code };
-  try { db = await openPhysical(physical, { creatorToken: token, onCreated: () => { created = true; } }); } catch (e) { await catalog.release(name, physical); return { ok: false, code: created ? 'open_failed_after_create' : 'open_failed', detail: e.message, token: created ? token : null }; }
+  let exists; try { exists = (await indexedDB.databases()).some((d) => d.name === name); } catch (e) { await catalog.unclaim(name, physical); return { ok: false, code: 'open_failed', detail: e.message }; }
+  if (exists) { await catalog.unclaim(name, physical); return { ok: false, code: 'target_exists' }; } // 確保しただけで何も作っていない: 取り下げる（退役の印・garbage は残さない）
+  try { db = await openPhysical(physical, { creatorToken: token, onCreated: () => { created = true; } }); } catch (e) { if (created) await catalog.release(name, physical); else await catalog.unclaim(name, physical); /* 何も作っていなければ取り下げ（退役の印を残さない） */ return { ok: false, code: created ? 'open_failed_after_create' : 'open_failed', detail: e.message, token: created ? token : null }; }
   // 作成の遅れた所有者の対応が、回復処理（released_orphan）で既に外されていないか確認する。外されていたら自分が作った DB は使わない（論理名は退役済みで、到達できない）。
   if ((await catalog.physicalOf(name)) !== physical) { db.close(); await deleteDb(physical); return { ok: false, code: 'claim_released' }; }
   return { ok: true, db, token, physical };
@@ -58,7 +62,7 @@ async function reclaim(name, authorize, expectPhysical, authorizeEntry) {
   let db; const opening = openPhysical(physical, { create: false }); let late = false;
   try { db = await Promise.race([opening, new Promise((_, rej) => setTimeout(() => { late = true; rej(new Error('open_pending')); }, OPEN_WAIT_MS))]); }
   catch (e) { if (late) { opening.then((d) => d.close(), () => {}); return { ok: false, status: 'blocked', code: 'deletion_blocked' }; }
-    if (e?.name !== 'AbortError') return { ok: false, status: 'error', code: 'open_failed' };
+    if (e?.name !== 'AbortError' && e?.name !== 'PhysicalNotReserved') return { ok: false, status: 'error', code: 'open_failed' }; // 確保の無い物理名（作成されなかった名前）は存在しないのと同じ扱い
     // 対応表だけが残り物理 DB が無い（claim の後・作成の前に所有者が終了した、または DB が外から消えた）。R-06:
     // 所有者（またはリース期限切れ）と確認できれば、対応だけを外して後継作成を可能にする。物理 DB が無いので、データは何も失われない。
     if (ent?.physical === physical && authorizeEntry && !authorizeEntry(ent)) { await catalog.release(name, physical); const d = await deleteDb(physical); if (d.status === 'deleted') await catalog.settle(physical); return { ok: true, status: 'released_orphan', code: null, physical }; }

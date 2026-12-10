@@ -64,7 +64,7 @@ export function register({ test, assert, eq }) {
       const ap = { docId: c.value.docId, revNo: 2, opId: 'frz3' }; const pr3 = repo.approve(ap); ap.revNo = 1; ap.docId = 'doc_x'; const apr = await pr3; o.approve = apr.ok;
       const ent = { id: 'pz', name: 'P0' }; const pr4 = repo.putEntity('projects', ent); ent.name = 'P-CHANGED'; ent.id = 'other'; o.entity = (await pr4).ok;
       const dr = { sessionId: 'sx', docId: c.value.docId, baseRevNo: 2, title: 'D0', body: 'DB0' }; const pr5 = repo.saveDraft(dr); dr.title = 'DX'; dr.baseRevNo = 99; o.draft = (await pr5).ok;
-      const s2 = await window.__snapAll(db); o.saved2 = [s2.revisions.find((x) => x.docId === c.value.docId && x.revNo === 2)?.title, s2.projects.find((x) => x.id === 'pz')?.name, s2.drafts.find((x) => x.id === 'sx')?.title, s2.approvals.some((x) => x.revNo === 2 && x.docId === c.value.docId)];
+      const s2 = await window.__snapAll(db); o.saved2 = [s2.revisions.find((x) => x.docId === c.value.docId && x.revNo === 2)?.title, s2.projects.find((x) => x.id === 'pz')?.name, s2.drafts.find((x) => x.id.endsWith('.sx'))?.title, s2.approvals.some((x) => x.revNo === 2 && x.docId === c.value.docId)];
       o.problems = (await repo.verifyAll()).map((x) => x.code); const ex = await backup.exportBackup(repo.db); const f = await backup.restoreIntoFresh(base + '_f', ex.text); o.fresh = f.ok; o.freshProblems = f.ok ? (await (await window.__openRepo(base + '_f')).verifyAll()).length : null;
       // バイト列の入力: 呼び出し直後に書き換えても、検証した内容と保存内容が一致する（または拒否される）
       const bytes = new TextEncoder().encode(ex.text); const before = bytes.slice(); const pr6 = backup.restoreIntoFresh(base + '_b', bytes); bytes.fill(0x41); const br = await pr6;

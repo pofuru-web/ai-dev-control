@@ -80,7 +80,7 @@ export function register({ test, assert, eq }) {
       const x = await h.doc(repo, 'op1'); o.first = x.ok; const post = (await backup.exportBackup(repo.db)).text; const stale = { ...repo.ctx };
       o.restorePre = (await window.__ip(repo, pre)).ok; const r2 = await window.__openRepo(db); const s = await window.__snapAll(db);
       const again = await h.doc(r2, 'op1'); o.again = again.ok ? (again.value.replayed ? 'REPLAYED' : 'EXECUTED') : again.code; o.unchanged = JSON.stringify(s) === JSON.stringify(await window.__snapAll(db));
-      o.history = (await r2.opResult('op1'))?.kind ?? null; // 2B-0H: 復元はバックアップ内容への置換（派生行を作らない。HR-05）。復元前に実行した結果は履歴に残らないが、操作 ID は DB 固有 ID・世代で拒否される
+      o.history = (await r2.opResult('op1'))?.kind ?? null; // 履歴は切り捨てない（2B-0H: 行を書き換えずに保持）
       o.verifyAfter = (await r2.verifyAll()).length; const ex1 = await backup.exportBackup(r2.db); o.reexport = ex1.ok && (await backup.validateBackup(ex1.text)).ok; // 履歴（対象の無い旧結果）を持つ状態も整合・出力・再検証できる（内部レビュー）
       o.restorePost = (await window.__ip(r2, post)).ok; const r3 = await window.__openRepo(db); const again2 = await h.doc(r3, 'op1'); o.again2 = again2.ok ? 'ok' : again2.code;
       o.restoreTwice = (await window.__ip(r3, post)).ok; const r4 = await window.__openRepo(db); o.again3 = (await h.doc(r4, 'op1')).code;
@@ -89,7 +89,7 @@ export function register({ test, assert, eq }) {
       const diff = await r4.createDoc({ projectId: 'p1', taskId: 't1', docType: 'instruction', title: 'changed', body: 'x', opId: tagged }); o.conflict = diff.code; // 同一 ID・異なる入力
       o.problems = (await r4.verifyAll()).length; void store; return o;
     }, { db });
-    eq([r.first, r.restorePre, r.again, r.unchanged, r.history], [true, true, 'stale_operation', true, null], '2B-0H(S-05・HR-05): 実行前のバックアップの復元後に同じ操作 ID は記録が無くても拒否される（復元は置換で、派生行を作らない）: ' + JSON.stringify(r)); eq([r.verifyAfter, r.reexport], [0, true], '履歴を保持した状態も整合し、再出力・再検証できる');
+    eq([r.first, r.restorePre, r.again, r.unchanged, r.history], [true, true, 'stale_operation', true, 'doc.create'], '実行前のバックアップの復元後に同じ操作 ID は拒否され、履歴は保持される（2B-0H: 行を書き換えずに保持。承認済みの履歴保全契約）: ' + JSON.stringify(r)); eq([r.verifyAfter, r.reexport], [0, true], '履歴を保持した状態も整合し、再出力・再検証できる');
     eq([r.restorePost, r.again2, r.restoreTwice, r.again3, r.oldTab], [true, 'stale_operation', true, 'stale_operation', 'stale_epoch'], '実行後の復元・復元の繰り返し・旧タブでも旧操作は拒否: ' + JSON.stringify(r));
     eq([r.taggedOk, r.sameGenReplay, r.conflict, r.problems], [true, true, 'op_conflict', 0], '現在の世代の冪等な再送と、同一 ID・異なる入力の拒否は維持される');
   });

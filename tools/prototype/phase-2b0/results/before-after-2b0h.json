@@ -1,0 +1,9 @@
+{
+  "purpose": "修正前後比較の整理（HR-01〜HR-10）。元データ: pre-fix/2b0h-before-fix.json（基点 faa25f5）、pre-fix/2b0h-after-fix.json（2B-0H 初回修正後）。今回の追加作業後の再実行は未実施（再現スクリプト compare-2b0h.mjs で再実行可能）",
+  "files": [
+    "pre-fix/2b0h-before-fix.json",
+    "pre-fix/2b0h-after-fix.json"
+  ],
+  "hr09": "挙動として再現できず（静的検討のみ）。再現できなかったことは解消の証明ではない",
+  "hr10": "Gate と証跡の対応表（gate.mjs の H_GATE）で対処"
+}

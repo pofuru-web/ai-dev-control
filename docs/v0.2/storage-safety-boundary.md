@@ -35,7 +35,8 @@ API ごとの対応は [`storage-api-invariant-matrix.md`](./storage-api-invaria
   どちらの確保が先でも、後続は `target_exists`（隔離作成）または隔離領域として開く（通常 open。公開前は書き込めない）。コミット済みデータが論理名から見えなくなる経路が無い。
 - カタログの記録が無い既存の通常 DB（旧環境で作られたもの）は、隔離作成が確保の**後に** `indexedDB.databases()` で存在を確認して拒否し、確保だけを取り下げる。
 - 退役済みの論理名は通常 open では作り直せない（`NameRetired`）。隔離作成・隔離復元は、退役済みの論理名を「後継」として確保できる（`storage-invariants.md` の記述と同じ）。内部物理名（`<論理名>~<UUID>`）は、通常 open・隔離作成の論理名には使えない。
-- 論理名は空でない文字列で、カタログ自身の名前（`adc-catalog`）や予約接頭辞 `adc-` で始まる名前は使えない（`InvalidName` / `invalid_name`。2B-0H 内部レビュー指摘）。何も作らずに失敗した open・隔離作成は、確保だけを取り下げ、退役の印を残さない。
+- 論理名は空でない文字列でなければならず、カタログ自身の物理名 `adc-catalog` は使えない（`InvalidName` / `invalid_name`。通常 open で開くとカタログ DB に `garbage` 行を書けてしまい、低水準 API の保護を迂回できるため）。**接頭辞 `adc-` 全体は禁止しない**（追加完了指示書 §5: 既存の有効な論理名・DB・バックアップへのアクセスを失わせる互換変更は未承認。内部名前空間の保護は `~<UUID>` 形の判定で行う）。製品 `src/` は IndexedDB を使っておらず、`adc-` 接頭辞の IndexedDB 名は製品に存在しない。
+- 何も作らずに失敗した通常 open は、自分が数えた open 数（`opens`）だけを取り下げる（`abandonPlain`）。他の open が同じ確保を使っている間は外さず、全員が失敗したときだけ確保を削除する（退役の印・garbage は残さない）。何も作らずに失敗した隔離作成は確保を取り下げる（退役させない）。
 - **低水準関数**（`physical.mjs` の `openPhysical`・`deleteDb`）は `store.mjs`・`backup.mjs` から再公開しない。さらに自身が検査する: `openPhysical` は物理名がカタログに「現在の対応」として
   確保されていること、`deleteDb` は物理名が **garbage（回収待ち）** に記録されていること（生きている通常 DB・公開済み隔離領域は削除できない）。
 - 同じバックアップから作った複数の隔離 DB は、それぞれ別の論理名・物理名・DB 固有 ID を持つ。
@@ -48,7 +49,7 @@ API ごとの対応は [`storage-api-invariant-matrix.md`](./storage-api-invaria
   **操作記録の有無に依らない**。再接続（新しい `Repo`）でも旧 ID は有効にならない。
 - 派生 ID（文書 `doc_…`・イベント `ev_…`・承認 `ap_…`）は操作 ID の「識別部分」から作る。識別部分が同じ操作を別の世代で再実行しようとしても主キー衝突で拒否される。
 - 同一 DB・同一世代の冪等再送は維持（`replayed:true`）。同じ ID で入力・種別が違えば `op_conflict`。過去結果の照会 `Repo.opResult` は読み取り専用。
-- 復元は「バックアップ内容への置換」であり、復元前の操作結果行を書き換えて残す処理（旧方式の `retired` 印付け）は廃止した（派生行を作らない。§6）。旧ファイルの `retired:true` 行は読み取りのみ可能。
+- **操作履歴（承認済みの履歴保全契約を維持）**: 現地復元は、復元前の操作結果行を、バックアップに同じ操作 ID が無い限り**行を書き換えずに**そのまま残す（旧方式の `retired` 印付けは廃止。HR-05）。残した行は旧世代の記録で、照会（`opResult`）はでき、再送は `stale_operation` で拒否され、再実行されない。旧世代の行は、対象が復元で無くなっていても整合性検査（`verifySnapshot`）の対象外（現在の epoch より前の世代、または旧形式の `retired:true`）。履歴を残すと総量が超える復元は、履歴を切り捨てず復元全体を拒否する（`capacity_exceeded`）。新規隔離復元は新しい DB なので、元の DB の履歴は持ち込まない（バックアップが含む行だけ。旧 ID は `foreign_operation`）。旧ファイルの `retired:true` 行は読み取りのみ可能。
 - 世代 epoch・採番の枯渇は `sequence_exhausted` で安全に停止する（S-03。変更なし）。
 
 ## 4. 下書きセッション（HR-03・S-06）
@@ -91,8 +92,8 @@ API ごとの対応は [`storage-api-invariant-matrix.md`](./storage-api-invaria
 | 形式識別 | header `format:'adc-backup'`・`formatVersion:3`・`schemaVersion:3`・`hashVersion:1`（変更なし） |
 | `epoch`（任意・加算的） | 欠落可（旧ファイル）。存在する場合は 1 以上の安全整数。文字列・負数・小数・範囲外・null は `invalid_epoch` で拒否 |
 | DB 固有 ID | **バックアップに含めない・持ち込まない**。復元（隔離）は新しい `dbId` を発行。現地復元は復元先の `dbId` を維持 |
-| 復元後の世代 | 現地: `max(現在 epoch, header.epoch, 行の epoch の最大) + 1`。隔離: `max(header.epoch ?? 1, 行の epoch の最大) + 1` |
-| 操作履歴 | opResults は他の行と同様にバックアップの内容へ置換される。各行の `epoch` は 1 以上の安全整数でなければならない（`seq_invalid`）。旧ファイルの `retired:true` は読み取り可（整合性検査の対象外） |
+| 復元後の世代 | 現地: `max(現在 epoch, header.epoch, バックアップ行・保全行の epoch の最大) + 1`。隔離: `max(header.epoch ?? 1, 行の epoch の最大) + 1` |
+| 操作履歴 | 現地復元: バックアップ内の行に置換したうえで、復元前の行のうち同じ操作 ID がバックアップに無いものを無変更で保全する（履歴の保全）。隔離復元: バックアップ内の行のみ。各行の `epoch` は 1 以上の安全整数（`seq_invalid`。旧形式の `retired:true` 行は免除）。 |
 | digest の対象 | header から最終レコード行までの文字列（footer を除く）の SHA-256。不一致は `digest_mismatch` |
 | 非対応の拒否理由 | 未知のバージョン・未知のストア・件数不一致・不正値（`unsupported_value`）・参照不整合（`integrity`）・予算超過・総量超過 |
 | 旧試作との互換 | 2B-0D〜2B-0G が出力したファイルは読み取れる（`epoch` 欠落・`retired` 付き行を含む）。2B-0H 以降のファイルを過去の未採用試作が完全に読めることは要求しない |
@@ -110,3 +111,16 @@ API ごとの対応は [`storage-api-invariant-matrix.md`](./storage-api-invaria
 - 容量計測は全件走査（O(総量)）。性能は本実装前の設計課題。測定専用機能（`testOnly`・`measurement`）の製品ビルドからの除外も同様。
 - 操作 ID の識別部分は呼び出し側が決められる（既定は UUID）。識別部分の一意性は呼び出し側の責務で、再利用は主キー衝突で拒否されるが、製品側の発行方式は未決。
 - 処理予算は実メモリの保証ではない。Firefox・WebKit・実機・電源断・実ディスク枯渇は未検証。
+
+## ID の種類と長さ規則（追加完了指示書 §6）
+
+| 種類 | 規則 |
+|---|---|
+| 新規生成 ID（通常保存で作る projects・agents・tasks・workSessions・templates・操作 ID・セッション ID） | 256 バイト以下（`id_too_long`）。維持。 |
+| 旧版由来の互換 ID（旧版パーサ経由で取り込んだ projects・agents・tasks・workSessions の主キー） | 長さを制限せず保持（S-04）。既存レコードの編集・参照・削除は可能。新規作成は不可。レコード 8MiB・総量 16MiB の契約内。 |
+| 既存 ID の参照（`projectId` 等） | 参照先が存在すればよい（長さは参照先の規則）。 |
+| バックアップから復元する互換 ID | 旧版由来の種類（上記）は長さを制限しない。それ以外の主キーは次の行。 |
+| 内部生成 ID（documents・approvals・events・links・drafts・endedDrafts・opResults） | **復元でも 512 バイト以下**（`id_too_long`／検証 `integrity`）。内部生成の最大は操作 ID 256 バイトから派生する約 300 バイトなので、正規の出力は必ず通る。通常保存で拒否される長い新規 ID を、バックアップ経由で作れない。 |
+| 派生レコードに含まれる ID（links・events・opResults・approvals の行） | 行長を書き込み前に検査（`osz`。超過は `record_too_large` で全体を破棄）。長い互換 ID が派生行で倍増しても出力不能な行を作らない。 |
+
+この規則は新たな互換制限ではない（正規の出力にこの長さを超える内部生成 ID は存在しない）。旧版由来 ID の長さは引き続き制限しない。

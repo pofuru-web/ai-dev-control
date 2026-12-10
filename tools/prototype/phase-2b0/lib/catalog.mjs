@@ -6,8 +6,8 @@
 //  - 物理削除が済んでいない旧物理名は garbage に残し、sweep で再試行する。blocked を削除成功と扱わない。
 const CAT = 'adc-catalog';
 let conn = null;
-/** 論理名として使える名前: 空でない文字列で、カタログ自身の名前（adc-catalog）や予約接頭辞 `adc-` を使わない（2B-0H レビュー: カタログ DB を通常 DB として開けてしまう経路の遮断）。 */
-export const validLogical = (n) => typeof n === 'string' && n.length > 0 && !n.startsWith('adc-');
+/** 論理名として使える名前: 空でない文字列で、カタログ自身の物理名（adc-catalog 1 つだけ。接頭辞全体は禁止しない＝既存の有効な名前を失わせない）を使わない（2B-0H レビュー: カタログ DB を通常 DB として開けてしまう経路の遮断）。 */
+export const validLogical = (n) => typeof n === 'string' && n.length > 0 && n !== CAT;
 function open() {
   if (conn) return conn;
   conn = new Promise((res, rej) => {
@@ -55,8 +55,8 @@ export function claimPlain(logical) {
   return tx(['names'], 'readwrite', async (t) => {
     const s = t.objectStore('names'); const cur = await rq(s.get(logical));
     if (cur && cur.physical === null) return { ok: false, code: 'name_retired' };
-    if (cur?.physical) return { ok: true, physical: cur.physical, existing: true };
-    await rq(s.put({ logical, physical: logical, token: null, kind: 'plain', claimedAt: Date.now() })); return { ok: true, physical: logical, existing: false };
+    if (cur?.physical) { if (cur.kind === 'plain' && cur.physical === logical) await rq(s.put({ ...cur, opens: (cur.opens ?? 1) + 1 })); return { ok: true, physical: cur.physical, existing: true }; } // 通常 DB の open 数を数える（途中の失敗が他の open の確保を取り下げないため）
+    await rq(s.put({ logical, physical: logical, token: null, kind: 'plain', opens: 1, claimedAt: Date.now() })); return { ok: true, physical: logical, existing: false };
   });
 }
 /** 確保しただけで DB を作らなかった対応を、退役の印も garbage も残さず取り下げる（確保した本人が、自分の確保だけを取り下げる）。 */
@@ -69,3 +69,9 @@ export const settle = (physical) => tx(['garbage'], 'readwrite', (t) => rq(t.obj
 export const garbage = () => tx(['garbage'], 'readonly', (t) => rq(t.objectStore('garbage').getAll()));
 /** 論理名が退役済み（かつて隔離領域があり、回収で対応が外れた）か。 */
 export const isRetired = async (logical) => { const e = await entryOf(logical); return !!e && e.physical === null; };
+/** 通常 DB の open が「DB を作らずに」失敗したとき、自分が数えた open 数だけを取り下げる。他の open が同じ確保を使っている間（opens が残る間）は確保を外さない。
+ *  成功した open は取り下げない（その確保は DB の存在と対応する）。全員が失敗して 0 になったときだけ、退役の印も garbage も残さず確保を削除する。 */
+export const abandonPlain = (logical) => tx(['names'], 'readwrite', async (t) => {
+  const s = t.objectStore('names'); const cur = await rq(s.get(logical)); if (!cur || cur.kind !== 'plain' || cur.physical !== logical) return false;
+  const opens = (cur.opens ?? 1) - 1; if (opens > 0) { await rq(s.put({ ...cur, opens })); return false; } await rq(s.delete(logical)); return true;
+});

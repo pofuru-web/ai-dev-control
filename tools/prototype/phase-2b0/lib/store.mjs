@@ -6,7 +6,7 @@
 //  - トランザクション内で await してよいのは IndexedDB のリクエストだけ（crypto.subtle などを待つと自動コミットされる）。
 //    ハッシュは必ずトランザクションの外で先に計算する。
 //  - 「保存した」と言ってよいのは tx.oncomplete の後だけ。結果は opResults に opId で残し、下書きが消えた後でも確認できる（Q-05）。
-import { validLogical, claimPlain, unclaim, entryOf } from './catalog.mjs';
+import { validLogical, claimPlain, abandonPlain, entryOf } from './catalog.mjs';
 import { openPhysical } from './physical.mjs';
 import { INITIAL_STATE } from './schema.mjs';
 import { utf8Bytes } from './utf8.mjs';
@@ -76,6 +76,10 @@ export const testOnly = {
   setTotalLimit(n) { if (n === null) { limitsForTest.total = null; return true; } if (!Number.isSafeInteger(n) || n <= 0 || n > MAX_TOTAL_BYTES) return false; limitsForTest.total = n; return true; } };
 export const totalLimit = () => (limitsForTest.measure ? Number.MAX_SAFE_INTEGER : limitsForTest.total ?? MAX_TOTAL_BYTES);
 export const writeLimit = () => (limitsForTest.measure ? Number.MAX_SAFE_INTEGER : limitsForTest.total ?? MAX_TOTAL_BYTES - RESERVE_BYTES);
+/** 内部生成 ID（文書・承認・イベント・リンク・下書き・操作結果・終了記録）の復元側の上限。内部生成の最大は操作 ID 256 バイトから派生する約 300 バイトなので、余裕を見て 512 バイト。
+ *  旧版由来の互換 ID（projects・agents・tasks・workSessions・templates の主キー）はこの規則の対象外（S-04）。これにより、通常保存で拒否される新規の長い ID を、バックアップ経由で生成できない。 */
+export const MAX_DERIVED_ID_BYTES = 512;
+const DERIVED_ID_KEYS = [['documents', 'id'], ['approvals', 'id'], ['events', 'id'], ['links', 'id'], ['drafts', 'id'], ['endedDrafts', 'id'], ['opResults', 'opId']];
 export const idTooLong = (v) => typeof v === 'string' && (v.length > MAX_ID_BYTES || utf8Bytes(v) > MAX_ID_BYTES);
 /** トランザクション内でバックアップ対象の総量（レコード行の UTF-8 バイト + 改行）を数える。ストアごとに getAll するので、ピークは最大ストア 1 つ分。 */
 export async function portableBytes(tx) {
@@ -104,7 +108,7 @@ export async function openDb(name, opts = {}) {
   if (c.physical !== name) return openPhysical(c.physical, { ...opts, create: false });
   // 確保した本人が、DB を作らずに開くことに失敗したとき（容量・blocked・中止）は、確保だけを取り下げる（幻の確保を残さない）
   let created = false;
-  try { return await openPhysical(name, { ...opts, onCreated: () => { created = true; opts.onCreated?.(); } }); } catch (e) { if (!c.existing && !created) { try { await unclaim(name, name); } catch { /* 取り下げに失敗しても元の失敗を返す */ } } throw e; }
+  try { return await openPhysical(name, { ...opts, onCreated: () => { created = true; opts.onCreated?.(); } }); } catch (e) { if (!created) { try { await abandonPlain(name); } catch { /* 取り下げに失敗しても元の失敗を返す */ } } throw e; }
 }
 /** 内部物理名の形（論理名 + '~' + UUID）。内部経路（newPhysical）だけがこの形の名前を作る。 */
 export const isInternalName = (n) => typeof n === 'string' && /~[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(n);
@@ -286,7 +290,7 @@ export class Repo {
       if (!canAdvance(c.value)) return abort('sequence_exhausted'); // 文書番号も上限を超えて加算しない
       const docNo = c.value; await req(os(tx, 'counters').put({ key: c.key, value: docNo + 1 }));
       const header = { id: docId, projectId, taskId, docNo, type: docType, title, currentRevisionNo: 1, authorAgentId, sensitive: false, status: 'active' };
-      await req(os(tx, 'documents').add(header));
+      await req(osz(tx, 'documents').add(header));
       await req(os(tx, 'revisions').add({ docId, revNo: 1, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: seq, opId }));
       for (const [i, l] of links.entries()) await req(osz(tx, 'links').add({ id: `${docId}:1:${i}`, docId, revNo: 1, ...l, createdSeq: seq }));
       await req(osz(tx, 'events').add({ id: 'ev_' + sfxOf(opId), createdSeq: seq, kind: 'doc.create', entityId: docId }));
@@ -317,7 +321,7 @@ export class Repo {
       if (!(await this.#checkLinks(tx, links, seq, abort))) return undefined;
       await req(os(tx, 'revisions').add({ docId, revNo, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: seq, opId }));
       for (const [i, l] of links.entries()) await req(osz(tx, 'links').add({ id: `${docId}:${revNo}:${i}`, docId, revNo, ...l, createdSeq: seq }));
-      await req(os(tx, 'documents').put({ ...d, title, currentRevisionNo: revNo }));
+      await req(osz(tx, 'documents').put({ ...d, title, currentRevisionNo: revNo }));
       await req(osz(tx, 'events').add({ id: 'ev_' + sfxOf(opId), createdSeq: seq, kind: 'doc.revise', entityId: docId }));
       const result = { docId, revNo, createdSeq: seq, contentHash: prepared.contentHash };
       await req(osz(tx, 'opResults').put({ opId, kind: 'doc.revise', fingerprint: fp, epoch: st.epoch, result, createdSeq: seq }));
@@ -435,10 +439,10 @@ export class Repo {
 
   // ---- 整合性検査（読み取り専用。自動修正はしない）
   async verifyAll() {
-    const r = await run(this.db, USER_STORES.concat(['drafts']), async (tx) => {
-      const all = {}; for (const s of USER_STORES.concat(['drafts'])) all[s] = await req(os(tx, s).getAll()); return all;
+    const r = await run(this.db, USER_STORES.concat(['drafts', 'meta']), async (tx) => {
+      const all = {}; for (const s of USER_STORES.concat(['drafts'])) all[s] = await req(os(tx, s).getAll()); all.__epoch = (await req(os(tx, 'meta').get('state')))?.epoch ?? null; return all;
     }, { mode: 'readonly' });
-    return verifySnapshot(r.value);
+    const { __epoch, ...snap } = r.value; return verifySnapshot(snap, { epoch: __epoch }); // 現在の世代より前の操作結果は履歴（対象の存在を要求しない）
   }
 }
 /** 操作 ID の結び付け: opId に「種別」と「正準入力の指紋」を固定する。
@@ -492,7 +496,7 @@ function tombstoneProblems(d, liveRevs) {
 /** 全ストアのスナップショットの整合性（参照・版の連続・ハッシュ・承認の畳み込み・採番）。完全バックアップの検査と共通。 */
 /** (docId, revNo) の複合キー。区切り文字を含む ID でも衝突・誤分解しないよう JSON 配列で表す（DR2-H02）。 */
 const rk = (docId, revNo) => JSON.stringify([docId, revNo]);
-export async function verifySnapshot(all) {
+export async function verifySnapshot(all, { epoch = null } = {}) {
   const problems = []; const P = (code, id) => problems.push({ code, id });
   const ids = (s) => new Set((all[s] ?? []).map((x) => x.id));
   const proj = ids('projects'), task = new Map((all.tasks ?? []).map((t) => [t.id, t])), agent = ids('agents');
@@ -557,7 +561,8 @@ export async function verifySnapshot(all) {
   const apIds = new Set((all.approvals ?? []).map((a) => a.id));
   for (const e of all.events ?? []) if (typeof e.kind === 'string' && e.kind.startsWith('doc.') && !docs.has(e.entityId)) P('event_entity_missing', e.id);
   for (const o of all.opResults ?? []) {
-    if (o.retired === true) continue; // 履歴として保持した旧世代の記録（復元で対象が無くなり得る。再送・再実行はされない。FR-H02）
+    // 履歴として保持した旧世代の記録（復元で対象が無くなり得る。再送・再実行はされない。FR-H02）: 旧形式の retired 印、または現在の世代（epoch）より前の世代の記録は、対象の存在を要求しない（行を書き換えずに履歴を保持するため）。
+    if (o.retired === true || (isPosInt(epoch) && isPosInt(o.epoch) && o.epoch < epoch)) continue;
     if (o.kind?.startsWith('doc.') && o.kind !== 'doc.approve' && o.kind !== 'doc.revoke' && !docs.has(o.result?.docId)) P('opresult_target_missing', o.opId);
     if ((o.kind === 'doc.approve' || o.kind === 'doc.revoke') && !apIds.has(o.result?.approvalId)) P('opresult_target_missing', o.opId);
   }
@@ -566,6 +571,7 @@ export async function verifySnapshot(all) {
   for (const [pid, n] of maxNo) if ((ctr.get('docSeq:' + pid) ?? 0) < n + 1) P('counter_behind', pid); // 採番は最大 docNo + 1 以上（高水位）
   { const seen = new Set(); for (const r of all.revisions ?? []) { if (seen.has(r.createdSeq)) P('seq_duplicate', rk(r.docId, r.revNo)); seen.add(r.createdSeq); } } // 版の作成連番は一意（一意索引に合わせる）
   for (const s of ['projects', 'agents', 'tasks', 'workSessions', 'documents', 'links', 'approvals', 'events', 'drafts']) for (const r of all[s] ?? []) if (typeof r.id !== 'string' || !r.id) P('key_invalid', s);
+  for (const [s, f] of DERIVED_ID_KEYS) for (const r of all[s] ?? []) if (typeof r[f] === 'string' && utf8Bytes(r[f]) > MAX_DERIVED_ID_BYTES) P('id_too_long', s + ':' + r[f].slice(0, 40)); // 内部生成 ID は復元でも長さを制限する（互換の長い ID は旧版由来の主キーだけ）
   for (const [s, f] of [['counters', 'key'], ['opResults', 'opId'], ['endedDrafts', 'id'], ['templates', 'id']]) for (const r of all[s] ?? []) if (typeof r[f] !== 'string' || !r[f]) P('key_invalid', s); // 復元時に IDB の DataError で失敗しないよう、全可搬ストアの主キーを検証で確認する
   { const ended = new Set((all.endedDrafts ?? []).map((e) => e.id)); for (const d of all.drafts ?? []) if (ended.has(d.id)) P('draft_session_ended', d.id); }
   const keySeen = new Set(); for (const d of all.documents ?? []) { const k = d.projectId + ':' + d.docNo; if (keySeen.has(k)) P('docNo_duplicate', d.id); keySeen.add(k); }

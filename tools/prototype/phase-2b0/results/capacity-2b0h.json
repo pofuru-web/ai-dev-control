@@ -1,0 +1,127 @@
+{
+  "purpose": "容量契約の試験結果と性能・容量の参考測定（HM01）。参考値であり合否基準ではない。合成データ・一時プロファイル・Chromium・このコンテナのみ",
+  "from": [
+    "chromium-2b0h.json",
+    "hm01-raw.json"
+  ],
+  "source": {
+    "head": "41c6a7497a22d914527e815dfb3c176703d8a41e",
+    "prototypeSourceSha256": "933a6509974be7e96b7c787ba340f118e9e8f77f6eac6ddfdafea08aa14d1136",
+    "uncommittedInPrototype": 6,
+    "node": "v22.23.4",
+    "pbtSeedsEnv": null,
+    "filter": [
+      "HM01"
+    ]
+  },
+  "contractTests": {
+    "HC01": {
+      "status": "pass",
+      "title": "HR-05: 8MiB ちょうどの操作結果を含むバックアップを復元しても、復元が既存行を書き換えて増やさず（retired 印を付けない）、復元成功後に通常出力でき、再復元できる。現地復元・隔離復元の双方"
+    },
+    "GC01": {
+      "status": "pass",
+      "title": "F4: 通常上限を超えた状態（上限−1・ちょうど・+1・+12,000 バイト・総量上限−1・ちょうど）で、増加は拒否・減量は許可。段階的減量で通常上限以下へ復帰し、通常保存・再出力・再復元が成立。拒否は全ストア不変"
+    },
+    "GC02": {
+      "status": "pass",
+      "title": "F1: 完全削除も容量契約の対象。総量を上限ちょうどにした状態で、縮小する削除は成功し、増加し得る削除は変更後の実測で判定される（拒否時は全ストア不変）。複数版・下書き・承認・長い識別子・被参照版・墓標"
+    },
+    "GRC01": {
+      "status": "pass",
+      "title": "F2: 総量上限ちょうどのバックアップ → 現地復元は予約領域の不足で安全に拒否（全ストア・epoch 不変）→ 同じバックアップを新規隔離復元 → 検証 → 段階的減量 → 通常上限以下へ復帰 → 通常保存 → 再出力 → 再復元。旧 DB と隔離 DB は独立"
+    },
+    "FC01": {
+      "status": "pass",
+      "title": "R-01: 修正前に再現した「7MiB 文書 4 件」を同じ操作順で保存すると、総量上限で安全に拒否され、保存できた分は既定予算で往復できる。拒否は全ストア不変・採番不変"
+    },
+    "FC02": {
+      "status": "pass",
+      "title": "R-01: 総量の境界（実際の上限 16MiB − 予約 256KiB）。上限直前の正常操作は成功し、上限超過は拒否。上限ちょうどの状態も出力・復元でき、復元後の通常保存・再出力・再復元が成立する"
+    },
+    "FC03": {
+      "status": "pass",
+      "title": "R-01/R-03: 全書き込み経路の容量契約。総量が上限ちょうどの状態で、データを増やす公開 API はすべて capacity_exceeded で拒否され、全ストア・採番・操作結果が不変。減らす操作と読み取り・出力は妨げられない"
+    },
+    "FC03b": {
+      "status": "pass",
+      "title": "R-03: 識別子の長さ契約。opId・セッション ID・管理データの ID は UTF-8 で 256 バイト以下。5MiB の opId で承認でき後の出力が壊れる経路が無い。墓標が 8MiB を超える完全削除は安全に拒否"
+    },
+    "FC04": {
+      "status": "pass",
+      "title": "R-04: 予算未指定は安全な既定値（128MiB）で、無制限経路がない。export・validate・旧版取り込み・互換出力の全入口で、不正な予算値（9 種）を拒否"
+    },
+    "FC05": {
+      "status": "pass",
+      "title": "R-02: 回収で退役した論理名を openDb で通常 DB として作り直せない。回収中（blocked）でも同様。正規の後継作成は成功し、旧世代の遅延削除は後継に届かない。未使用の名前の通常作成は従来どおり"
+    },
+    "FC06": {
+      "status": "pass",
+      "title": "R-05: reclaimStale は観測した物理名（世代）を必須とし、回収の直前に現在の世代との一致を確認する。世代交代後の古い観測では未公開の後継も回収されない。公開済みは回収されない"
+    },
+    "FC07": {
+      "status": "pass",
+      "title": "R-06: 対応表の claim 後・物理 DB 作成前に作成者が終了した状態から回復できる（所有者または期限切れのみ。公開済みデータは保全）。回復の途中で再度中断しても再試行できる"
+    },
+    "FC07b": {
+      "status": "pass",
+      "title": "R-06（内部レビュー A4）: 作成の遅れた所有者の対応が回復処理で外された場合、所有者は公開せず（claim_released）、到達できない公開済み DB を作らない。後継は作成でき、旧 DB は後始末される"
+    },
+    "FC08": {
+      "status": "pass",
+      "title": "R-08: 旧版（v0.1 schema2）の取り込み。正常な移行データは容量契約を満たし出力・復元できる。予算超過・レコード超過・総量超過は書き込み前に拒否され、既存データ・旧版ファイルは不変（部分取り込みなし）"
+    },
+    "HX02": {
+      "status": "pass",
+      "title": "内部レビュー: 保存後の再直列化で行が上限を超えるファイル（1e9 表記）・null 行は検証で拒否される（例外にしない）"
+    }
+  },
+  "referenceMeasurement": {
+    "unit": "ms",
+    "jsHeapAvailable": true,
+    "limits": {
+      "MAX_RECORD_LINE_BYTES": 8388608,
+      "MAX_TOTAL_BYTES": 16777216
+    },
+    "stages": [
+      {
+        "label": "1MiB",
+        "fileBytes": 1049453,
+        "writeMs": 27.6,
+        "exportMs": 31.3,
+        "validateMs": 34.3,
+        "inPlaceRestoreMs": 57.1,
+        "freshRestoreMs": 68.1,
+        "heapBeforeBytes": 6324590,
+        "heapAfterBytes": 23395541
+      },
+      {
+        "label": "4MiB",
+        "fileBytes": 4194809,
+        "writeMs": 116.2,
+        "exportMs": 74.9,
+        "validateMs": 107.6,
+        "inPlaceRestoreMs": 185.4,
+        "freshRestoreMs": 199.2,
+        "heapBeforeBytes": 41295683,
+        "heapAfterBytes": 61802145
+      },
+      {
+        "label": "14MiB",
+        "fileBytes": 14679336,
+        "writeMs": 782,
+        "exportMs": 254.7,
+        "validateMs": 396.6,
+        "inPlaceRestoreMs": 540.8,
+        "freshRestoreMs": 564.8,
+        "heapBeforeBytes": 82776878,
+        "heapAfterBytes": 282044185
+      }
+    ]
+  },
+  "previousPhaseReference": "capacity-2b0g.json（別条件。直接比較しない）",
+  "limitations": [
+    "ブラウザ全体のピークメモリは未測定（JS ヒープの参考値のみ）",
+    "他ブラウザ・実機・実 ENOSPC は未実施"
+  ]
+}

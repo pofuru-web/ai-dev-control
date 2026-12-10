@@ -1,0 +1,29 @@
+{
+  "purpose": "測定証跡と対象ソースの対応（追加完了指示書 §10）",
+  "baseCommits": {
+    "initialHead": "faa25f5e5803bf97621e511ed11873cc6ca68be8",
+    "additionalWorkBase": "41c6a7497a22d914527e815dfb3c176703d8a41e",
+    "mainBase": "d91e09776533605980c3feaa3da0bc85849ad3f7"
+  },
+  "branch": "feature/phase2b-0h-storage-safety-boundary",
+  "headAtGeneration": "41c6a7497a22d914527e815dfb3c176703d8a41e",
+  "prototypeSourceSha256AtGeneration": "933a6509974be7e96b7c787ba340f118e9e8f77f6eac6ddfdafea08aa14d1136",
+  "measuredSourceSha256": "933a6509974be7e96b7c787ba340f118e9e8f77f6eac6ddfdafea08aa14d1136",
+  "sourceMatchesMeasurement": true,
+  "perFileSourceMatch": {
+    "chromium-2b0h.json": true,
+    "pbt-extra-seeds-2b0h.json": true,
+    "pbt-regression-seeds-2b0h.json": true,
+    "hm01-raw.json": true
+  },
+  "node": "v22.23.4",
+  "chromium": "153.0.8010.12",
+  "commands": [
+    "PW_CHROMIUM_PATH=/opt/pw-browsers/chromium node tools/prototype/phase-2b0/run.mjs --out=chromium-2b0h.json",
+    "ADC_PORT_BASE=4901 ADC_PBT_SEEDS=3001..3040 node run.mjs PB1 PB2 PB3 PB4  → pbt-extra-seeds-2b0h.json",
+    "ADC_PORT_BASE=4901 ADC_PBT_SEEDS=1008,1011,1012 node run.mjs PB1 PB2 PB3 PB4 → pbt-regression-seeds-2b0h.json",
+    "ADC_PORT_BASE=4901 node run.mjs HM01 → hm01-raw.json"
+  ],
+  "uncommittedInPrototypeAtMeasurement": 6,
+  "note": "ソースの SHA-256 は results/ を除く試作ディレクトリ全体（run.mjs と同じ算法）。測定後に試作ソースを変更していなければ一致する。"
+}

@@ -1,6 +1,6 @@
 # Phase 2B-0H 結果報告（保存基盤の安全境界統合・収束試作）
 
-<!--counts:pass=116 fail=0 unverified=0 not_run=0 not_applicable=6 total=122-->
+<!--counts:pass=120 fail=0 unverified=0 not_run=0 not_applicable=6 total=126-->
 
 - 承認記録: `approvals/phase-2b-0h-approval-record.md`（承認日 2026-12-10）／指示書全文: `phase-2b0h-instructions.md`
 - 作業ブランチ: `feature/phase2b-0h-storage-safety-boundary`（起点 `faa25f5e5803bf97621e511ed11873cc6ca68be8`）
@@ -9,9 +9,9 @@
 
 ## 1. 試験結果
 
-試験 122 件: 成功 116・失敗 0・未検証 0・未実施 0・対象外 6（`results/chromium-2b0h.json`）。
-追加試験: HN01・HN02・HE01・HD01・HR01・HV01・HL01・HC01・HB01・HX01・HX02（`tests-2b0i.mjs`）、PB4（`tests-2b0h.mjs`）。
-Vitest 240 件成功・eslint エラー 0・tsc エラー 0・build 成功・`git diff --check faa25f5` 問題なし（実行ログは最終報告に記載）。
+試験 126 件: 成功 120・失敗 0・未検証 0・未実施 0・対象外 6（`results/chromium-2b0h.json`）。追加完了指示書での追加試験: HX03（名前確保の失敗注入）・HH01（履歴保全）・HI01（ID 長規則）・HM01（性能・容量の参考測定）。
+追加試験（初回）: HN01・HN02・HE01・HD01・HR01・HV01・HL01・HC01・HB01・HX01・HX02（`tests-2b0i.mjs`）、PB4（`tests-2b0h.mjs`）。
+Vitest 240・Playwright 51・純粋ロジック 12・eslint・tsc・build・`git diff --check faa25f5` はすべて成功（`results/quality-2b0h.json`）。
 
 ## 2. 承認項目 S-01〜S-09
 
@@ -67,7 +67,7 @@ Vitest 240 件成功・eslint エラー 0・tsc エラー 0・build 成功・`gi
 | EH04a・EC02・tests-pbt | 下書き ID の完全一致 | 接尾辞で比較 | S-05（ID に世代・DB 固有 ID が入る。内容の同一性検査は維持） |
 | FC03b | 操作 ID 256 バイト境界は接尾辞 | 全体 ID で判定 | S-05 |
 | GE01 | 新 DB への旧操作: `stale_operation` | `foreign_operation` | S-05（別 DB の操作として拒否。拒否は維持） |
-| GE02 | 復元後の履歴: `doc.create` | null（再送は `stale_operation`） | 復元は置換で派生行を保持しない（HR-05 の修正） |
+| GE02 | （追加完了指示書 §4 により、期待値を元の `doc.create`＝履歴保全へ戻した。変更なし） | — | 履歴保全は承認済み契約。行を書き換えずに保全する方式で HR-05 も解消 |
 | GV01 | 孤立サロゲートを許容集合に含む | 除外（HV01 が拒否を検査） | S-08 |
 | GL01 | 長い ID の更新・削除: `id_too_long` / `ok` | `ok` / `ok` | S-04 |
 | PB3 | 旧操作: `stale_operation` | `foreign_operation` | S-05 |
@@ -100,4 +100,51 @@ Vitest 240 件成功・eslint エラー 0・tsc エラー 0・build 成功・`gi
 ## 9. 未取得・提供されなかった資料
 
 2B-0GR 独立レビュー原本・反例コード・測定 JSON、2B-0FR レビュー、2B-0G の承認原本・最終報告原本、S-01〜S-03 の承認記録原本、共通開発規則原本。保存した指示書は書き起こしで、原本との SHA-256 照合は未実施。
-性能・容量の参照測定（`capacity-2b0h.json` 等）と追加シード PBT は、本報告の時点で独立ファイルとしては未取得（試験内の容量境界検査・PB1〜PB4 の結果は `chromium-2b0h.json` に含まれる）。
+性能・容量の参考測定は HM01 の結果を `capacity-2b0h.json` に、追加シード PBT は `pbt-extra-seeds-2b0h.json`・`pbt-regression-seeds-2b0h.json` に保存した（§10）。
+
+## 10. 追加完了指示書（`phase-2b0h-completion-instructions.md`）への対応
+
+### 10.1 未実施試験
+Playwright 51/51 成功（`PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --trace off`。既定の起動では Playwright の headless shell が環境に無く全件起動失敗するため、config が想定する既存 Chromium のパスを指定した。ブラウザの新規導入はしていない）。純粋ロジック 12/12。
+追加シード（既定と異なる範囲）: シード 3001〜3040 を PB1〜PB4 へ `ADC_PBT_SEEDS` で指定（選択方法: 既定の 1〜100・1001〜1100・2001〜2100 と重ならない連続範囲を固定）。全て成功。回帰シード 1008・1011・1012 も PB1〜PB4 で成功。
+
+### 10.2 操作履歴の保持契約（§4）
+2B-0H の途中実装は「復元は置換で履歴を保持しない」へ変更していたが、これは承認済みの履歴保全契約（`storage-contracts.md`「復元で操作記録を切り捨てない」）の無断削除に当たるため**修正した**。
+| 項目 | 2B-0G の契約 | 途中実装（誤り） | 現在 |
+|---|---|---|---|
+| 旧操作の再実行 | 拒否 | 拒否 | 拒否（`stale_operation`／別 DB は `foreign_operation`） |
+| 現在世代の冪等再送 | 元の結果 | 同左 | 同左 |
+| 過去結果の照会 | 可（履歴保持） | 復元前の結果が失われる | 可（復元前の行を無変更で保全） |
+| 現地復元の履歴 | 保持（`retired` 印を付与） | 保持せず | 保持（**行を書き換えない**。印なし。HR-05 の 8MiB 問題も起きない） |
+| 新規隔離復元 | バックアップの内容のみ | 同左 | 同左（元 DB の履歴は持ち込まない） |
+差異: `retired` 印を付けなくなった（行を増やさない）。旧世代の行は、現在の epoch より前であることをもって整合性検査の対象外にする。履歴を残すと総量が超える復元は全体を拒否する。重要な仕様変更ではないため家主の追加承認は不要（試験 HH01・GE02）。
+
+### 10.3 論理名の制限（§5）
+接頭辞 `adc-` 全体の禁止は、既存の有効な論理名へのアクセスを失わせ得る互換変更になるため**撤回**し、禁止を `adc-catalog`（カタログ自身の物理名）だけに限定した。
+- 必要な理由: `openDb('adc-catalog')` がカタログ DB を通常 DB として開き、`garbage` 行を書いて生きた DB を削除可能にできるため（低水準 API 境界の迂回）。
+- 内部名前空間との衝突: 隔離領域の物理名は `<論理名>~<UUID>`（接頭辞ではなく末尾形式で判定）。`adc-` で始まる名前との衝突はない。
+- 既存への影響: 製品 `src/` は IndexedDB を使用しておらず（`localStorage` のキーのみ）、既存の DB・バックアップ（バックアップは論理名を保存しない）への影響はない。`adc-` で始まる通常の論理名は開ける（HX01 で確認）。
+- 代替方式: 名前空間はカタログの確保（`claimPlain`）で保護。接頭辞の予約は不要。
+
+### 10.4 復元側の ID 長規則（§6）
+`storage-safety-boundary.md`「ID の種類と長さ規則」に具体化。新規生成 256 バイト維持、旧版由来互換 ID は無制限（行 8MiB・総量 16MiB の内）、内部生成 ID（文書・承認・イベント・リンク・下書き・終了記録・操作結果）は復元でも 512 バイト以下。試験 HI01。未承認の新たな互換制限ではなく、正規の出力が必ず通る範囲（最大約 300 バイト）の規則だが、念のため家主の確認を依頼する。
+
+### 10.5 名前確保失敗の回帰試験（§7）
+HX03: `indexedDB.open` を差し替え、ゲートの解放順（待機時間ではなく Promise の解放）で順序を固定。確保後・作成前の失敗→確保取り下げ（退役の印・garbage・物理 DB なし）→正当な再試行→論理名から再アクセス、別の open が同じ確保を使っている間の遅れた失敗が確保とデータを保全、隔離作成の作成前失敗が論理名を退役させない。これにより `abandonPlain`（open 数の計数）を追加した（遅れた失敗が成功した open の確保を外す不具合を、試験設計中に発見して修正）。
+
+### 10.6 HR-09
+挙動として再現できず、静的検討のみ（処理予算の検査順序は GB01・HB01 で確認）。再現できなかったことを解消の証明とはしない。
+
+### 10.7 性能・容量の参考測定（HM01 → `results/capacity-2b0h.json`）
+合成データ・Chromium・このコンテナの 1 回の測定で、合否基準ではない参考値。安全性（出力→検証→現地復元→隔離復元の成功）のみ断定。
+| 規模 | ファイル | 書き込み | 出力 | 検証 | 現地復元 | 隔離復元 |
+|---|---|---|---|---|---|---|
+| 1MiB | 1.0MiB | 28ms | 31ms | 34ms | 57ms | 68ms |
+| 4MiB | 4.0MiB | 116ms | 75ms | 108ms | 185ms | 199ms |
+| 14MiB | 14.0MiB | 782ms | 255ms | 397ms | 541ms | 565ms |
+JS ヒープは 14MiB の段階で約 83MB→282MB（参考）。ブラウザ全体のピークメモリは未測定。実メモリ使用量の保証・本格的な最適化は範囲外。
+
+### 10.8 証跡とソースの対応
+`results/provenance-2b0h.json`: 測定対象ソース（`results/` を除く試作ディレクトリ全体）の SHA-256 `933a6509974be7e96b7c787ba340f118e9e8f77f6eac6ddfdafea08aa14d1136`。全体試験・追加シード PBT・回帰シード PBT・HM01 のいずれもこの値で測定し、最終コミットのソースと一致する（`results/make-evidence-2b0h.mjs` で再計算可能）。`recovery-2b0h.json`・`compatibility-2b0h.json`・`capacity-2b0h.json`・`quality-2b0h.json`・`before-after-2b0h.json` は `chromium-2b0h.json` 等からの抽出・整理で、対応元をファイル内に記載した。
+
+評価表（P-01〜P-15・既存 14 項目・S-01〜S-09・H-G01〜H-G10・完了条件 44 項目・内部書き込み経路）は `phase-2b0h-evaluation-tables.md`。

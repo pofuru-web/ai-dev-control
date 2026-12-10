@@ -148,7 +148,7 @@ export async function validateBackup(text, limits = LIMITS, opts = {}) {
     counts[r.store]++; data[r.store].push(r.value);
   }
   if (JSON.stringify(counts) !== JSON.stringify(header.counts) || JSON.stringify(counts) !== JSON.stringify(footer.counts)) return fail('count_mismatch');
-  const problems = await verifySnapshot(data);
+  const problems = await verifySnapshot(data, { epoch: header.epoch });
   if (problems.length) return fail('integrity', problems);
   // 行の連番がヘッダの高水位を超えるファイルは自己矛盾（復元後の採番を壊す）。
   if (Math.max(...['events', 'revisions', 'approvals', 'links', 'opResults'].map((x) => maxBy(data[x], 'createdSeq'))) > header.changeSeq || maxBy(data.drafts, 'updatedSeq') > header.draftSeq) return fail('seq_beyond_header');
@@ -232,6 +232,7 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     // 以前の方式（現在の記録に retired 印を付けて保持）は、復元が既存の行を書き換えて行を増やし、8MiB ちょうどの結果で出力不能になる（HR-05）。
     // 復元は「バックアップの内容への置換」であり、既存の行を変更して残す処理は持たない（派生行を作らない）。
     // 終了済み下書き（S-06）は、現在の記録を失わない。バックアップ側に同じ ID の下書き本体があるものは、世代拘束（セッション ID の世代）で書き込みを拒否する。
+    const curOps = await req(tx.objectStore('opResults').getAll()); // 履歴の保全（承認済み契約）: 復元前の操作結果は、バックアップに同じ操作 ID が無い限り、行を書き換えずにそのまま残す
     const curEnded = await req(tx.objectStore('endedDrafts').getAll());
     const curCtr = await req(tx.objectStore('counters').getAll()); // 採番は高水位統合: max(現在値, ファイル値, 最大 docNo+1)（巻き戻して番号を再利用しない）
     for (const s of PORTABLE) { const o = tx.objectStore(s); await req(o.clear()); for (const v of parsed.data[s]) await req(o.put(v)); if (signal?.aborted) return abort('cancelled'); }
@@ -240,10 +241,11 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     for (const c of curCtr) merged.set(c.key, Math.max(merged.get(c.key) ?? 0, c.value));
     for (const d of parsed.data.documents) { const k = 'docSeq:' + d.projectId; const nv = Math.max(merged.get(k) ?? 0, d.docNo + 1); if (!isSeq(nv)) return abort('sequence_exhausted'); merged.set(k, nv); }
     { const fileRows = new Map(parsed.data.counters.map((c) => [c.key, c])); for (const [key, value] of merged) { const row = fileRows.get(key); if (!row || row.value !== value) await req(tx.objectStore('counters').put({ ...(row ?? {}), key, value })); } } // 値が変わるものだけ書く（ファイルの行を書き換えて増やさない・余分な項目を落とさない）
+    { const inBk = new Set(parsed.data.opResults.map((x) => x.opId)); for (const o of curOps) if (!inBk.has(o.opId)) await req(tx.objectStore('opResults').put(o)); } // 旧世代の記録（再送は stale_operation。照会は可能）。容量超過になる場合は下の総量検査で復元全体を拒否する（履歴の無断切り捨てはしない）
     { const dr = new Set(parsed.data.drafts.map((d) => d.id)); for (const e of curEnded) if (!dr.has(e.id)) await req(tx.objectStore('endedDrafts').put(e)); } // 終了記録の保全（復活の禁止）。
     st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq;
     // 新しい実行世代: 現在より、またバックアップ内の記録より後（FR-H02）
-    st.epoch = advance(Math.max(st.epoch, isSeq(parsed.header.epoch) ? parsed.header.epoch : 0, ...parsed.data.opResults.map((r) => (isSeq(r.epoch) ? r.epoch : 0)))); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
+    st.epoch = advance(Math.max(st.epoch, isSeq(parsed.header.epoch) ? parsed.header.epoch : 0, ...parsed.data.opResults.map((r) => (isSeq(r.epoch) ? r.epoch : 0)), ...curOps.map((r) => (isSeq(r.epoch) ? r.epoch : 0)))); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
     await req(m.put(st)); { let eid = 'evrestore/' + st.epoch + '/' + st.changeSeq; while (await req(tx.objectStore('events').get(eid))) eid += '+'; /* ファイルが同じ ID の行を持っていても上書きしない */ await req(tx.objectStore('events').put({ id: eid, createdSeq: st.changeSeq, kind: 'restore', entityId: null })); } /* 復元ファイル内の同種の行を上書きしないよう、epoch と changeSeq の組で一意にする */
     // 復元イベントを加えた後の総量も契約内であること。超えるなら全体を巻き戻す（復元は一切反映されない。履歴の自動削除はしない）
     if ((await portableBytes(tx)) > totalLimit()) return abort('capacity_exceeded');

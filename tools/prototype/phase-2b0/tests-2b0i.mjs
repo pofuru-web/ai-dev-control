@@ -260,14 +260,15 @@ export function register({ test, assert, eq }) {
     const r = await p.evaluate(async ({ a, b }) => {
       const { store, backup, catalog } = window.proto; const o = {};
       o.names = [];
-      for (const bad of ['adc-catalog', 'adc-x', '', 5, ['x'], null]) o.names.push([await window.__err(async () => (await store.openDb(bad)).close()), (await backup.createIsolatedForTest(bad)).code]);
+      for (const bad of ['adc-catalog', '', 5, ['x'], null]) o.names.push([await window.__err(async () => (await store.openDb(bad)).close()), (await backup.createIsolatedForTest(bad)).code]);
+      { const d = await store.openDb('adc-legacyname_' + a); d.close(); o.adcPrefixOk = true; } // 接頭辞 adc- の通常の名前は使える（既存の有効な名前を失わせない）
       o.catalogUntouched = !(await catalog.entryOf('adc-catalog'));
       const ia = await backup.createIsolatedForTest(a); ia.db.close(); const ib = await backup.createIsolatedForTest(b); ib.db.close();
       await catalog.release(a, ib.physical); // 他の論理名の物理名での不正な release
       o.guard = [await catalog.isGarbage(ib.physical), await catalog.physicalOf(b) === ib.physical];
       return o;
     }, { a, b });
-    eq(r.names.every(([x, y]) => x === 'InvalidName' && y === 'invalid_name'), true, '不正な論理名は拒否: ' + JSON.stringify(r.names)); eq(r.catalogUntouched, true, 'カタログ自身の名前を確保しない');
+    eq(r.names.every(([x, y]) => x === 'InvalidName' && y === 'invalid_name'), true, '不正な論理名は拒否: ' + JSON.stringify(r.names)); eq(r.adcPrefixOk, true, 'adc- で始まる通常の論理名は引き続き使える'); eq(r.catalogUntouched, true, 'カタログ自身の名前を確保しない');
     eq(r.guard, [false, true], '他の論理名の物理名を release しても garbage に入らない');
   });
   test('HX02', [6, 9], '内部レビュー: 保存後の再直列化で行が上限を超えるファイル（1e9 表記）・null 行は検証で拒否される（例外にしない）', async (env) => {
@@ -288,5 +289,117 @@ export function register({ test, assert, eq }) {
     }, { db });
     eq(r.rawLineBytes < 8 * 1024 * 1024, true, 'ファイル上の行は上限未満（保存後に超える入力）: ' + r.rawLineBytes); eq(r.exp, 'line_too_large', '保存後の行長で拒否する');
     eq(r.nulls.every((x) => !x.startsWith('throw:')), true, 'null・配列・数値の行で例外にしない: ' + JSON.stringify(r.nulls));
+  });
+
+  // ===================== 追加完了指示書 §7: 名前確保の失敗注入（決定的な同期） =====================
+  // indexedDB.open を差し替え、対象名の open を「ゲートを開けるまで保留 → 開けたら失敗」にする。待機時間ではなく、ゲートの解放順で競合順序を固定する。
+  test('HX03', [6, 9], '名前確保の失敗注入: 確保後・物理 DB 作成前の失敗で確保を取り下げ、正当な再試行が成功し、別の open の確保・保存済みデータは保全され、遅れて届く失敗が後続の DB に影響しない', async (env) => {
+    const { p } = await prep(env); const base = env.uniq();
+    const r = await p.evaluate(async ({ base }) => {
+      const { store, backup, catalog } = window.proto; const o = {}; const orig = indexedDB.open.bind(indexedDB); const gates = new Map();
+      indexedDB.open = (name, ...a) => { const g = gates.get(name) ?? (name.includes('~') ? gates.get('~' + name.split('~')[0]) : undefined); if (!g || g.used) return orig(name, ...a); g.used = true; const req = { error: new DOMException('injected', 'QuotaExceededError') }; g.hit(); g.gate.then(() => req.onerror?.({})); return req; };
+      const arm = (name) => { let hit, open; const g = { used: false, gate: new Promise((r) => { open = r; }), hit: null }; const hitP = new Promise((r) => { hit = r; }); g.hit = hit; gates.set(name, g); return { hitP, release: open }; };
+      try {
+        // (1) 確保後・物理 DB 作成前の失敗 → 確保の取り下げ・退役の印なし・DB なし
+        const n1 = base + '_f1'; const a1 = arm(n1); const p1 = store.openDb(n1).then(() => 'opened', (e) => 'failed:' + e.name); await a1.hitP; // 確保済み・open は保留
+        o.claimedDuring = (await catalog.entryOf(n1))?.kind === 'plain'; a1.release(); o.fail1 = await p1;
+        o.afterFail = [await catalog.entryOf(n1) ?? null, (await catalog.garbage()).some((g) => g.logical === n1), (await indexedDB.databases()).some((d) => d.name === n1)];
+        // (2) 正当な再試行・論理名からの再アクセス・隔離作成も可能
+        { const d = await store.openDb(n1); const repo = new store.Repo(d); await repo.load(); o.retrySave = (await repo.putEntity('projects', { id: 'k', name: 'K' })).ok; d.close(); }
+        { const d = await store.openDb(n1, { create: false }); const repo = new store.Repo(d); await repo.load(); o.reaccess = (await repo.state()) ? true : false; d.close(); }
+        // (3) 別の open が同じ確保を使っている間の失敗は、確保を外さない（後続の成功した open のデータが保全される）
+        const n2 = base + '_f2'; const a2 = arm(n2); const pA = store.openDb(n2).then(() => 'opened', (e) => 'failed:' + e.name); await a2.hitP; // A: 確保済みで保留
+        const dB = await store.openDb(n2); const repoB = new store.Repo(dB); await repoB.load(); o.saveB = (await repoB.putEntity('projects', { id: 'b', name: 'B' })).ok; dB.close(); // B は同じ確保を使って成功し、保存した
+        a2.release(); o.failA = await pA; // A の遅れた失敗
+        o.entryAfterLate = (await catalog.entryOf(n2))?.kind ?? null;
+        o.isoDenied = [(await backup.createIsolatedForTest(n2)).code]; // 確保が残っているので隔離作成は奪えない
+        { const d = await store.openDb(n2, { create: false }); const repo = new store.Repo(d); await repo.load(); const rows = (await store.run(d, ['projects'], async (tx) => store.req(tx.objectStore('projects').getAll()), { mode: 'readonly' })).value; o.dataKept = rows.some((x) => x.id === 'b'); d.close(); }
+        // (4) 隔離作成の失敗（作成前）は退役させない: 同じ論理名で後から通常 open できる
+        const n3 = base + '_f3'; const a3 = arm('~' + n3); const pI = backup.createIsolatedForTest(n3).then((x) => x.code ?? 'ok'); await a3.hitP; a3.release(); o.isoFail = await pI;
+        o.isoAfter = [await catalog.entryOf(n3) ?? null, (await catalog.garbage()).some((g) => g.logical === n3)];
+        { const d = await store.openDb(n3); d.close(); o.plainAfterIsoFail = true; } // 退役されていないので通常 open できる
+      } finally { indexedDB.open = orig; }
+      return o;
+    }, { base });
+    eq([r.claimedDuring, r.fail1], [true, 'failed:QuotaExceededError'], '確保後・作成前に失敗: ' + JSON.stringify(r));
+    eq(r.afterFail, [null, false, false], '確保は取り下げられ、退役の印・garbage・物理 DB は残らない');
+    eq([r.retrySave, r.reaccess], [true, true], '正当な再試行が成功し、論理名から再アクセスできる');
+    eq([r.saveB, r.failA, r.entryAfterLate, r.dataKept], [true, 'failed:QuotaExceededError', 'plain', true], '別の open の確保と保存済みデータは、遅れた失敗に影響されない');
+    eq(r.isoDenied, ['target_exists'], '確保が残るので隔離作成は同名を奪えない');
+    eq([r.isoFail, r.isoAfter, r.plainAfterIsoFail], ['open_failed', [null, false], true], '隔離作成が作成前に失敗しても、論理名を退役させない: ' + JSON.stringify(r));
+  });
+
+  // ===================== 追加完了指示書 §4: 操作履歴の保全契約 =====================
+  test('HH01', [6, 9], '操作履歴の保全: 現地復元は復元前の操作結果を行を書き換えずに保全し（照会可能・再実行不可・出力と再復元が可能）、新規隔離復元は元の DB の履歴を持ち込まない（バックアップが含む行だけ）', async (env) => {
+    const { p } = await prep(env); const db = env.uniq();
+    const r = await p.evaluate(async ({ db }) => {
+      const { h, backup, oid } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {};
+      await h.doc(repo, 'h1'); const B1 = (await backup.exportBackup(repo.db)).text;   // h1 まで
+      await h.doc(repo, 'h2'); const rowBefore = JSON.stringify(await repo.opResult('h2'));        // B1 より後の操作（B1 には無い）
+      const idH2 = await oid(repo, 'h2'), idH1 = await oid(repo, 'h1');
+      o.restore = (await window.__ip(repo, B1)).ok; await repo.load();
+      o.queryH2 = [(await repo.opResult('h2'))?.kind ?? null, JSON.stringify(await repo.opResult('h2')) === rowBefore]; // 過去結果は照会でき、行は無変更
+      o.retiredFlag = (await window.__snapAll(db)).opResults.filter((x) => x.retired).length; // 行に印を足さない
+      o.queryH1 = (await repo.opResult('h1'))?.kind ?? null;
+      window.__rawIds = true; o.resend = [await window.__call(() => repo.createDoc(window.__docArgs(idH2))), await window.__call(() => repo.createDoc(window.__docArgs(idH1)))]; window.__rawIds = false; // 旧世代の再実行は拒否
+      o.docsAfter = (await window.__snapAll(db)).documents.length; // h1 の文書のみ（h2 は復元で置換され、再実行もされない）
+      o.fresh1 = (await h.doc(repo, 'h3')).ok; // 現在世代の新規操作は成功し、同じ ID の再送は冪等
+      o.idem = (await h.doc(repo, 'h3')).ok;
+      o.verify = (await repo.verifyAll()).length; const ex = await backup.exportBackup(repo.db); o.export = ex.ok; o.validate = ex.ok && (await backup.validateBackup(ex.text)).ok;
+      o.ipAgain = ex.ok && (await window.__ip(repo, ex.text)).ok; o.verify2 = (await repo.verifyAll()).length;
+      o.afterAgainQuery = (await repo.opResult('h2'))?.kind ?? null; // 2 回目の復元後も履歴は保全される
+      // 新規隔離復元: 元の DB の履歴（h2）は持ち込まない。旧 ID は別 DB の操作として拒否
+      const nm = db + '_iso'; const f = await backup.restoreIntoFresh(nm, B1); o.fresh = f.ok; const rf = await window.__openRepo(nm);
+      o.freshQuery = [(await rf.opResult(idH2)) ?? null, (await rf.opResult(idH1))?.kind ?? null];
+      window.__rawIds = true; o.freshResend = [await window.__call(() => rf.createDoc(window.__docArgs(idH2))), await window.__call(() => rf.createDoc(window.__docArgs(idH1)))]; window.__rawIds = false;
+      return o;
+    }, { db });
+    eq(r.restore, true, '現地復元が成功: ' + JSON.stringify(r)); eq(r.queryH2, ['doc.create', true], '復元前に照会できた結果は、復元後も照会でき、行は無変更'); eq([r.retiredFlag, r.queryH1], [0, 'doc.create'], '履歴の保全で retired 印を付けない');
+    eq(r.resend, ['stale_operation', 'stale_operation'], '旧世代の操作は再実行されない'); eq([r.fresh1, r.idem], [true, true], '現在世代の新規操作と冪等再送は成立');
+    eq([r.verify, r.export, r.validate, r.ipAgain, r.verify2, r.afterAgainQuery], [0, true, true, true, 0, 'doc.create'], '履歴を保全した状態も整合し、出力・検証・再復元できる');
+    eq([r.fresh, r.freshQuery, r.freshResend], [true, [null, 'doc.create'], ['foreign_operation', 'foreign_operation']], '隔離復元は元の DB の履歴を持ち込まず（バックアップ内の行のみ）、旧 ID は別 DB として拒否');
+  });
+
+  // ===================== 追加完了指示書 §6: 復元側の ID 長の規則 =====================
+  test('HI01', [6, 9], 'ID 長の規則: 内部生成 ID の種類（文書・承認・イベント・リンク・下書き・操作結果・終了記録）は復元でも 512 バイトまで。旧版由来の互換 ID は保持。通常保存で拒否される新規の長い ID をバックアップ経由で生成できない', async (env) => {
+    const { p } = await prep(env); const db = env.uniq();
+    const r = await p.evaluate(async ({ db }) => {
+      const { h, backup, store } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {}; await h.doc(repo, 'i1');
+      const text = (await backup.exportBackup(repo.db)).text; const long = 'x'.repeat(600); const mid = 'y'.repeat(300);
+      o.codes = [];
+      for (const [st, f] of [['documents', 'id'], ['events', 'id'], ['opResults', 'opId']]) {
+        const forged = await window.__forge(text, ({ recs }) => { const r1 = recs.find((x) => x.store === st); r1.value[f] = long; if (st === 'documents') { for (const x of recs) if (x.value.docId === 'DOC') x.value.docId = long; } });
+        const v = await backup.validateBackup(forged); o.codes.push([st, v.code, JSON.stringify(v.detail ?? '').includes('id_too_long')]);
+      }
+      // 旧版由来の互換 ID（プロジェクト・エージェント・タスク）は 300 バイトでも復元できる（S-04）
+      const okText = await window.__forge(text, ({ recs }) => { recs.push({ type: 'rec', store: 'projects', value: { id: mid, name: 'legacy-long' } }, { type: 'rec', store: 'agents', value: { id: 'a' + mid, name: 'legacy-long-agent' } }); }); // 旧版由来の種類（projects・agents）の 300 バイトの主キー（参照される互換 ID の往復は HL01）
+      { const vv = await backup.validateBackup(okText); o.legacyOk = vv.code ?? 'ok'; o.legacyDetail = JSON.stringify(vv.detail ?? ''); }
+      // 通常保存では新規の長い ID は拒否される
+      o.normal = [await window.__call(() => repo.putEntity('projects', { id: mid, name: 'n' })), await window.__call(() => repo.createDoc(window.__docArgs('o'.repeat(300))))];
+      void store; return o;
+    }, { db });
+    eq(r.codes.map((x) => x[1]), ['integrity', 'integrity', 'integrity'], '長い内部生成 ID を含む復元ファイルは検証で拒否: ' + JSON.stringify(r)); eq(r.codes.every((x) => x[2]), true, '拒否理由は id_too_long');
+    eq(r.legacyOk, 'ok', '旧版由来の種類の 300 バイトの互換 ID は復元ファイルとして受理される: ' + r.legacyDetail); eq(r.normal, ['id_too_long', 'id_too_long'], '通常保存は新規の長い ID を拒否');
+  });
+
+  // ===================== 追加完了指示書 §3: 性能・容量の参考測定（合否ではなく記録。安全性の成立のみ断定） =====================
+  test('HM01', [6, 9], '性能・容量の参考測定（参考値: 1・4・14MiB 級の合成データでの保存・出力・検証・現地復元・隔離復元の所要時間と JS ヒープ。合成データ・一時プロファイル・Chromium のみ）。安全性（出力→検証→両復元が成功すること）だけを断定する', async (env) => {
+    const { p } = await prep(env); const base = env.uniq();
+    const r = await p.evaluate(async ({ base }) => {
+      const { h, backup, store } = window.proto; const out = { unit: 'ms', jsHeapAvailable: !!performance.memory, limits: { MAX_RECORD_LINE_BYTES: store.MAX_RECORD_LINE_BYTES, MAX_TOTAL_BYTES: store.MAX_TOTAL_BYTES }, stages: [] };
+      const heap = () => performance.memory ? performance.memory.usedJSHeapSize : null; const T = (f) => { const t = performance.now(); return f().then((v) => [Math.round((performance.now() - t) * 10) / 10, v]); };
+      for (const [mib, label] of [[1, '1MiB'], [4, '4MiB'], [14, '14MiB']]) {
+        const db = base + '_m' + mib; await h.mk(db); const repo = h.repo(db); const row = 'a'.repeat(1024 * 1024 - 200); const st = { label };
+        const [tw] = await T(async () => { for (let i = 0; i < mib; i++) { const w = await repo.putEntity('projects', { id: 'big' + i, name: 'x', pad: row }); if (!w.ok) throw new Error('write ' + w.code); } });
+        const h0 = heap(); const [te, ex] = await T(() => backup.exportBackup(repo.db)); if (!ex.ok) throw new Error('export ' + ex.code);
+        const [tv, v] = await T(() => backup.validateBackup(ex.text)); if (!v.ok) throw new Error('validate ' + v.code);
+        const [ti, ip] = await T(() => window.__ip(repo, ex.text)); if (!ip.ok) throw new Error('in-place ' + JSON.stringify(ip).slice(0, 100));
+        const [tf, fr] = await T(() => backup.restoreIntoFresh(db + '_f', ex.text)); if (!fr.ok) throw new Error('fresh ' + fr.code);
+        Object.assign(st, { fileBytes: ex.text.length, writeMs: tw, exportMs: te, validateMs: tv, inPlaceRestoreMs: ti, freshRestoreMs: tf, heapBeforeBytes: h0, heapAfterBytes: heap() }); out.stages.push(st);
+      }
+      return out;
+    }, { base });
+    assert(r.stages.length === 3, '3 段階の測定が完了した');
+    return r;
   });
 }

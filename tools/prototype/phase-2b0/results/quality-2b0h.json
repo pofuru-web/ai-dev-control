@@ -1,0 +1,39 @@
+{
+  "purpose": "品質検査結果（製品 src は未変更。最終ソースで実行）",
+  "log": [
+    "== vitest",
+    " Test Files  12 passed (12)",
+    "      Tests  240 passed (240)",
+    "== eslint",
+    "exit=0",
+    "== tsc",
+    "exit=0",
+    "== build",
+    "exit=0",
+    "== diffcheck",
+    "exit=0",
+    "== puretests",
+    "# tests 12",
+    "# pass 12",
+    "# fail 0"
+  ],
+  "playwright": {
+    "passed": 51,
+    "failed": 0,
+    "command": "PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --trace off",
+    "note": "既定の起動では Playwright の headless shell が環境に無く起動に失敗する（環境差）。config が想定する PW_CHROMIUM_PATH で既存 Chromium を指定した。ブラウザの新規導入なし"
+  },
+  "pureLogic": {
+    "tests": 12,
+    "pass": 12
+  },
+  "vitest": {
+    "files": 12,
+    "tests": 240
+  },
+  "eslint": "exit 0",
+  "tsc": "exit 0",
+  "build": "exit 0",
+  "gitDiffCheckAgainst": "faa25f5 exit 0",
+  "productSrcChanged": false
+}

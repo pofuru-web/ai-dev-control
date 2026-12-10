@@ -1,0 +1,38 @@
+{
+  "purpose": "バックアップ世代と実行世代の分離・DB 識別子の正規形の試験結果",
+  "from": "chromium-2b0i.json",
+  "source": {
+    "head": "1ca2019dfeedfbbed2b09b2c98e15eeaa26dd1b2",
+    "prototypeSourceSha256": "d9a07fa2fad047028de3bca2aa8628849800bc4bcd2a7873e13f68f0adfee225",
+    "uncommittedInPrototype": 0,
+    "node": "v22.23.4",
+    "pbtSeedsEnv": null,
+    "filter": null
+  },
+  "tests": {
+    "ID01": {
+      "status": "pass",
+      "title": "I-M04/I-04: header.epoch・行の epoch（履歴の世代情報）は実行世代に採用されない。現地復元後の世代は常に現在+1、隔離復元は初期値+1。巨大な header.epoch でも世代は枯渇せず復元を反復できる。この DB を名乗る未来世代の操作 ID・セッション ID の行は拒否する"
+    },
+    "IE01": {
+      "status": "pass",
+      "title": "I-M05/I-05: 操作 ID・セッション ID は小文字の DB 識別子の正規形だけを受け付け、大文字・混在・空白付き・世代の別表記は文字列の拒否コード（0 ではない）で拒否される。終了済みセッションの別表記で保存・終了できない。拒否は全ストア不変"
+    },
+    "HE01": {
+      "status": "pass",
+      "title": "HR-02/S-05: 任意文字列 ID・記録のない旧操作・別 DB の操作 ID を、全ての操作入口（createDoc・reviseDoc・approve・revoke）が拒否する。同じバックアップ由来の別隔離 DB も区別し、正当な冪等再送は維持する。拒否は全ストア不変"
+    },
+    "HV01": {
+      "status": "pass",
+      "title": "HR-06/S-08: 配列の追加プロパティ・孤立サロゲート（値・キー）・非有限数等を全ての値受付入口が拒否し、正当な値（null・小数・Unicode・エスケープ）はバックアップ往復で同値。不正な epoch ヘッダは拒否する"
+    },
+    "HB01": {
+      "status": "pass",
+      "title": "HR-09/S-07: UTF-8 計数は中間バッファなしで TextEncoder と一致する。旧形式（epoch 欠落・retired 付きの旧行）は読み取れ、バックアップは DB 固有 ID を持ち込まない。ダイジェスト不一致は拒否。予算超過は複製前に拒否"
+    },
+    "PB4": {
+      "status": "pass",
+      "title": "H-PBT: DB 固有の操作世代・別 DB の操作・復元後の旧操作・終了済み下書きの独立モデル（シード 1〜20 と 2001〜2100 の 120 シード × 30 操作）。期待結果は「発行元の DB・世代・終了記録」だけから決め、実装の検査関数を使わない。拒否は全ストア不変"
+    }
+  }
+}

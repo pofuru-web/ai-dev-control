@@ -73,3 +73,11 @@ G01=INV-01/02（公開後の削除権失効・データ保全）、G02=新規（
 | `exportBackup` | 出力 | header に `epoch`（任意項目）。`dbId` は出力しない | HB01 |
 | `validateBackup` / `validateBackupBytes` | 検証 | — | 大きさ・予算は複製・Blob の前。UTF-8 は `utf8Bytes`（中間バッファなし） |
 | `testOnly` / `measurement` | 試験専用 | — | 通常入口は全封印を再検査（GS01）。製品ビルドからの除外は本実装前の課題 |
+
+## Phase 2B-0I による更新
+
+- ID は空でない文字列だけを受理（`isId` / `isOptId`）。新規の通常 ID は 256 バイト、`documents.id` は 256、内部派生 ID は 512 バイトまで。旧版 4 種の既存長 ID は維持（詳細は `storage-id-contract.md`）。
+- 現地復元の新 epoch は `現在 + 1`、隔離復元は `2`。`header.epoch` と行の epoch は履歴としてのみ扱い、この DB の dbId を名乗る未来世代の履歴は `future_generation` で拒否（`storage-history-contract.md`）。
+- 現地復元は現在の終了記録を常に保持する。下書きと終了記録の併存は、下書きが履歴の場合のみ。
+- 全書き込み入口の異常入力は `storage-invalid-input-matrix.md` に一覧。
+- 容量契約（16MiB・128MiB 予算・方式 C）は変更なし。

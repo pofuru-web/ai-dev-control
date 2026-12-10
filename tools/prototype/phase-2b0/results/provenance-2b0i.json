@@ -1,0 +1,60 @@
+{
+  "purpose": "測定証跡と対象ソースの対応（指示書 §47）",
+  "baseCommits": {
+    "initialHead": "2eead15a654e32c557aa4956d85ac4fc4475b424",
+    "pastBase": "faa25f5e5803bf97621e511ed11873cc6ca68be8",
+    "mainBase": "d91e09776533605980c3feaa3da0bc85849ad3f7"
+  },
+  "branch": "feature/phase2b-0i-storage-boundary-finalization",
+  "headAtGeneration": "73582bc579114878be0c5c81455f5cade8625b1d",
+  "measuredHead": "1ca2019dfeedfbbed2b09b2c98e15eeaa26dd1b2",
+  "prototypeSourceSha256Now": "d9a07fa2fad047028de3bca2aa8628849800bc4bcd2a7873e13f68f0adfee225",
+  "measuredSourceSha256": "d9a07fa2fad047028de3bca2aa8628849800bc4bcd2a7873e13f68f0adfee225",
+  "matches": {
+    "chromium-2b0i.json": true,
+    "pbt-extra-seeds-2b0i.json": true,
+    "pbt-regression-seeds-2b0i.json": true
+  },
+  "node": "v22.23.4",
+  "browserVersion": "153.0.8010.12",
+  "generatedAt": "2026-12-10T06:40:21.542Z",
+  "measuredFiles": [
+    "tools/prototype/phase-2b0/README.md",
+    "tools/prototype/phase-2b0/compare-2b0g.mjs",
+    "tools/prototype/phase-2b0/compare-2b0h.mjs",
+    "tools/prototype/phase-2b0/compare-prefix.mjs",
+    "tools/prototype/phase-2b0/gate.mjs",
+    "tools/prototype/phase-2b0/lib/approval.mjs",
+    "tools/prototype/phase-2b0/lib/backup.mjs",
+    "tools/prototype/phase-2b0/lib/canonical.mjs",
+    "tools/prototype/phase-2b0/lib/catalog.mjs",
+    "tools/prototype/phase-2b0/lib/isolated.mjs",
+    "tools/prototype/phase-2b0/lib/m2.mjs",
+    "tools/prototype/phase-2b0/lib/merge3.mjs",
+    "tools/prototype/phase-2b0/lib/migrate.mjs",
+    "tools/prototype/phase-2b0/lib/physical.mjs",
+    "tools/prototype/phase-2b0/lib/schema.mjs",
+    "tools/prototype/phase-2b0/lib/store.mjs",
+    "tools/prototype/phase-2b0/lib/strict-json.mjs",
+    "tools/prototype/phase-2b0/lib/utf8.mjs",
+    "tools/prototype/phase-2b0/page/index.html",
+    "tools/prototype/phase-2b0/run.mjs",
+    "tools/prototype/phase-2b0/tests-2b0d.mjs",
+    "tools/prototype/phase-2b0/tests-2b0e.mjs",
+    "tools/prototype/phase-2b0/tests-2b0f.mjs",
+    "tools/prototype/phase-2b0/tests-2b0g.mjs",
+    "tools/prototype/phase-2b0/tests-2b0h.mjs",
+    "tools/prototype/phase-2b0/tests-2b0i.mjs",
+    "tools/prototype/phase-2b0/tests-2b0j.mjs",
+    "tools/prototype/phase-2b0/tests-browser.mjs",
+    "tools/prototype/phase-2b0/tests-gates.mjs",
+    "tools/prototype/phase-2b0/tests-pbt.mjs",
+    "tools/prototype/phase-2b0/tests/pure.test.mjs"
+  ],
+  "commands": [
+    "PW_CHROMIUM_PATH=/opt/pw-browsers/chromium node tools/prototype/phase-2b0/run.mjs --out=chromium-2b0i.json",
+    "ADC_PBT_SEEDS=<3001-3040,5001-5050,6001-6040> node run.mjs PB1 PB2 PB3 PB4 PB5",
+    "ADC_PBT_SEEDS=1008,1011,1012 node run.mjs PB1 PB2 PB3 PB4 PB5"
+  ],
+  "note": "測定対象ソース（results を除く）が現在のソースと一致する場合、matches は全て true。文書・測定 JSON の追加コミットで HEAD は変わるが、測定対象ソースは変わらない"
+}

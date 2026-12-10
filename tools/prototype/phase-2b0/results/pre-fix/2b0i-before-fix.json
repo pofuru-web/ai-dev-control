@@ -1,0 +1,51 @@
+{
+ "purpose": "2B-0I 新規試験（tests-2b0j）を修正前 2eead15 のコードに当てた結果",
+ "base": "2eead15a654e32c557aa4956d85ac4fc4475b424",
+ "summary": {
+  "pass": 1,
+  "fail": 11,
+  "unverified": 0,
+  "not_run": 126,
+  "not_applicable": 0
+ },
+ "byTest": {
+  "IA01": "fail",
+  "IA02": "fail",
+  "IA03": "fail",
+  "IC02": "fail",
+  "IB01": "fail",
+  "IB02": "fail",
+  "IC01": "fail",
+  "ID01": "fail",
+  "IE01": "fail",
+  "IG01": "pass",
+  "IL01": "fail",
+  "PB5": "fail"
+ },
+ "note": "IG01 は互換性の対照（修正前後とも成立すべき）。反例の出自: C-14/C-01/C-02 は 2B-0HR のレビュー資料の原本、tests-2b0j の各試験は今回新規。A-* 断片は線束（harness）未入手のため単体再現不可（logs-before の A-*.log はその実行エラー）。",
+ "originalCounterexamples": [
+  "C-14",
+  "C-01",
+  "C-02"
+ ],
+ "newlyWritten": [
+  "IA01",
+  "IA02",
+  "IA03",
+  "IC02",
+  "IB01",
+  "IB02",
+  "IC01",
+  "ID01",
+  "IE01",
+  "IG01",
+  "IL01",
+  "PB5"
+ ],
+ "notReproducibleStandalone": [
+  "A-04",
+  "A-05",
+  "A-06",
+  "A-07"
+ ]
+}

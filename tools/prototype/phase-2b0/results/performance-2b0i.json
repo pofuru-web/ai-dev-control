@@ -1,0 +1,69 @@
+{
+  "purpose": "性能・容量の参考測定（HM01。1 回測定・合成データ・Chromium・このコンテナ。環境が異なる数値と単純比較しない）",
+  "from": "chromium-2b0i.json",
+  "source": {
+    "head": "1ca2019dfeedfbbed2b09b2c98e15eeaa26dd1b2",
+    "prototypeSourceSha256": "d9a07fa2fad047028de3bca2aa8628849800bc4bcd2a7873e13f68f0adfee225",
+    "uncommittedInPrototype": 0,
+    "node": "v22.23.4",
+    "pbtSeedsEnv": null,
+    "filter": null
+  },
+  "measurement": {
+    "unit": "ms",
+    "jsHeapAvailable": true,
+    "limits": {
+      "MAX_RECORD_LINE_BYTES": 8388608,
+      "MAX_TOTAL_BYTES": 16777216
+    },
+    "stages": [
+      {
+        "label": "1MiB",
+        "fileBytes": 1049499,
+        "writeMs": 41.2,
+        "exportMs": 44.6,
+        "validateMs": 36.9,
+        "inPlaceRestoreMs": 50.9,
+        "freshRestoreMs": 122.5,
+        "heapBeforeBytes": 6337157,
+        "heapAfterBytes": 23414036
+      },
+      {
+        "label": "4MiB",
+        "fileBytes": 4194855,
+        "writeMs": 179.9,
+        "exportMs": 172.3,
+        "validateMs": 126.2,
+        "inPlaceRestoreMs": 177.3,
+        "freshRestoreMs": 247.3,
+        "heapBeforeBytes": 41316122,
+        "heapAfterBytes": 57641062
+      },
+      {
+        "label": "14MiB",
+        "fileBytes": 14679382,
+        "writeMs": 961.1,
+        "exportMs": 326.1,
+        "validateMs": 474.9,
+        "inPlaceRestoreMs": 619.6,
+        "freshRestoreMs": 847,
+        "heapBeforeBytes": 8252824,
+        "heapAfterBytes": 248522576
+      }
+    ]
+  },
+  "previous": {
+    "2b0h-additional-work-14MiB": {
+      "exportMs": 255,
+      "validateMs": 397,
+      "restoreInPlaceMs": 541,
+      "restoreFreshMs": 565
+    },
+    "2b0hr-review-14MiB": {
+      "exportMs": 252,
+      "validateMs": 427,
+      "restoreInPlaceMs": 558,
+      "restoreFreshMs": 594
+    }
+  }
+}

@@ -21,3 +21,11 @@
 
 ## 試験
 GE01（隔離復元 × 複数回）、GE02（実行前/後バックアップ・復元の繰り返し・旧タブ・冪等再送・同一 ID 異入力）、GE03（結果の無い世代つき旧 ID）、PB3（k1/k2/k3）、PB2（k12/k14 をモデルに反映）、既存 DM04・EH03・DH01b（期待値を仕様どおり更新。結果文書に記載）。
+
+## Phase 2B-0I による更新
+
+- ID は空でない文字列だけを受理（`isId` / `isOptId`）。新規の通常 ID は 256 バイト、`documents.id` は 256、内部派生 ID は 512 バイトまで。旧版 4 種の既存長 ID は維持（詳細は `storage-id-contract.md`）。
+- 現地復元の新 epoch は `現在 + 1`、隔離復元は `2`。`header.epoch` と行の epoch は履歴としてのみ扱い、この DB の dbId を名乗る未来世代の履歴は `future_generation` で拒否（`storage-history-contract.md`）。
+- 現地復元は現在の終了記録を常に保持する。下書きと終了記録の併存は、下書きが履歴の場合のみ。
+- 全書き込み入口の異常入力は `storage-invalid-input-matrix.md` に一覧。
+- 容量契約（16MiB・128MiB 予算・方式 C）は変更なし。

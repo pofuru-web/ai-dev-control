@@ -1,0 +1,256 @@
+{
+ "phase": "2B-0I",
+ "base": "2eead15a654e32c557aa4956d85ac4fc4475b424",
+ "prototypeSourceSha256": "d9a07fa2fad047028de3bca2aa8628849800bc4bcd2a7873e13f68f0adfee225",
+ "note": "Codex 独立レビューではない。ZIP 自体のハッシュは別記",
+ "files": [
+  {
+   "path": "docs/v0.2/approvals/phase-2b-0i-approval-record.md",
+   "sha256": "fd32261b7854b8359d3040142dd9f82c91fa6780d3de85d94e687f707c14980c"
+  },
+  {
+   "path": "docs/v0.2/codex-review-request-2b-0ir.md",
+   "sha256": "ba24bf795b7f84e892a4679b784b1763d030c37de0bc3451f4ff2e4b785b07a5"
+  },
+  {
+   "path": "docs/v0.2/phase-2b0i-evaluation-tables.md",
+   "sha256": "8fca15f827d3bc39fe1aba0ffa54708ceec17d2b57fb86ff261d1cade79e2de1"
+  },
+  {
+   "path": "docs/v0.2/phase-2b0i-instructions.md",
+   "sha256": "e8c0fa6d75298ebf93e71e35fc6b9403fcabd7525ca1f00230321fcc62a89790"
+  },
+  {
+   "path": "docs/v0.2/phase-2b0i-results.md",
+   "sha256": "de4bbf8ad12177f848bd77d28f49435cc7711b22ebd3e79da9522ac6c5b931df"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0i-review-response.md",
+   "sha256": "26f66c66d7b863affc738bc7875c853af84796a90cf4b7638f33f49d0c5cd9a8"
+  },
+  {
+   "path": "docs/v0.2/storage-history-contract.md",
+   "sha256": "4385ecdbb20d5374916f9e3f77069b8422bd9801c435dbc07667b43cc08261a2"
+  },
+  {
+   "path": "docs/v0.2/storage-id-contract.md",
+   "sha256": "6e1252df1144e6cf95659b47618b9baaf6c6ebaeac538c4517ec29896fb43522"
+  },
+  {
+   "path": "docs/v0.2/storage-invalid-input-matrix.md",
+   "sha256": "75ae9de29e6ba31dcce22a53eb352e55b9533343136f5990ca02751217e7044f"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/capacity-2b0i.json",
+   "sha256": "997726dcc3f7a7cfd0a94f1319f64beb3134b6bb680632be664bc0c20d44cd86"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/chromium-2b0i.json",
+   "sha256": "3e7a2f3db71733dcedca9fc385901a6a3c5503a2b936a25fc0cf8674fa36f5a7"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/compatibility-2b0i.json",
+   "sha256": "db25c1cf9243ff8f40446c1c4fdfe73f7cdb18c06e7abcb2876f2628456eb8c4"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/generation-2b0i.json",
+   "sha256": "59679aef4b9a4caf019cda190bcd782da99839f6aa54896277837a4aca9c6734"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/history-2b0i.json",
+   "sha256": "f19893d6e3529a84876f1354573c98d324206fb1722e0a71a70c80863435e6d5"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/id-boundaries-2b0i.json",
+   "sha256": "baa24fc54caed537cbe1c0d5cc2d5f9f878f06201f0fccd50ef340803a1a3ef5"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/invalid-inputs-2b0i.json",
+   "sha256": "1eefda6e30714b56b415c11109280ee9c310d39b9aea8f683d6b0e4920ecf363"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/make-evidence-2b0i.mjs",
+   "sha256": "35c9fb4af0f542b48931d12b887abbd1343e4b90d5946a75ec93be62500fe6ca"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pbt-2b0i.json",
+   "sha256": "4701a20f60db9baf6e62d1e464df45654f0bf87471f33e630b0159992eeadd04"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pbt-extra-seeds-2b0i.json",
+   "sha256": "884b99d8baa79ad9a3df560cbd97e5c88958535cef6e57df9ca4ba8f740e1c47"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pbt-regression-seeds-2b0i.json",
+   "sha256": "f43617e270e93fd940a9a574ce0d8134eb9656dda25e181532c730bc0658e601"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/performance-2b0i.json",
+   "sha256": "38faba57cb19f4f6debc69884b919cf24c45f01c0d3b1f9420191fc2bee47296"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pre-fix/2b0i-after-fix-compare.json",
+   "sha256": "fa4c67fe6451f267e2d4678f351a4d2e0598c281e6c03c3eda682c085000917f"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pre-fix/2b0i-before-fix.json",
+   "sha256": "be9639b9182676e2d3ba4cb3a95d2611be4ebae935005156b9a73568108e3cfa"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/provenance-2b0i.json",
+   "sha256": "b09572224cf13c23997fd698421d56238ebcbb17e4bb1cb02147c9e66404b8c5"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/quality-2b0i.json",
+   "sha256": "20589b1bbe29d7d767965385f713aafdf40566c2408140e6397de3ec174cd0a1"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/recovery-2b0i.json",
+   "sha256": "bc5e384de120005ee9e67855e59b3329dee0c298547c057fa64e73b8a8002ecc"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/A-02-names.js.txt",
+   "sha256": "333253879b8abdc41474f35cbfdcd19f8a27b63499cccbb391f323ea6d65a47c"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/A-07-forged-history.js.txt",
+   "sha256": "6414f8b2fa467b1610202ec1aa8387230646ceaecfd76fb1fc8a2b4feed3101d"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-01-derived-id-overflow.mjs.txt",
+   "sha256": "59bc4d1866e297bd29bb4e4462dfacb5ef7d0d61bff8a46de4e29f4d1afe0909"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-13-fuzz-and-dups.mjs.txt",
+   "sha256": "3a14aedb4e674cd77d6f5c6fb3a7d486d9af9cfa90b1bc973b294e1865e2b5fd"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-10-huge-keys.mjs.txt",
+   "sha256": "9c2b42534142c81babc07d8f27d9c864253cb7a8dc0d2a555bf7b356a8c37296"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/A-11-run-abuse.js.txt",
+   "sha256": "c4fda4e6f095702611557a678e6279337bbfc9f7d250215417a6ebd66b28709c"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-15-id-256-boundary.mjs.txt",
+   "sha256": "a01ba0ae4f0aa817926df539e3e312fdbd7fed56f67fd703de999f70c000cb9e"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-04-backup-values.mjs.txt",
+   "sha256": "a1a84d74d23ea7d4646d1c1b3500246adbdddeff99bb8b33a047a259039dd042"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-08-restore-event-over-total.mjs.txt",
+   "sha256": "d74522332655497e359814bd1b8a93dcf5a69b2d51c473a751415aa5d8798693"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/A-04-ids.js.txt",
+   "sha256": "1b417592a2360ff5c575c6ae67fc9a8bb41b22408db718d93920dd7c98f941de"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/A-10-misc.js.txt",
+   "sha256": "a88fa766593f2df7cb005d2fb953d803c6c36f7f3b15d816b5a4201d3c078f72"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-06-max-generated-and-legacy.mjs.txt",
+   "sha256": "b5802e64e31334219faaf3bc25fec2b2464ccd50484bd1181c22b00f6b282fb1"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/README.md",
+   "sha256": "b45e9b5b31e410d80925fabd075f1374df9f4334859ea50ae2c0bdf2af168e6d"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/A-06-ended-restore.js.txt",
+   "sha256": "f703a767969b8173d608325c57cf80d91d6120ba560274a95a8a2760450da3e7"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-14-draft-falsy-docid.mjs.txt",
+   "sha256": "eeb259d4227e5ad50f4dc50f950acbd25229b36bc48561d2bbab51f4cc70b627"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-02-evrestore-chain.mjs.txt",
+   "sha256": "b885a26b591146e45e45504fbbc690cfa8a731b964221f3f86ed41892c8e32e8"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/A-05-upper-op.js.txt",
+   "sha256": "f5e936b87ecc4005f009b36086277fac43f77b7488d6bb3ec506cbcb4380e15b"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-03-values.mjs.txt",
+   "sha256": "fcf809c7064ab69be24c01f93acc6b1a75f8b5548d16f0393ef324a8fc9215b9"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-07-uncapped-keys.mjs.txt",
+   "sha256": "20bbe21f14e9ab3cece205d55ce8521af84cb18cbc028f4e10d19089f9932cca"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/A-03-stale-reclaim-vs-plain-open.js.txt",
+   "sha256": "7e6f50a5b8453ffdcd8b5e107efa22dc61e5126b954a29c751baa2b357f3f40d"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-12-mutation.mjs.txt",
+   "sha256": "f49248194f6dc4ccbf4ee8b2b400074fa261c6a253e116cd031b50431e73ea16"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/lib.mjs.txt",
+   "sha256": "aff817a2eea9fd3ead52473416d7f923857469ae09391de8b437167a13c03fd7"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/A-09-capacity.js.txt",
+   "sha256": "dda00a3075920d05acaf2be966c68b5c1bc1010550607a76fda5648ebf4f7836"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-05-deep-nesting.mjs.txt",
+   "sha256": "567156c80d05db6d4cc6f7b98e708948666269c7bfd3ea6b3eaefab9cdfecb49"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-11-import-hostile-parser.mjs.txt",
+   "sha256": "c85bf00f5b5c65ea3f807f98ebd15b0f5b863f41c0802d6a3ebbf1202baeccc4"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-09-boundaries.mjs.txt",
+   "sha256": "3f7239ca81de4996c910aa9a99abf69fb9ed2e512ae66a10fa713a3a8f301cb1"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/A-01-phantom-claim.js.txt",
+   "sha256": "342a4508bd07c1439ec406b9d3553a5411b04689ea0234614e5f1e324b02fcde"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/A-08-history.js.txt",
+   "sha256": "6ad8078bbce60a44b920971d5f7fc80e7d927647be017e05c7290b497e038c0b"
+  },
+  {
+   "path": "docs/v0.2/reviews/phase-2b-0hr/counterexamples/C-05b.mjs.txt",
+   "sha256": "cc0790de161c9ac778aa8d119fae3909a89b7273c72bef4b77b3e7916231d466"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pre-fix/logs-before/A-04-ids.log",
+   "sha256": "8912b6d0ac62a122d32fc655e8ff3046174f7304f1c742911787d18069cca939"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pre-fix/logs-before/C-14-draft-falsy-docid.log",
+   "sha256": "469dcc8bbae52d7631b92ee387dbf92688db9f68637ca2f430d7e8b8b3b6b181"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pre-fix/logs-before/C-01-derived-id-overflow.log",
+   "sha256": "1a1b3c5061278735e5aa09ba69419ed60313e786ba23025848d021c226cf2a2d"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pre-fix/logs-before/A-07-forged-history.log",
+   "sha256": "0db78f406a29bfa545b23f0c524a32e0605e52510d023f9f77d700de321701bd"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pre-fix/logs-before/A-06-ended-restore.log",
+   "sha256": "544f824074a88e22c050f58720d640edc8e199e8ae368fc4ba15d882786d6cca"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pre-fix/logs-before/A-05-upper-op.log",
+   "sha256": "2f2bd5df30dd7106b83dba311c81e9f92a4b187be0d266c97751df99a724c389"
+  },
+  {
+   "path": "tools/prototype/phase-2b0/results/pre-fix/logs-before/C-02-evrestore-chain.log",
+   "sha256": "5dec72ce2957c0283e72a4c2940b4472f3d5a836482fbd9ca4c1c3ab03c7ce1e"
+  }
+ ]
+}

@@ -1,0 +1,69 @@
+{
+ "purpose": "同じ新規試験の修正前後比較",
+ "base": "2eead15a654e32c557aa4956d85ac4fc4475b424",
+ "beforeSummary": {
+  "pass": 1,
+  "fail": 11,
+  "unverified": 0,
+  "not_run": 126,
+  "not_applicable": 0
+ },
+ "afterSummary": {
+  "pass": 132,
+  "fail": 0,
+  "unverified": 0,
+  "not_run": 0,
+  "not_applicable": 6
+ },
+ "perTest": {
+  "IA01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IA02": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IA03": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IC02": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IB01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IB02": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IC01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "ID01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IE01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IG01": {
+   "before": "pass",
+   "after": "pass"
+  },
+  "IL01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "PB5": {
+   "before": "fail",
+   "after": "pass"
+  }
+ },
+ "regressionsInOtherTests": []
+}

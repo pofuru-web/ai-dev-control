@@ -1,0 +1,42 @@
+{
+  "purpose": "異常入力（V01〜V20）と全書き込み入口の試験結果（chromium-2b0i.json からの抽出）",
+  "from": "chromium-2b0i.json",
+  "source": {
+    "head": "1ca2019dfeedfbbed2b09b2c98e15eeaa26dd1b2",
+    "prototypeSourceSha256": "d9a07fa2fad047028de3bca2aa8628849800bc4bcd2a7873e13f68f0adfee225",
+    "uncommittedInPrototype": 0,
+    "node": "v22.23.4",
+    "pbtSeedsEnv": null,
+    "filter": null
+  },
+  "tests": {
+    "IA01": {
+      "status": "pass",
+      "title": "I-H01/I-01: 全ての書き込み入口が、ID・参照項目の不正な型・空値（\"\" ・0・false・数値・配列・オブジェクト・孤立サロゲート）を拒否し、拒否前後で全ストアが不変。null/省略が許される任意参照と正常な ID は受理し、成功後のバックアップ往復が成立する"
+    },
+    "IA02": {
+      "status": "pass",
+      "title": "I-H01/I-01: 復元（バックアップ検証）側も、falsy・不正型の参照 ID（下書きの docId・タスクの projectId・文書の taskId 等）と、不正な形の操作結果を明示的に拒否し、検証が例外を投げない"
+    },
+    "IA03": {
+      "status": "pass",
+      "title": "内部レビュー A: 破壊操作のフラグ（force）は真偽値だけ・falsy な reviewOutcome/acceptanceResult は黙って null にせず拒否・復元で取り込んだ別 DB／形式外の下書きも終了（削除）できるが保存はできない"
+    },
+    "IL01": {
+      "status": "pass",
+      "title": "I-L03/I-L09: 低水準の名前確保は予約名（adc-catalog）・空・非文字列を拒否する。深い入れ子の入力は {ok:false} で拒否され例外にならない（状態は不変）。run() の拒否コードは文字列"
+    },
+    "PB5": {
+      "status": "pass",
+      "title": "I-PBT: 異常入力の独立モデル（シード 1〜20 と 4001〜4080 の 100 シード × 30 操作）。期待結果は「null/省略か、モデルが知る実在の ID だけ受理」というモデル自身の規則で決め、拒否は全ストア不変、受理後は常に出力→検証→隔離復元が成立する"
+    },
+    "HV01": {
+      "status": "pass",
+      "title": "HR-06/S-08: 配列の追加プロパティ・孤立サロゲート（値・キー）・非有限数等を全ての値受付入口が拒否し、正当な値（null・小数・Unicode・エスケープ）はバックアップ往復で同値。不正な epoch ヘッダは拒否する"
+    },
+    "HR01": {
+      "status": "pass",
+      "title": "HR-04: 差し替えられた旧版パーサが不正な参照・主キーを返しても、新保存基盤が独立に検査して取り込みを拒否し（DB 不変）、正当なデータは取り込める"
+    }
+  }
+}

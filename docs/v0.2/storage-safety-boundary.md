@@ -124,3 +124,11 @@ API ごとの対応は [`storage-api-invariant-matrix.md`](./storage-api-invaria
 | 派生レコードに含まれる ID（links・events・opResults・approvals の行） | 行長を書き込み前に検査（`osz`。超過は `record_too_large` で全体を破棄）。長い互換 ID が派生行で倍増しても出力不能な行を作らない。 |
 
 この規則は新たな互換制限ではない（正規の出力にこの長さを超える内部生成 ID は存在しない）。旧版由来 ID の長さは引き続き制限しない。
+
+## Phase 2B-0I による更新
+
+- ID は空でない文字列だけを受理（`isId` / `isOptId`）。新規の通常 ID は 256 バイト、`documents.id` は 256、内部派生 ID は 512 バイトまで。旧版 4 種の既存長 ID は維持（詳細は `storage-id-contract.md`）。
+- 現地復元の新 epoch は `現在 + 1`、隔離復元は `2`。`header.epoch` と行の epoch は履歴としてのみ扱い、この DB の dbId を名乗る未来世代の履歴は `future_generation` で拒否（`storage-history-contract.md`）。
+- 現地復元は現在の終了記録を常に保持する。下書きと終了記録の併存は、下書きが履歴の場合のみ。
+- 全書き込み入口の異常入力は `storage-invalid-input-matrix.md` に一覧。
+- 容量契約（16MiB・128MiB 予算・方式 C）は変更なし。

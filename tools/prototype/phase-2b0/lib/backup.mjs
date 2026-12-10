@@ -76,7 +76,7 @@ export async function exportBackup(db, opts = {}) {
   // 総量契約: 出力できるのは、既定の復元で戻せる大きさまで（保存側の上限 MAX_TOTAL_BYTES と同じ。超過データは読み取りだけ可能で、出力は断る）
   if (lines.reduce((n, l) => n + utf8Len(l) + 1, 0) > totalLimit()) return { ok: false, code: 'exceeds_total_limit' };
   if (lines.some((l) => lineTooLarge(l, MAX_RECORD_LINE_BYTES))) return { ok: false, code: 'record_too_large' }; // 復元できない出力を作らない（データは読み取り可能なまま。保存契約より前に作られたレコード向け）
-  const header = JSON.stringify({ type: 'header', format: 'adc-backup', formatVersion: 3, schemaVersion: 3, hashVersion: 1, stores: PORTABLE, counts, changeSeq: st.changeSeq, draftSeq: st.draftSeq, epoch: st.epoch }); // epoch は加算的な任意項目（旧ファイルには無い）。新規隔離復元が元 DB の世代より後の世代を確立するために使う
+  const header = JSON.stringify({ type: 'header', format: 'adc-backup', formatVersion: 3, schemaVersion: 3, hashVersion: 1, stores: PORTABLE, counts, changeSeq: st.changeSeq, draftSeq: st.draftSeq, epoch: st.epoch, ...(st.dbId ? { dbId: st.dbId } : {}) }); // epoch は加算的な任意項目（旧ファイルには無い）。新規隔離復元が元 DB の世代より後の世代を確立するために使う
   const body = header + '\n' + lines.map((l) => l + '\n').join('');
   const digest = await sha256Hex(body); // 非同期ハッシュはトランザクション終了後
   return { ok: true, text: body + JSON.stringify({ type: 'footer', complete: true, counts, sha256: digest }) + '\n', snapshot: { epoch: st.epoch, changeSeq: st.changeSeq, draftSeq: st.draftSeq } };
@@ -134,6 +134,8 @@ export async function validateBackup(text, limits = LIMITS, opts = {}) {
   if (!Number.isSafeInteger(header.changeSeq) || header.changeSeq < 0 || !Number.isSafeInteger(header.draftSeq) || header.draftSeq < 0) return fail('bad_seq');
   // 世代 epoch は任意項目（旧ファイルには無い）。ある場合は 1 以上の安全整数でなければならない（文字列・負数・小数・範囲外を黙って無視しない。S-07）
   if ('epoch' in header && !isPosInt(header.epoch)) return fail('invalid_epoch');
+  // dbId（出力元の DB 固有 ID）も任意項目（旧ファイルには無い。I-04 の内部レビュー B）。履歴の判定で「出力元 DB の世代」と「別 DB で発行された履歴」を区別するために使う。ある場合は小文字 UUID でなければならない
+  if ('dbId' in header && !(typeof header.dbId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(header.dbId))) return fail('invalid_dbid');
   if (footer.type !== 'footer' || footer.complete !== true) return fail('no_complete_footer');
   const bodyLen = raw.slice(0, -1).reduce((n, l) => n + l.length + 1, 0);
   if ((await sha256Hex(text.slice(0, bodyLen))) !== footer.sha256) return fail('digest_mismatch');
@@ -148,7 +150,7 @@ export async function validateBackup(text, limits = LIMITS, opts = {}) {
     counts[r.store]++; data[r.store].push(r.value);
   }
   if (JSON.stringify(counts) !== JSON.stringify(header.counts) || JSON.stringify(counts) !== JSON.stringify(footer.counts)) return fail('count_mismatch');
-  const problems = await verifySnapshot(data, { epoch: header.epoch });
+  const problems = await verifySnapshot(data, { epoch: header.epoch, dbId: header.dbId ?? null });
   if (problems.length) return fail('integrity', problems);
   // 行の連番がヘッダの高水位を超えるファイルは自己矛盾（復元後の採番を壊す）。
   if (Math.max(...['events', 'revisions', 'approvals', 'links', 'opResults'].map((x) => maxBy(data[x], 'createdSeq'))) > header.changeSeq || maxBy(data.drafts, 'updatedSeq') > header.draftSeq) return fail('seq_beyond_header');

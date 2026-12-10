@@ -249,7 +249,7 @@ export function register({ test, assert, eq }) {
       const big = new Uint8Array(3 * 1024 * 1024); o.budget = (await backup.restoreIntoFresh(nf + 'bg', big, { budgetBytes: 1024 * 1024 })).code; o.noDb = !(await indexedDB.databases()).some((x) => x.name.startsWith(nf + 'bg'));
       return o;
     }, { db, nf });
-    eq([r.utf8, r.headerKeys], [true, []], 'UTF-8 計数の一致・バックアップに DB 固有 ID を含めない: ' + JSON.stringify(r));
+    eq([r.utf8, r.headerKeys], [true, ['dbId']], 'UTF-8 計数の一致・バックアップの header は出力元の dbId を情報として記録するだけで（I-04 内部レビュー B: 履歴判定用の任意項目。要・家主確認）、復元先は必ず新しい DB 固有 ID を持つ（下の dbIds で確認）: ' + JSON.stringify(r));
     eq(r.dbIds, [true, true, true, true, true], '同じバックアップから作った隔離 DB は互いに異なる DB 固有 ID・元より後の世代を持つ');
     eq(r.old, [true, true], '旧形式（epoch 欠落・retired 付きの旧行）を読み取れる'); eq(r.digest, [true, 'digest_mismatch'], 'ダイジェスト不一致は拒否'); eq([r.budget, r.noDb], ['over_budget', true], '予算超過は拒否され、領域も作られない');
   });

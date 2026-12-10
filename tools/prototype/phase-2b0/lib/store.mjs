@@ -545,9 +545,9 @@ function opResultShapeProblem(o) {
   if (o.kind === 'doc.create' && !isPosInt(r.docNo)) return 'result_fields';
   return null;
 }
-/** 履歴（現在の操作・セッションとして通用しない ID）か。別 DB（dbId が異なる、または検証先の DB が未定）で発行された ID は、世代の数値に関わらず通用しない。
- *  この DB 自身の ID は、現在の世代より前のものだけが履歴。検証先が未定（バックアップ単体の検証）のときは、この DB を名乗る未来世代の行を復元の入口（future_generation）が別に拒否する。 */
-const isHistoryId = (id, kind, epoch, dbId) => { const t = parseTag(id); return !!t && t.kind === kind && (dbId == null || t.dbId !== dbId || (isPosInt(epoch) && t.epoch < epoch)); };
+/** 履歴（現在の操作・セッションとして通用しない ID）か。別 DB（dbId が異なる）で発行された ID は、世代の数値に関わらず通用しない。この DB 自身の ID は、現在の世代より前のものだけが履歴。
+ *  dbId が未定（出力元を記録しない旧形式のファイル）のときは世代の比較だけで判定する。この DB を名乗る未来世代の行は、復元の入口（future_generation）が別に拒否する。 */
+const isHistoryId = (id, kind, epoch, dbId) => { const t = parseTag(id); return !!t && t.kind === kind && (t.dbId !== (dbId ?? t.dbId) || (isPosInt(epoch) && t.epoch < epoch)); };
 async function verifySnapshotInner(all, { epoch = null, dbId = null } = {}) {
   const problems = []; const P = (code, id) => problems.push({ code, id });
   // 参照項目の型（I-01）: 必須の参照は空でない文字列、任意の参照は null/省略/空でない文字列。falsy を「参照なし」として黙って通さない。

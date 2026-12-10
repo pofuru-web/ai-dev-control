@@ -1,0 +1,26 @@
+{
+ "chainLen": 498,
+ "lastFileId": 512,
+ "fileValid": [
+  true,
+  null
+ ],
+ "restore": [
+  true,
+  null,
+  {
+   "epoch": 2,
+   "changeSeq": 101
+  }
+ ],
+ "export": true,
+ "OWN_VALIDATE": [
+  false,
+  "integrity",
+  "[{\"code\":\"id_too_long\",\"id\":\"events:evrestore/2/101+++++++++++++++++++++++++\"}]"
+ ],
+ "OWN_RESTORE": [
+  false,
+  "integrity"
+ ]
+}

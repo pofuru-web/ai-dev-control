@@ -1,0 +1,85 @@
+{
+ "validate_511": [
+  511,
+  true,
+  null,
+  "\"\""
+ ],
+ "validate_512": [
+  512,
+  true,
+  null,
+  "\"\""
+ ],
+ "validate_513": [
+  513,
+  false,
+  "integrity",
+  "[{\"code\":\"id_too_long\",\"id\":\"documents:doc_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\""
+ ],
+ "validate_512_multibyte": [
+  512,
+  true,
+  null
+ ],
+ "docId506": {
+  "reviseWithLink": [
+   true,
+   "ownValidate=ok"
+  ],
+  "delete": [
+   true,
+   "ownValidate=ok"
+  ]
+ },
+ "docId507": {
+  "reviseWithLink": [
+   true,
+   "ownValidate=ok"
+  ],
+  "delete": [
+   true,
+   "ownValidate=integrity"
+  ]
+ },
+ "docId508": {
+  "reviseWithLink": [
+   true,
+   "ownValidate=ok"
+  ],
+  "delete": [
+   true,
+   "ownValidate=integrity"
+  ]
+ },
+ "docId509": {
+  "reviseWithLink": [
+   true,
+   "ownValidate=integrity"
+  ],
+  "delete": [
+   true,
+   "ownValidate=integrity"
+  ]
+ },
+ "docId510": {
+  "reviseWithLink": [
+   true,
+   "ownValidate=integrity"
+  ],
+  "delete": [
+   true,
+   "ownValidate=integrity"
+  ]
+ },
+ "docId512": {
+  "reviseWithLink": [
+   true,
+   "ownValidate=integrity"
+  ],
+  "delete": [
+   true,
+   "ownValidate=integrity"
+  ]
+ }
+}

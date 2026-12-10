@@ -1,0 +1,42 @@
+{
+ "empty": {
+  "save": "ok",
+  "verifyAll": "[{\"code\":\"draft_doc_missing\",\"id\":\"s1.a788294b-91e3-489b-ad92-df317c0e975a.4eb21ec6-847d-481f-b24c-39d0525d5621\"}]",
+  "export": "ok",
+  "OWN_VALIDATE": "integrity[{\"code\":\"draft_doc_missing\",\"id\":\"s1.a788294b-91e3-489b-ad92-df317c0e975a.4eb21ec6-847d-481f-b24c-39d0525d5621\"}]",
+  "OWN_RESTORE": "integrity",
+  "rows": "[[\"\",null]]"
+ },
+ "zero": {
+  "save": "ok",
+  "verifyAll": "[{\"code\":\"draft_doc_missing\",\"id\":\"s1.cdf4d96c-9991-45b1-b04a-546dad90d971.8bdefca4-5034-4d61-86ca-008a367ef307\"}]",
+  "export": "ok",
+  "OWN_VALIDATE": "integrity[{\"code\":\"draft_doc_missing\",\"id\":\"s1.cdf4d96c-9991-45b1-b04a-546dad90d971.8bdefca4-5034-4d61-86ca-008a367ef307\"}]",
+  "OWN_RESTORE": "integrity",
+  "rows": "[[0,null]]"
+ },
+ "false": {
+  "save": "ok",
+  "verifyAll": "[{\"code\":\"draft_doc_missing\",\"id\":\"s1.7b138f6c-bdad-4552-970a-4fc035ad0520.c9caad9b-80df-4a2d-90bf-a3eaf3e2ac18\"}]",
+  "export": "ok",
+  "OWN_VALIDATE": "integrity[{\"code\":\"draft_doc_missing\",\"id\":\"s1.7b138f6c-bdad-4552-970a-4fc035ad0520.c9caad9b-80df-4a2d-90bf-a3eaf3e2ac18\"}]",
+  "OWN_RESTORE": "integrity",
+  "rows": "[[false,null]]"
+ },
+ "null": {
+  "save": "ok",
+  "verifyAll": "[]",
+  "export": "ok",
+  "OWN_VALIDATE": "ok",
+  "OWN_RESTORE": "ok",
+  "rows": "[[null,null]]"
+ },
+ "undef-default": {
+  "save": "ok",
+  "verifyAll": "[]",
+  "export": "ok",
+  "OWN_VALIDATE": "ok",
+  "OWN_RESTORE": "ok",
+  "rows": "[[null,null]]"
+ }
+}

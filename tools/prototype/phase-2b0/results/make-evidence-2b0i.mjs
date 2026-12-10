@@ -1,0 +1,28 @@
+// Phase 2B-0I §46・§47: 測定証跡の整理スクリプト（chromium-2b0i.json などから、対応関係つきの証跡 JSON を生成する）。製品コードではない。
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { execSync } from 'node:child_process';
+const R = path.dirname(new URL(import.meta.url).pathname); const ROOT = path.resolve(R, '../../../..'); const PROTO = path.join(ROOT, 'tools/prototype/phase-2b0');
+const j = (f) => JSON.parse(fs.readFileSync(path.join(R, f), 'utf8')); const w = (f, o) => fs.writeFileSync(path.join(R, f), JSON.stringify(o, null, 2) + '\n');
+const sh = (c) => execSync(c, { cwd: ROOT, encoding: 'utf8' }).trim();
+const srcFiles = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.name === 'results' ? [] : e.isDirectory() ? srcFiles(path.join(d, e.name)) : [path.join(d, e.name)])).sort();
+const hsh = crypto.createHash('sha256'); for (const f of srcFiles(PROTO)) { hsh.update(path.relative(PROTO, f)); hsh.update(fs.readFileSync(f)); } const nowSha = hsh.digest('hex');
+const main = j('chromium-2b0i.json'); const by = Object.fromEntries(main.results.map((r) => [r.id, r]));
+const same = (f) => j(f).source?.prototypeSourceSha256 === nowSha;
+const files = { 'chromium-2b0i.json': main.source.prototypeSourceSha256 === nowSha, 'pbt-extra-seeds-2b0i.json': same('pbt-extra-seeds-2b0i.json'), 'pbt-regression-seeds-2b0i.json': same('pbt-regression-seeds-2b0i.json') };
+const pick = (ids) => Object.fromEntries(ids.map((i) => [i, { status: by[i]?.status, title: by[i]?.title }]));
+const detail = (f) => Object.fromEntries(j(f).results.filter((r) => /^PB/.test(r.id)).map((r) => [r.id, { status: r.status, detail: r.detail ?? null }]));
+const pbtDefault = Object.fromEntries(main.results.filter((r) => /^PB/.test(r.id)).map((r) => [r.id, { status: r.status, detail: r.detail ?? null }]));
+const meta = { baseCommits: { initialHead: '2eead15a654e32c557aa4956d85ac4fc4475b424', pastBase: 'faa25f5e5803bf97621e511ed11873cc6ca68be8', mainBase: 'd91e09776533605980c3feaa3da0bc85849ad3f7' }, branch: sh('git rev-parse --abbrev-ref HEAD'), headAtGeneration: sh('git rev-parse HEAD'), measuredHead: main.source.head, prototypeSourceSha256Now: nowSha, measuredSourceSha256: main.source.prototypeSourceSha256, matches: files, node: main.source.node, browserVersion: main.version, generatedAt: new Date().toISOString() };
+w('provenance-2b0i.json', { purpose: '測定証跡と対象ソースの対応（指示書 §47）', ...meta, measuredFiles: srcFiles(PROTO).map((f) => path.relative(ROOT, f)), commands: ['PW_CHROMIUM_PATH=/opt/pw-browsers/chromium node tools/prototype/phase-2b0/run.mjs --out=chromium-2b0i.json', 'ADC_PBT_SEEDS=<3001-3040,5001-5050,6001-6040> node run.mjs PB1 PB2 PB3 PB4 PB5', 'ADC_PBT_SEEDS=1008,1011,1012 node run.mjs PB1 PB2 PB3 PB4 PB5'], note: '測定対象ソース（results を除く）が現在のソースと一致する場合、matches は全て true。文書・測定 JSON の追加コミットで HEAD は変わるが、測定対象ソースは変わらない' });
+w('invalid-inputs-2b0i.json', { purpose: '異常入力（V01〜V20）と全書き込み入口の試験結果（chromium-2b0i.json からの抽出）', from: 'chromium-2b0i.json', source: main.source, tests: pick(['IA01', 'IA02', 'IA03', 'IL01', 'PB5', 'HV01', 'HR01']) });
+w('id-boundaries-2b0i.json', { purpose: 'ID の型・長さ・派生 ID の有界化の試験結果', from: 'chromium-2b0i.json', source: main.source, tests: pick(['IA01', 'IB01', 'IB02', 'HI01', 'HL01', 'IG01']) });
+w('history-2b0i.json', { purpose: '履歴・終了記録・下書きの保全の試験結果', from: 'chromium-2b0i.json', source: main.source, tests: pick(['IC01', 'IC02', 'HD01', 'GE01', 'GE02', 'GE03', 'EH04b']) });
+w('generation-2b0i.json', { purpose: 'バックアップ世代と実行世代の分離・DB 識別子の正規形の試験結果', from: 'chromium-2b0i.json', source: main.source, tests: pick(['ID01', 'IE01', 'HE01', 'HV01', 'HB01', 'PB4']) });
+w('recovery-2b0i.json', { purpose: '復旧契約・名前確保・隔離復元の試験結果', from: 'chromium-2b0i.json', source: main.source, tests: pick(['GRC01', 'GS01', 'GB01', 'HN01', 'HN02', 'HX01', 'HX03', 'HH01', 'GN01', 'GN02']) });
+w('compatibility-2b0i.json', { purpose: 'バックアップ互換・旧版互換 ID・値契約の試験結果', from: 'chromium-2b0i.json', source: main.source, tests: pick(['HB01', 'HV01', 'HL01', 'HI01', 'HR01', 'GL01', 'GV01', 'HX02', 'IG01', 'IB01']) });
+w('capacity-2b0i.json', { purpose: '容量契約の試験結果と性能・容量の参考測定（HM01）。参考値であり合否基準ではない', from: 'chromium-2b0i.json', source: main.source, contractTests: pick(['HC01', 'GC01', 'GC02', 'GRC01', 'FC01', 'FC02', 'FC03', 'HX02']), reference: by.HM01?.detail ?? null });
+w('performance-2b0i.json', { purpose: '性能・容量の参考測定（HM01。1 回測定・合成データ・Chromium・このコンテナ。環境が異なる数値と単純比較しない）', from: 'chromium-2b0i.json', source: main.source, measurement: by.HM01?.detail ?? null, previous: { '2b0h-additional-work-14MiB': { exportMs: 255, validateMs: 397, restoreInPlaceMs: 541, restoreFreshMs: 565 }, '2b0hr-review-14MiB': { exportMs: 252, validateMs: 427, restoreInPlaceMs: 558, restoreFreshMs: 594 } } });
+w('pbt-2b0i.json', { purpose: 'PB1〜PB5 の既定シードの結果（全体実行）', from: 'chromium-2b0i.json', source: main.source, pbt: pbtDefault });
+const ex = j('pbt-extra-seeds-2b0i.json'); const rg = j('pbt-regression-seeds-2b0i.json');
+w('pbt-extra-seeds-2b0i.json', { ...ex, summaryByTest: detail('pbt-extra-seeds-2b0i.json'), seedRanges: ['3001-3040', '5001-5050', '6001-6040'] });
+w('pbt-regression-seeds-2b0i.json', { ...rg, summaryByTest: detail('pbt-regression-seeds-2b0i.json'), seeds: [1008, 1011, 1012] });
+console.log(JSON.stringify({ nowSha, measured: main.source.prototypeSourceSha256, files, summary: main.summary }, null, 1));

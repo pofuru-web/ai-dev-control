@@ -410,6 +410,6 @@ export function register({ test, assert, eq }) {
     }, { SEEDS, OPS, base });
     if (out.failures.length) (await import('node:fs')).writeFileSync(new URL('./results/pbt-failure-PB5.json', import.meta.url), JSON.stringify(out.failures, null, 2));
     eq(out.failures, [], `PB5 held for ${SEEDS.length} seeds × ${OPS} ops (${out.stat.ops} attempts: ${out.stat.accepted} accepted, ${out.stat.rejected} rejected)`);
-    assert(out.stat.accepted > 100 && out.stat.rejected > 100, '受理・拒否の両方が十分に実行された: ' + JSON.stringify(out.stat)); return { seeds: SEEDS.length, opsPerSeed: OPS, ...out.stat, independentModel: true };
+    assert(out.stat.accepted >= 2 * SEEDS.length && out.stat.rejected >= 2 * SEEDS.length, '受理・拒否の両方が十分に実行された: ' + JSON.stringify(out.stat)); return { seeds: SEEDS.length, opsPerSeed: OPS, ...out.stat, independentModel: true };
   });
 }

@@ -81,3 +81,7 @@ G01=INV-01/02（公開後の削除権失効・データ保全）、G02=新規（
 - 現地復元は現在の終了記録を常に保持する。下書きと終了記録の併存は、下書きが履歴の場合のみ。
 - 全書き込み入口の異常入力は `storage-invalid-input-matrix.md` に一覧。
 - 容量契約（16MiB・128MiB 予算・方式 C）は変更なし。
+
+## Phase 2B-0J 更新
+
+- `applyRestore` に最終保存状態検査を追加（行長・履歴整合）。`createDoc` の採番行書き込みを `osz` に変更。他の API の契約は変更なし。同種の穴の調査は `storage-restore-invariant-matrix.md`。

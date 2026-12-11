@@ -132,3 +132,9 @@ API ごとの対応は [`storage-api-invariant-matrix.md`](./storage-api-invaria
 - 現地復元は現在の終了記録を常に保持する。下書きと終了記録の併存は、下書きが履歴の場合のみ。
 - 全書き込み入口の異常入力は `storage-invalid-input-matrix.md` に一覧。
 - 容量契約（16MiB・128MiB 予算・方式 C）は変更なし。
+
+## Phase 2B-0J 更新
+
+- **復元の最終保存状態検査**（`finalStateProblem`）: 現地復元の統合後、コミット前に同一トランザクションで全ポータブルストアを読み直し、(1) 各行の出力行が 8MiB 以内、(2) 履歴を含む検証（`verifySnapshot`、新 epoch・現行 dbId 基準）が通ることを確認する。違反は全体拒否（`record_too_large` / `ended_session_conflict` / `final_state_invalid`）で、現在の DB は不変。
+- 不変条件: 復元または保存に成功した DB は、出力して再検証できる。安全に全体拒否することは許容する。
+- 詳細は `storage-restore-invariant-matrix.md`。

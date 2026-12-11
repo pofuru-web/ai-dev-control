@@ -1,0 +1,28 @@
+{
+ "purpose": "容量契約の維持",
+ "limits": {
+  "total": 16777216,
+  "normal": 16515072,
+  "reserveKiB": 256,
+  "rowBytes": 8388608,
+  "budgetMiB": 128
+ },
+ "tests": {
+  "GC01": {
+   "status": "pass"
+  },
+  "GRC01": {
+   "status": "pass"
+  },
+  "ID01": {
+   "status": "pass"
+  },
+  "HD01": {
+   "status": "pass"
+  },
+  "JB01": {
+   "status": "pass"
+  }
+ },
+ "relaxed": false
+}

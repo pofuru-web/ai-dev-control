@@ -1,0 +1,15 @@
+{
+ "purpose": "IR-M02・J-04",
+ "tests": {
+  "JD01": {
+   "status": "pass"
+  },
+  "IB01": {
+   "status": "pass"
+  }
+ },
+ "accepted": "261〜478",
+ "held": "479 以上（全体拒否・全ストア不変。家主判断事項）",
+ "maxLegacyDocIdBytes": 478,
+ "doc": "docs/v0.2/storage-legacy-document-id-compatibility.md"
+}

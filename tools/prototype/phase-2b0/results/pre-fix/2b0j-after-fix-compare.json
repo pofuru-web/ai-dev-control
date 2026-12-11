@@ -1,0 +1,41 @@
+{
+ "purpose": "修正前後の比較",
+ "beforeAfter": {
+  "IB01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "JA01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "JB01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "JC01": {
+   "before": "pass",
+   "after": "pass"
+  },
+  "JD01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "JB02": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "PB6": {
+   "before": "fail",
+   "after": "pass"
+  }
+ },
+ "after": {
+  "pass": 141,
+  "fail": 0,
+  "unverified": 0,
+  "not_run": 0,
+  "not_applicable": 6
+ },
+ "prototypeSourceSha256": "b9719455e80d332dfe218cba2de6572a88defc54af4c2566e597a4691c05de25"
+}

@@ -1,0 +1,22 @@
+{
+ "base": "2aefdcff13fc99ff5cfa5752abe1f7c50af34f06",
+ "mainRef": "d91e09776533605980c3feaa3da0bc85849ad3f7",
+ "branch": "feature/phase2b-0j-restore-invariant-closure",
+ "fullRunHead": "553b7fd9cf595a52e37cf2aece5759893c3539aa",
+ "prototypeSourceSha256": "b9719455e80d332dfe218cba2de6572a88defc54af4c2566e597a4691c05de25",
+ "uncommittedInPrototype": 0,
+ "hashMethod": "run.mjs: tools/prototype/phase-2b0 配下（results を除く）の全ファイルの相対パスと内容の SHA-256",
+ "pbtSameSource": {
+  "extra": true,
+  "regression": true
+ },
+ "beforeTreeDiffersFromFinal": true,
+ "node": "v22.23.4",
+ "unobtained": [
+  "Codex 2B-0IR 原票 zip（58 ファイル）",
+  "2B-0J 指示書の逐語原文（書き起こしのみ）",
+  "I-G09/I-G10 の原文",
+  "S-01〜S-03"
+ ],
+ "validity": "中断された実行は含めない。lint 修正（PB6 の式文）後に全試験・PBT を再実行した最終結果のみ"
+}

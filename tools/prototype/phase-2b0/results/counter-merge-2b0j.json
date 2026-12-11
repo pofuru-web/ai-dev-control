@@ -1,0 +1,18 @@
+{
+ "purpose": "IR-H02",
+ "tests": {
+  "JB01": {
+   "status": "pass"
+  },
+  "JB02": {
+   "status": "pass"
+  }
+ },
+ "cases": [
+  "8MiB−1",
+  "8MiB",
+  "8MiB+1",
+  "マルチバイト・エスケープ",
+  "安全整数上限"
+ ]
+}

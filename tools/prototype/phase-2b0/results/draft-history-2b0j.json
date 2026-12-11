@@ -1,0 +1,26 @@
+{
+ "purpose": "IR-H01",
+ "tests": {
+  "JA01": {
+   "status": "pass"
+  },
+  "IJ02": {
+   "status": "pass"
+  },
+  "IC01": {
+   "status": "pass"
+  },
+  "IC02": {
+   "status": "pass"
+  },
+  "HD01": {
+   "status": "pass"
+  }
+ },
+ "variants": [
+  "untagged（拒否）",
+  "foreign（受理）",
+  "ownStale（受理）"
+ ],
+ "conservativeRejection": "現行 DB に終了記録がありタグなし同一 ID の下書きを含むバックアップは ended_session_conflict で全体拒否（残件 B 類）"
+}

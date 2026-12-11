@@ -1,0 +1,48 @@
+{
+ "purpose": "14MiB 同一試料の修正前後（1 回測定・合成データ・Chromium・本コンテナ。新しい閾値は設けない）",
+ "unit": "ms",
+ "before_2aefdcf": {
+  "label": "14MiB",
+  "fileBytes": 14679382,
+  "writeMs": 702.5,
+  "exportMs": 211.6,
+  "validateMs": 369.7,
+  "inPlaceRestoreMs": 495.4,
+  "freshRestoreMs": 610.7,
+  "heapBeforeBytes": 90121033,
+  "heapAfterBytes": 105807333
+ },
+ "after_2b0j": {
+  "label": "14MiB",
+  "fileBytes": 14679382,
+  "writeMs": 1033.1,
+  "exportMs": 196.1,
+  "validateMs": 319.5,
+  "inPlaceRestoreMs": 526.9,
+  "freshRestoreMs": 681.4,
+  "heapBeforeBytes": 8265563,
+  "heapAfterBytes": 149836940
+ },
+ "reference": {
+  "2B-0H": [
+   255,
+   397,
+   541,
+   565
+  ],
+  "2B-0I": [
+   326,
+   475,
+   620,
+   847
+  ],
+  "2B-0IR(Codex)": [
+   150.2,
+   259,
+   305.9,
+   350
+  ],
+  "order": "export/validate/inPlace/fresh"
+ },
+ "caveat": "環境が異なる数値と単純比較しない。ピークメモリは未測定（heap 値は参考）"
+}

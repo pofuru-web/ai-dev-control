@@ -1,0 +1,27 @@
+{
+ "purpose": "互換性",
+ "tests": {
+  "IB01": {
+   "status": "pass"
+  },
+  "JD01": {
+   "status": "pass"
+  },
+  "HB01": {
+   "status": "pass"
+  },
+  "HV01": {
+   "status": "pass"
+  },
+  "HC01": {
+   "status": "pass"
+  },
+  "EH07": {
+   "status": "pass"
+  }
+ },
+ "expectationChanges": [
+  "IB01（260 一律拒否→478 まで受理）",
+  "EH07（子ポートを ADC_PORT_BASE+200 に。アサーション不変）"
+ ]
+}

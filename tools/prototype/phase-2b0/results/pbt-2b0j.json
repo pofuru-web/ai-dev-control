@@ -1,0 +1,11 @@
+{
+ "seeds": "PB6: 1〜20 と 7001〜7040（全実行内）",
+ "fullRun": {
+  "pass": 141,
+  "fail": 0,
+  "unverified": 0,
+  "not_run": 0,
+  "not_applicable": 6
+ },
+ "note": "PB6 は独立モデルではない（実装の検証関数を使用）"
+}

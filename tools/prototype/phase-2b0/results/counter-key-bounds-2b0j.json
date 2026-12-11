@@ -1,0 +1,19 @@
+{
+ "purpose": "IR-M01・J-03（提案のみ・成立宣言なし）",
+ "tests": {
+  "JC01": {
+   "status": "pass"
+  }
+ },
+ "idLengths": [
+  511,
+  512,
+  513,
+  607,
+  2000
+ ],
+ "keyIncrementBytes": 7,
+ "adoptedLimit": null,
+ "note": "607 バイトを上限として採用しない",
+ "doc": "docs/v0.2/storage-counter-key-contract-proposal.md"
+}

@@ -1,0 +1,20 @@
+{
+ "purpose": "往復（出力→検証→現地復元・隔離復元→再出力）",
+ "tests": {
+  "JA01": {
+   "status": "pass"
+  },
+  "JC01": {
+   "status": "pass"
+  },
+  "JD01": {
+   "status": "pass"
+  },
+  "IG01": {
+   "status": "pass"
+  },
+  "PB6": {
+   "status": "pass"
+  }
+ }
+}

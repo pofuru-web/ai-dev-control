@@ -1,0 +1,24 @@
+{
+ "purpose": "復元の最終保存状態の不変条件",
+ "tests": {
+  "JA01": {
+   "status": "pass"
+  },
+  "JB01": {
+   "status": "pass"
+  },
+  "JB02": {
+   "status": "pass"
+  },
+  "PB6": {
+   "status": "pass"
+  },
+  "IG01": {
+   "status": "pass"
+  },
+  "GC01": {
+   "status": "pass"
+  }
+ },
+ "doc": "docs/v0.2/storage-restore-invariant-matrix.md"
+}

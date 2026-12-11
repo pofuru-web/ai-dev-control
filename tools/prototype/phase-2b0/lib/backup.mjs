@@ -271,9 +271,10 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     // 最終保存状態の検査（J-02。IR-H01・IR-H02）: 入力ファイルが有効でも、復元は現在の行との統合（採番の高水位・履歴・終了記録）と新しい世代・復元イベントを加える。
     // 検査済みの入力と、コミットされる状態は別物なので、コミット対象の全行（統合後の値を含む）に、保存・出力・検証と同じ規則を適用する。成立しなければ全体を巻き戻す。
     // 同じトランザクション内で読むので、検査とコミットの間に他の書き込みは入らない。
-    { const bad = await finalStateProblem(tx, st); if (bad) return abort(bad); }
+    // 総量を先に判定する（内部レビュー B）: 統合後の状態が総容量を超えるなら、全行を読み直す検査の前に拒否できる。検査（全行の読み直し）が必要とするメモリを、契約内（総容量以下）の状態に限る。
     // 復元イベントを加えた後の総量も契約内であること。超えるなら全体を巻き戻す（復元は一切反映されない。履歴の自動削除はしない）
     if ((await portableBytes(tx)) > totalLimit()) return abort('capacity_exceeded');
+    { const bad = await finalStateProblem(tx, st); if (bad) return abort(bad); }
     await req(tx.objectStore('ghSnapshots').clear()); // 古い GitHub キャッシュは復元後の状態と一致しないため無効化する（成功時のみ。失敗・取消はトランザクションごと破棄）
     // 取消が成立する最後の境界: ここ（最後の書き込み要求の発行後・コミット前）で確認する。これ以後の取消はコミット済みの結果を巻き戻さない。
     if (!syncHook(hooks.beforeCommit, abort)) return undefined; if (signal?.aborted) return abort('cancelled');

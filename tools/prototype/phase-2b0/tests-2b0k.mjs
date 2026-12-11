@@ -148,8 +148,10 @@ export function register({ test, assert, eq }) {
         const ex = await backup.exportBackup(repo.db); const ip2 = await window.__ip(repo, ex.text); rec.again = ip2.ok ? 'ok' : ip2.code; await repo.load(); rec.verify2 = JSON.stringify((await repo.verifyAll()).map((x) => x.code));
         o.cases.push(rec);
       }
+      { const { text: t479 } = await mkForged(db + '_479src', 479); const v479 = await backup.validateBackup(t479); o.v479 = v479.ok ? 'ok' : v479.code; await h.mk(db + '_479'); const r479 = h.repo(db + '_479'); const b479 = await window.__all(db + '_479'); const a479 = await window.__ip(r479, t479); await r479.load(); o.ip479 = a479.ok ? 'ok' : a479.code; o.same479 = b479 === (await window.__all(db + '_479')); } // 保留範囲（512 条件を緩めない限り派生 ID が収まらない）の拒否と不変
       window.__rawIds = false; return o;
     }, { db });
+    eq([r.v479, r.ip479, r.same479], ['integrity', 'integrity', true], '479 バイトの既存文書 ID は保留として拒否され、現在の DB は不変: ' + JSON.stringify([r.v479, r.ip479, r.same479]));
     for (const c of r.cases) {
       eq([c.bytes, c.validate, c.import, c.idKept, c.approve, c.revise, c.link, c.draft, c.deleteRefused, c.verify, c.rt, c.fresh, c.again, c.verify2], [c.n, 'ok', 'ok', true, 'ok', 'ok', 'ok', 'ok', 'has_approvals', '[]', 'ok', 'ok', 'ok', '[]'], c.n + ' バイトの既存文書 ID: 保全・参照・承認・改訂・リンク・下書き・往復: ' + JSON.stringify(c));
       assert(c.maxDerived <= 512, c.n + ': 派生 ID は 512 バイト以内: ' + c.maxDerived);
@@ -181,7 +183,7 @@ export function register({ test, assert, eq }) {
   });
 
   // ===================== PBT: 復元の最終保存状態の不変条件（モデルは実装の判定関数を使わない） =====================
-  test('PB6', [6, 9, 10], 'J-PBT: 復元の最終保存状態の独立モデル（シード 1〜20 と 7001〜7040 の 60 シード × 24 操作）。操作列（文書作成・下書き保存・終了・タグなし/他 DB の下書きの取り込み・過去のバックアップの現地復元・採番行の肥大化）の後で、不変条件だけを検査する: 成功した復元は必ず出力→検証→隔離復元ができ検証で問題が出ない。拒否された復元は全ストア不変。終了記録は決して減らない', async (env) => {
+  test('PB6', [6, 9, 10], 'J-PBT: 復元の最終保存状態の不変条件の性質試験（検証・出力は実装の関数を使うため、期待結果を独立に予測するモデルではない。拒否時の不変・終了記録の非減少・成功時の往復だけを独立に検査する。シード 1〜20 と 7001〜7040 の 60 シード × 24 操作）。操作列（文書作成・下書き保存・終了・タグなし/他 DB の下書きの取り込み・過去のバックアップの現地復元・採番行の肥大化）の後で、不変条件だけを検査する: 成功した復元は必ず出力→検証→隔離復元ができ検証で問題が出ない。拒否された復元は全ストア不変。終了記録は決して減らない', async (env) => {
     const SEEDS = process.env.ADC_PBT_SEEDS ? process.env.ADC_PBT_SEEDS.split(',').map(Number).filter(Number.isFinite) : [...Array.from({ length: 20 }, (_, i) => i + 1), ...Array.from({ length: 40 }, (_, i) => 7001 + i)]; const OPS = 24;
     const c = await env.ctx(); const pg = await env.page(c); await pg.evaluate(SETUP + HELP + ';0'); const base = env.uniq();
     const out = await pg.evaluate(async ({ SEEDS, OPS, base }) => {

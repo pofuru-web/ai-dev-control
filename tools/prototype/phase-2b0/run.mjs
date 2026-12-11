@@ -63,7 +63,7 @@ const results = [];
 const waits = [];
 
 async function main() {
-  for (const f of ['./tests-browser.mjs', './tests-gates.mjs', './tests-2b0d.mjs', './tests-2b0e.mjs', './tests-2b0f.mjs', './tests-2b0g.mjs', './tests-2b0h.mjs', './tests-2b0i.mjs', './tests-2b0j.mjs', './tests-pbt.mjs']) await import(f).then((m) => m.register({ test, assert, eq, Unverified }));
+  for (const f of ['./tests-browser.mjs', './tests-gates.mjs', './tests-2b0d.mjs', './tests-2b0e.mjs', './tests-2b0f.mjs', './tests-2b0g.mjs', './tests-2b0h.mjs', './tests-2b0i.mjs', './tests-2b0j.mjs', './tests-2b0k.mjs', './tests-pbt.mjs']) await import(f).then((m) => m.register({ test, assert, eq, Unverified }));
   // 不明な試験名・0 件実行は失敗（黙って成功にしない）
   const unknown = only.filter((o) => !tests.some((t) => t.id.startsWith(o)));
   if (unknown.length) { console.error('unknown test id/prefix:', unknown.join(',')); process.exit(3); }

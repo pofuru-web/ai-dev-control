@@ -212,6 +212,18 @@ export function planSeqs(parsed, cur = null) {
   return { changeSeq: cs + 1, draftSeq: ds + 1 };
 }
 
+/** 復元でコミットされる最終保存状態の検査（J-02）。返り値は拒否コード（問題なしは null）。
+ *  ① 出力できない行（1 行 8MiB 超）: 統合で値の桁が増える採番行など。出力時に record_too_large になる状態を作らない。
+ *  ② 検証規則（verifySnapshot）: 新しい世代・この DB の識別子を基準に、終了記録と下書きの矛盾・参照・形状・ID 長などを検査する。
+ *  矛盾する状態を自動修復（下書きの破棄など）はしない。安全に整合できないなら復元全体を拒否する（現在のデータを保全）。 */
+async function finalStateProblem(tx, st) {
+  const all = {}; for (const s of PORTABLE) all[s] = await req(tx.objectStore(s).getAll());
+  for (const s of PORTABLE) for (const v of all[s]) if (lineTooLarge(JSON.stringify({ type: 'rec', store: s, value: v }), MAX_RECORD_LINE_BYTES)) return 'record_too_large';
+  const problems = await verifySnapshot(all, { epoch: st.epoch, dbId: st.dbId ?? null });
+  if (!problems.length) return null;
+  return problems.some((x) => x.code === 'draft_session_ended') ? 'ended_session_conflict' : 'final_state_invalid';
+}
+
 /** 置換（既存 DB へ）。input は封印済みの検証結果、または文字列・バイト列。confirmed は確認時点の { epoch, changeSeq, draftSeq }（3 つとも必須）。
  *  書き込むデータは受理した入力そのもの（封印済み＝検証後に変更不能）。リース・確認番号・番号の上限はトランザクション内で検査する。
  *  signal が中止されたらトランザクションを abort し、何も変更しない。コミット後の中止は無効（完了を取消として扱わない）。
@@ -256,6 +268,10 @@ export async function applyRestore(repo, input, { token, confirmed, signal = nul
     // 新しい実行世代: 現在より、またバックアップ内の記録より後（FR-H02）
     st.epoch = advance(st.epoch); st.managedRevision = advance(st.managedRevision); st.lease = null; st.restore = null;
     await req(m.put(st)); { const base = 'evrestore/' + st.epoch + '/' + st.changeSeq; let eid = base; /* 衝突は番号の付け替えで避ける（ID は有界: 末尾に /<n> だけ。n は上限つき）。ファイルが同じ ID の行を持っていても上書きしない（I-M02） */ for (let n = 1; await req(tx.objectStore('events').get(eid)); n++) { if (n > 64) return abort('event_id_unavailable'); eid = base + '/' + n; } await req(tx.objectStore('events').put({ id: eid, createdSeq: st.changeSeq, kind: 'restore', entityId: null })); } /* 復元ファイル内の同種の行を上書きしないよう、epoch と changeSeq の組で一意にする */
+    // 最終保存状態の検査（J-02。IR-H01・IR-H02）: 入力ファイルが有効でも、復元は現在の行との統合（採番の高水位・履歴・終了記録）と新しい世代・復元イベントを加える。
+    // 検査済みの入力と、コミットされる状態は別物なので、コミット対象の全行（統合後の値を含む）に、保存・出力・検証と同じ規則を適用する。成立しなければ全体を巻き戻す。
+    // 同じトランザクション内で読むので、検査とコミットの間に他の書き込みは入らない。
+    { const bad = await finalStateProblem(tx, st); if (bad) return abort(bad); }
     // 復元イベントを加えた後の総量も契約内であること。超えるなら全体を巻き戻す（復元は一切反映されない。履歴の自動削除はしない）
     if ((await portableBytes(tx)) > totalLimit()) return abort('capacity_exceeded');
     await req(tx.objectStore('ghSnapshots').clear()); // 古い GitHub キャッシュは復元後の状態と一致しないため無効化する（成功時のみ。失敗・取消はトランザクションごと破棄）

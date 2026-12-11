@@ -3,7 +3,9 @@
 承認日 2026-12-10。作業基点 `2eead15a654e32c557aa4956d85ac4fc4475b424`、作業ブランチ `feature/phase2b-0i-storage-boundary-finalization`。
 本書は Claude Code による実装・自己検証の結果であり、**Codex による独立再レビューではない**（Phase 2B-0IR で別途実施する方針）。正式採用判断・Phase 2B-1 開始・M2・公開は行っていない。
 
-<!--counts:pass=132 fail=0 unverified=0 not_run=0 not_applicable=6 total=138-->
+<!--counts:pass=135 fail=0 unverified=0 not_run=0 not_applicable=6 total=141-->
+
+> **追記（2026-12-11 追加完了作業）**: 本書 §1 の件数は 2B-0I 初回報告時点（登録 138・132 pass）。追加完了作業で IJ01〜IJ03 を追加したため、最新の件数は上の marker（登録 141・135 pass）で、詳細は `phase-2b0i-completion-results.md` を参照。初回報告のうち「文書 ID は 256 バイトまで復元でも制限」「復元は常に新しい dbId」は追加完了作業で訂正した（復元が受理する既存文書 ID は 260 バイトまで。現地復元は dbId を維持し、隔離復元だけが新しい dbId を作る）。
 
 ## 1. 結果要約
 

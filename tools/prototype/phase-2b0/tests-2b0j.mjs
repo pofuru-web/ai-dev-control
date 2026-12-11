@@ -151,7 +151,7 @@ export function register({ test, assert, eq }) {
   });
 
   // ===================== I-G02 / I-M01・I-M02・I-02: 派生 ID の有界化と 512 バイト条件 =====================
-  test('IB01', [6, 7, 9], 'I-M01/I-02: 文書 ID は 256 バイト以内（生成物は必ず収まる）。256 バイトの操作 ID から作る全派生 ID（文書・版・リンク・承認・イベント・完全削除イベント）が 512 バイト以内で、出力→検証→復元→再出力が成立する。257 バイト以上の文書 ID を持つファイルは復元で拒否し、拒否は全ストア不変', async (env) => {
+  test('IB01', [6, 7, 9], 'I-M01/I-02: 新規生成の文書 ID は 256 バイト以内、復元が受理する既存の文書 ID は過去の試作の最大 260 バイトまで。256 バイトの操作 ID から作る全派生 ID（文書・版・リンク・承認・イベント・完全削除イベント）が 512 バイト以内で、出力→検証→復元→再出力が成立する。261 バイト以上の文書 ID を持つファイルは復元で拒否し（拒否は全ストア不変）、257〜260 バイトの既存 ID は受理して往復する', async (env) => {
     const { p } = await prep(env); const db = env.uniq();
     const r = await p.evaluate(async ({ db }) => {
       const { backup, store, h } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {};
@@ -175,9 +175,18 @@ export function register({ test, assert, eq }) {
         const { contentHash, hashVersion, createdSeq, opId, ...f } = revRow; void contentHash; void hashVersion; void createdSeq; void opId; const newHash = await window.proto.canon.hashRevision({ ...f, docId: nid, links: [] });
         return window.__forge(textM, ({ recs }) => { for (const x of recs) { const v = x.value; if (x.store === 'documents' && v.id === old) v.id = nid; if (x.store === 'events' && v.entityId === old) v.entityId = nid; if (x.store === 'opResults' && v.result?.docId === old) v.result.docId = nid; if (x.store === 'revisions' && v.docId === old) { v.docId = nid; v.contentHash = newHash; } } }); };
       const v256 = await backup.validateBackup(await withDocId(256)); o.ok256 = v256.ok ? 'ok' : v256.code + JSON.stringify(v256.detail ?? '').slice(0, 200);
-      const long = await withDocId(257); const v = await backup.validateBackup(long); o.long257 = v.ok ? 'accepted' : v.code;
-      const before = await window.__all(db + '_m'); const ip = await window.__ip(rm, long); o.ip257 = ip.code ?? 'ok'; o.ipSame = before === (await window.__all(db + '_m'));
-      o.fresh257 = (await backup.restoreIntoFresh(db + '_f', long)).code ?? 'ok';
+      const v257 = await backup.validateBackup(await withDocId(257)); o.ok257 = v257.ok ? 'ok' : v257.code; // 過去の試作（'doc_' + 256 バイトの操作 ID）が生成した正当な文書 ID の長さ
+      const v260 = await backup.validateBackup(await withDocId(260)); o.ok260 = v260.ok ? 'ok' : v260.code;
+      const ip260 = await window.__ip(rm, await withDocId(260)); o.ip260 = ip260.ok ? 'ok' : ip260.code; await rm.load(); o.verify260 = JSON.stringify(await rm.verifyAll());
+      o.rt260 = await window.__roundtrip(rm, db + '_m', 'IB01c');
+      const opAp = await rm.newOpId();
+      { const id260 = (await window.__snapAll(db + '_m')).documents[0].id; o.id260Bytes = new TextEncoder().encode(id260).length; window.__rawIds = true; // 260 バイトの既存文書 ID に対する通常操作（承認・改訂・完全削除）
+        o.ops260 = [await window.__call(() => rm.approve({ docId: id260, revNo: 1, opId: opAp })), await window.__call(async () => rm.reviseDoc({ docId: id260, expectedLatestRevNo: 1, title: 'r', body: 'r', opId: await rm.newOpId() }))]; window.__rawIds = false;
+        const dl = await rm.deleteDocFull(id260, { confirmed: await h.conf(rm), allowReferenced: false }); o.del260 = dl.ok ? 'ok' : dl.code; /* 承認のある文書の完全削除は既存契約どおり拒否される */ o.verifyAfter260 = JSON.stringify(await rm.verifyAll()); }
+      o.fresh260 = (await backup.restoreIntoFresh(db + '_f0', await withDocId(260))).code ?? 'ok';
+      const long = await withDocId(261); const v = await backup.validateBackup(long); o.long261 = v.ok ? 'accepted' : v.code;
+      const before = await window.__all(db + '_m'); const ip = await window.__ip(rm, long); o.ip261 = ip.code ?? 'ok'; o.ipSame = before === (await window.__all(db + '_m'));
+      o.fresh261 = (await backup.restoreIntoFresh(db + '_f', long)).code ?? 'ok';
       o.long512 = (await backup.validateBackup(await withDocId(512))).code ?? 'accepted';
       void store;
       return o;
@@ -186,7 +195,8 @@ export function register({ test, assert, eq }) {
     assert(r.docIdBytes <= 256, '文書 ID は 256 バイト以内: ' + r.docIdBytes);
     eq([r.roundtrip1, r.roundtrip2, r.verify], ['ok', 'ok', '[]'], '最大長の派生 ID を含むデータでバックアップ往復が成立: ' + JSON.stringify(r));
     for (const [s, n] of Object.entries(r.maxLen)) assert(n <= 512, s + ' の ID は 512 バイト以内: ' + n);
-    eq([r.ok256, r.long257, r.ip257, r.ipSame, r.fresh257, r.long512], ['ok', 'integrity', 'integrity', true, 'integrity', 'integrity'], '257 バイトの文書 ID は拒否され、拒否は全ストア不変: ' + JSON.stringify(r));
+    eq([r.ok256, r.ok257, r.ok260, r.ip260, r.verify260, r.rt260, r.fresh260, r.id260Bytes, r.ops260, r.del260, r.verifyAfter260], ['ok', 'ok', 'ok', 'ok', '[]', 'ok', 'ok', 260, ['ok', 'ok'], 'has_approvals', '[]'], '過去の試作が生成し得た 257〜260 バイトの正当な文書 ID は検証・現地復元・隔離復元・往復が成立: ' + JSON.stringify(r));
+    eq([r.long261, r.ip261, r.ipSame, r.fresh261, r.long512], ['integrity', 'integrity', true, 'integrity', 'integrity'], '261 バイト以上の文書 ID は拒否され、拒否は全ストア不変: ' + JSON.stringify(r));
   });
 
   test('IB02', [6, 7, 9], 'I-M02: evrestore の衝突回避は有界（末尾に /<n>、n≤64）で、復元イベント ID は常に短く、復元直後の出力・検証・再復元が成立する。候補が尽きたら既存データを変更せず拒否する。反復復元でも ID は伸びない', async (env) => {
@@ -411,5 +421,93 @@ export function register({ test, assert, eq }) {
     if (out.failures.length) (await import('node:fs')).writeFileSync(new URL('./results/pbt-failure-PB5.json', import.meta.url), JSON.stringify(out.failures, null, 2));
     eq(out.failures, [], `PB5 held for ${SEEDS.length} seeds × ${OPS} ops (${out.stat.ops} attempts: ${out.stat.accepted} accepted, ${out.stat.rejected} rejected)`);
     assert(out.stat.accepted >= 2 * SEEDS.length && out.stat.rejected >= 2 * SEEDS.length, '受理・拒否の両方が十分に実行された: ' + JSON.stringify(out.stat)); return { seeds: SEEDS.length, opsPerSeed: OPS, ...out.stat, independentModel: true };
+  });
+
+  // ===================== 追加完了（IC-01〜IC-04）: header.dbId・DB 識別子と世代・派生 ID の最大長 =====================
+  test('IJ01', [6, 7, 9], 'IC-01: バックアップ header の任意 dbId。無い旧形式は受理して復元でき、ある場合は小文字 UUID だけ。null・空・数値・真偽・配列・大文字・過大・孤立サロゲート・UUID 以外は拒否。header の dbId 変更はダイジェストで検出され、ダイジェストを再計算した偽造でも、他の DB の履歴は履歴として保持され、この DB を名乗る未来世代の履歴は実行資格を得られない', async (env) => {
+    const { p } = await prep(env); const db = env.uniq();
+    const r = await p.evaluate(async ({ db }) => {
+      const { backup, h } = window.proto; await h.mk(db); const repo = h.repo(db); await h.doc(repo, 'g1'); const o = {};
+      const text = (await backup.exportBackup(repo.db)).text; const st = await repo.state(); o.hasDbId = JSON.parse(text.split('\n')[0]).dbId === st.dbId;
+      const withH = (fn) => window.__forge(text, ({ header }) => fn(header));
+      const verdict = async (f) => { const v = await backup.validateBackup(f); return v.ok ? 'ok' : v.code; };
+      o.absent = await verdict(await withH((hd) => { delete hd.dbId; })); // 旧形式（dbId なし）
+      o.other = await verdict(await withH((hd) => { hd.dbId = crypto.randomUUID(); })); // 別 DB のバックアップ
+      o.bad = {}; for (const [k, v] of [['null', null], ['empty', ''], ['num', 5], ['bool', true], ['arr', ['x']], ['obj', {}], ['upper', st.dbId.toUpperCase()], ['space', ' ' + st.dbId], ['long', 'a'.repeat(100000)], ['lone', 'a\uD800b'], ['nonuuid', 'not-a-uuid']]) o.bad[k] = await verdict(await withH((hd) => { hd.dbId = v; }));
+      // ダイジェスト: header の dbId だけを書き換えて、ダイジェストを再計算しない場合
+      const lines = text.split('\n'); const hdr = JSON.parse(lines[0]); hdr.dbId = crypto.randomUUID(); lines[0] = JSON.stringify(hdr); o.digest = await verdict(lines.join('\n'));
+      // 旧形式（dbId なし）を現地復元・隔離復元できる。復元後も出力→検証→再復元が成立
+      const old = await withH((hd) => { delete hd.dbId; }); const ip = await window.__ip(repo, old); o.ipOld = ip.ok ? 'ok' : ip.code; await repo.load(); o.rtOld = await window.__roundtrip(repo, db, 'IJ01a');
+      o.freshOld = (await backup.restoreIntoFresh(db + '_o', old)).code ?? 'ok';
+      // ダイジェストを再計算した偽造: header.dbId をこの DB に偽装して、他 DB の履歴を現在世代として通用させようとする
+      const st2 = await repo.state(); const fakeFp = 'a'.repeat(64); const existing = (await window.__snapAll(db)).documents[0].id;
+      const opRow = (opId) => ({ opId, kind: 'doc.create', fingerprint: fakeFp, epoch: 1, result: { docId: existing, docNo: 1, revNo: 1, createdSeq: 1, contentHash: fakeFp }, createdSeq: 1 });
+      const cur = (await backup.exportBackup(repo.db)).text; const foreign = crypto.randomUUID();
+      const forgedA = await window.__forge(cur, ({ header, recs }) => { header.dbId = st2.dbId; recs.push({ type: 'rec', store: 'opResults', value: opRow('g1.' + foreign + '.x') }); }); // 他 DB の履歴 + header は自 DB を名乗る
+      const before = await window.__all(db); const ra = await window.__ip(repo, forgedA); o.foreignWithOwnHeader = ra.ok ? 'ok' : ra.code; await repo.load();
+      const opsA = (await window.__snapAll(db)).opResults.filter((x) => x.opId === 'g1.' + foreign + '.x'); o.foreignKeptAsHistory = opsA.length === 1;
+      const fut = (await repo.state()).epoch + 1; const st3 = await repo.state();
+      const forgedB = await window.__forge(cur, ({ header, recs }) => { header.dbId = foreign; recs.push({ type: 'rec', store: 'opResults', value: opRow('g' + (st3.epoch + 5) + '.' + st3.dbId + '.y') }); }); // header は他 DB を名乗り、履歴はこの DB の未来世代
+      const before2 = await window.__all(db); const rb = await window.__ip(repo, forgedB); o.futureWithForeignHeader = rb.ok ? 'ok' : rb.code; o.futureSame = before2 === (await window.__all(db)); void before; void fut;
+      return o;
+    }, { db });
+    eq([r.hasDbId, r.absent, r.other, r.ipOld, r.rtOld, r.freshOld, r.digest], [true, 'ok', 'ok', 'ok', 'ok', 'ok', 'digest_mismatch'], 'dbId の有無・別 DB・旧形式・ダイジェスト: ' + JSON.stringify(r));
+    for (const [k, v] of Object.entries(r.bad)) assert(v === 'invalid_dbid', 'header.dbId=' + k + ' は拒否: ' + v);
+    eq([r.foreignWithOwnHeader, r.foreignKeptAsHistory], ['ok', true], '自 DB を名乗る header でも、他 DB の履歴は現在の実行資格にならず履歴として保持される: ' + JSON.stringify(r));
+    eq([r.futureWithForeignHeader, r.futureSame], ['future_generation', true], 'header が他 DB を名乗っても、自 DB の未来世代の履歴は拒否され全ストア不変: ' + JSON.stringify(r));
+  });
+
+  test('IJ02', [6, 7, 9], 'IC-02: DB 識別子と実行世代。再 open は dbId・世代とも維持。現地復元は dbId を維持し世代を現在+1にし、旧操作 ID・旧セッション ID は再実行できず過去結果は読める。隔離復元は新しい dbId と世代 2 を作り、同じバックアップから作った別 DB 同士は分離される。復元失敗は dbId・世代・全データを変えない', async (env) => {
+    const { p } = await prep(env); const db = env.uniq();
+    const r = await p.evaluate(async ({ db }) => {
+      const { backup, h } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {};
+      const opOld = await repo.newOpId(); const dOld = await repo.createDoc(window.__docArgs(opOld)); const sOld = await repo.newSessionId(); await repo.saveDraft({ sessionId: sOld, title: 'd', body: 'b' }); await repo.endDraft(sOld);
+      const s0 = await repo.state(); const reopened = await window.__openRepo(db); const s1 = await reopened.state(); o.reopen = [s0.dbId === s1.dbId, s0.epoch === s1.epoch];
+      const text = (await backup.exportBackup(repo.db)).text;
+      // 復元失敗（不正なファイル）は dbId・世代・データを変えない
+      const bad = text.replace('"complete":true', '"complete":false'); const before = await window.__all(db); const f = await window.__ip(repo, bad); o.failCode = f.ok ? 'ok' : f.code; await repo.load(); const s2 = await repo.state(); o.failSame = [before === (await window.__all(db)), s2.dbId === s0.dbId, s2.epoch === s0.epoch];
+      // 現地復元
+      const ip = await window.__ip(repo, text); o.ip = ip.ok ? 'ok' : ip.code; await repo.load(); const s3 = await repo.state(); o.inPlace = [s3.dbId === s0.dbId, s3.epoch - s0.epoch];
+      window.__rawIds = true; o.replayOld = await window.__call(() => repo.createDoc(window.__docArgs(opOld))); o.reviveOld = [await window.__call(() => repo.saveDraft({ sessionId: sOld, title: 'x', body: 'y' })), await window.__call(() => repo.endDraft(sOld))]; window.__rawIds = false;
+      { const sn = await window.__snapAll(db); o.endedStill = sn.endedDrafts.some((x) => x.id === sOld); o.draftRevived = sn.drafts.some((x) => x.id === sOld); }
+      o.pastResult = JSON.stringify(((await window.__snapAll(db)).opResults.find((x) => x.opId === opOld) ?? {}).result?.docId === dOld.value.docId);
+      o.newOpWorks = await window.__call(async () => repo.createDoc(window.__docArgs(await repo.newOpId())));
+      // 隔離復元: 新しい dbId・世代 2。同じバックアップから 2 つ作ると互いに分離
+      const t2 = (await backup.exportBackup(repo.db)).text; await backup.restoreIntoFresh(db + '_a', t2); await backup.restoreIntoFresh(db + '_b', t2); const A = await (await window.__openRepo(db + '_a')).state(); const B = await (await window.__openRepo(db + '_b')).state(); const S = await repo.state();
+      o.fresh = [A.epoch, B.epoch, A.dbId !== S.dbId, B.dbId !== S.dbId, A.dbId !== B.dbId];
+      const ra = await window.__openRepo(db + '_a'); window.__rawIds = true; o.freshReplayOpFromSource = await window.__call(() => ra.createDoc(window.__docArgs(opOld))); o.freshReplayCurrentSourceOp = await window.__call(async () => ra.createDoc(window.__docArgs(await repo.newOpId()))); window.__rawIds = false;
+      return o;
+    }, { db });
+    eq([r.reopen, r.failSame, r.ip], [[true, true], [true, true, true], 'ok'], '再 open と復元失敗は dbId・世代・データを変えない: ' + JSON.stringify(r));
+    assert(r.failCode !== 'ok' && typeof r.failCode === 'string', '不正なファイルの現地復元は拒否: ' + r.failCode);
+    eq(r.inPlace, [true, 1], '現地復元は dbId を維持し世代を +1: ' + JSON.stringify(r));
+    assert(r.replayOld !== 'ok' && r.reviveOld[0] !== 'ok' && r.endedStill && !r.draftRevived, '旧世代の操作 ID の再実行・終了済みセッションの復活（保存）は拒否され、終了記録は残り下書きは復活しない（終了の再実行は冪等で可）: ' + JSON.stringify(r));
+    eq([r.pastResult, r.newOpWorks], ['true', 'ok'], '過去結果の読み取りは維持され、新世代の操作は成功: ' + JSON.stringify(r));
+    eq(r.fresh, [2, 2, true, true, true], '隔離復元は世代 2 と新しい dbId。同じバックアップから作った 2 つの DB も互いに別の dbId: ' + JSON.stringify(r));
+    assert(r.freshReplayOpFromSource !== 'ok' && r.freshReplayCurrentSourceOp !== 'ok', '隔離復元した DB は、元 DB の操作 ID（旧世代・現行世代とも）を実行資格として受け付けない: ' + JSON.stringify(r));
+  });
+
+  test('IJ03', [6, 7, 9], 'IC-04: 派生 ID 全種類の最大長。最大長の入力（256 バイトの操作 ID・絵文字のセッション ID・複数のリンクと 13 版）から作られる文書・版・リンク・承認・イベント・完全削除イベント・復元イベント・下書き・終了記録・操作結果の ID が全て 512 バイト以内で、出力→検証→復元→再出力が成立する。実測最大長を記録する', async (env) => {
+    const { p } = await prep(env); const db = env.uniq();
+    const r = await p.evaluate(async ({ db }) => {
+      const { backup, h } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {}; const enc = (x) => new TextEncoder().encode(x).length;
+      const st = await repo.state(); const pre = 'g' + st.epoch + '.' + st.dbId + '.'; window.__rawIds = true;
+      const mkOp = (ch) => pre + ch.repeat(256 - pre.length); const sess = 's' + st.epoch + '.' + st.dbId + '.' + '😀'.repeat(Math.floor((256 - ('s' + st.epoch + '.' + st.dbId + '.').length) / 4));
+      const a = await repo.createDoc(window.__docArgs(mkOp('x'))); const b = await repo.createDoc(window.__docArgs(mkOp('y'), { links: [{ kind: 'responds_to', targetDocId: a.value.docId, targetRevNo: 1 }] }));
+      let rev; for (let i = 0; i < 12; i++) rev = await repo.reviseDoc({ docId: b.value.docId, expectedLatestRevNo: 1 + i, title: 'r' + i, body: 'r', opId: pre + (String(i) + 'z'.repeat(256)).slice(0, 256 - pre.length), links: [{ kind: 'responds_to', targetDocId: a.value.docId, targetRevNo: 1 }] });
+      o.revise = rev.ok ? 'ok' : rev.code; const ap = await repo.approve({ docId: a.value.docId, revNo: 1, opId: mkOp('w') }); o.approve = ap.ok ? 'ok' : ap.code;
+      o.draft = await window.__call(() => repo.saveDraft({ sessionId: sess, title: 't', body: 'b' })); o.end = await window.__call(() => repo.endDraft(sess)); window.__rawIds = false;
+      const meas = async () => { const sn = await window.__snapAll(db); const m = {}; for (const [k, f] of [['documents', 'id'], ['approvals', 'id'], ['events', 'id'], ['links', 'id'], ['drafts', 'id'], ['endedDrafts', 'id'], ['opResults', 'opId']]) m[k] = Math.max(0, ...(sn[k] ?? []).map((x) => enc(x[f]))); return m; };
+      const m0 = await meas(); // 削除前（リンクが残っている間）の最大長
+      o.del = (await repo.deleteDocFull(b.value.docId, { confirmed: await h.conf(repo) })).ok ? 'ok' : 'fail';
+      const text = (await backup.exportBackup(repo.db)).text; const ip = await window.__ip(repo, text); o.ip = ip.ok ? 'ok' : ip.code; await repo.load();
+      o.rt = await window.__roundtrip(repo, db, 'IJ03');
+      const snap = await window.__snapAll(db); const m1 = await meas(); o.max = {}; for (const k of Object.keys(m0)) o.max[k] = Math.max(m0[k], m1[k]);
+      o.evrestore = Math.max(0, ...snap.events.filter((e) => e.id.startsWith('evrestore/')).map((e) => enc(e.id))); o.evdel = Math.max(0, ...snap.events.filter((e) => e.id.startsWith('evdel/')).map((e) => enc(e.id)));
+      o.verify = JSON.stringify(await repo.verifyAll()); return o;
+    }, { db });
+    eq([r.revise, r.approve, r.draft, r.end, r.del, r.ip, r.rt, r.verify], ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', '[]'], '最大長の入力から全操作が成功し往復が成立: ' + JSON.stringify(r));
+    for (const [s, n] of Object.entries(r.max)) assert(n <= 512, s + ' の ID は 512 バイト以内: ' + n);
+    assert(r.evrestore <= 512 && r.evdel <= 512 && r.evdel > 0, '復元イベント・完全削除イベントの ID は 512 バイト以内: ' + r.evrestore + '/' + r.evdel);
   });
 }

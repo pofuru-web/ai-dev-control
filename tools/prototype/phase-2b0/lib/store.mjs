@@ -89,7 +89,10 @@ const linksShapeOk = (links) => Array.isArray(links) && links.every((l) => l && 
 export const isOptId = (v) => v === null || v === undefined || isId(v);
 /** 文書の主キーの上限。文書 ID は `doc_` + 操作 ID の識別部分（操作 ID は 256 バイト以内）なので、生成物は常に 256 バイト以内。
  *  文書 ID から作る派生 ID（evdel/<docId>・<docId>:<revNo>:<連番>）の最大長は、この上限から決まる（約 262・約 290 バイトで、いずれも 512 以内）。I-02 */
-export const MAX_DOC_ID_BYTES = MAX_ID_BYTES;
+export const MAX_DOC_ID_BYTES = MAX_ID_BYTES; // 新規作成（createDoc）が生成する文書 ID の上限
+// 復元・検証が受理する文書 ID の上限。過去の試作（faa25f5）は 'doc_' + 操作 ID（256 バイトまで）を文書 ID にしたため、正当な既存文書 ID は最大 260 バイト。
+// 新規生成の上限を既存データの読み取り・復元へ機械的に適用しない（家主承認: 正当な既存 ID の一律制限は不承認）。260 でも派生 ID（リンク・完全削除イベント）は 512 バイトに収まる。
+export const MAX_LEGACY_DOC_ID_BYTES = 4 + MAX_ID_BYTES;
 export const idTooLong = (v) => typeof v === 'string' && (v.length > MAX_ID_BYTES || utf8Bytes(v) > MAX_ID_BYTES);
 /** トランザクション内でバックアップ対象の総量（レコード行の UTF-8 バイト + 改行）を数える。ストアごとに getAll するので、ピークは最大ストア 1 つ分。 */
 export async function portableBytes(tx) {
@@ -556,7 +559,7 @@ async function verifySnapshotInner(all, { epoch = null, dbId = null } = {}) {
   for (const d of all.documents ?? []) if (!d.deletedAt && (!isId(d.projectId) || !isOptId(d.taskId) || !isOptId(d.authorAgentId))) P('ref_type_invalid', 'documents:' + d.id);
   for (const d of all.drafts ?? []) if (!isOptId(d.docId)) P('ref_type_invalid', 'drafts:' + d.id);
   for (const o of all.opResults ?? []) { const sp = opResultShapeProblem(o); if (sp) P('opresult_shape', (o && typeof o === 'object' && typeof o.opId === 'string' ? o.opId.slice(0, 40) : '?') + ':' + sp); }
-  for (const d of all.documents ?? []) if (typeof d.id === 'string' && utf8Bytes(d.id) > MAX_DOC_ID_BYTES) P('id_too_long', 'documents:' + d.id.slice(0, 40)); // 文書 ID は 256 バイトまで（派生 ID の有界化。I-02）
+  for (const d of all.documents ?? []) if (typeof d.id === 'string' && utf8Bytes(d.id) > MAX_LEGACY_DOC_ID_BYTES) P('id_too_long', 'documents:' + d.id.slice(0, 40)); // 復元が受理する文書 ID は 260 バイトまで（過去の試作の正当な ID を含む上限。派生 ID の有界化の根拠）
   const ids = (s) => new Set((all[s] ?? []).map((x) => x.id));
   const proj = ids('projects'), task = new Map((all.tasks ?? []).map((t) => [t.id, t])), agent = ids('agents');
   const docs = new Map((all.documents ?? []).map((d) => [d.id, d]));

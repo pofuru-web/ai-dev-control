@@ -1,0 +1,91 @@
+{
+ "purpose": "派生 ID 全種類の最大長（理論値）。docs/v0.2/storage-id-contract.md §2.1 と対応",
+ "limitBytes": 512,
+ "kinds": [
+  {
+   "kind": "documents.id（現行）",
+   "fixed": 4,
+   "max": 220,
+   "test": [
+    "IB01",
+    "IJ03"
+   ]
+  },
+  {
+   "kind": "documents.id（過去の試作 faa25f5）",
+   "fixed": 4,
+   "max": 260,
+   "test": [
+    "IB01"
+   ]
+  },
+  {
+   "kind": "approvals.id",
+   "fixed": 3,
+   "max": 219,
+   "test": [
+    "IJ03"
+   ]
+  },
+  {
+   "kind": "events.id（ev_）",
+   "fixed": 3,
+   "max": 219,
+   "test": [
+    "IJ03"
+   ]
+  },
+  {
+   "kind": "events.id（evdel/<docId>）",
+   "fixed": 6,
+   "max": 266,
+   "test": [
+    "IJ03"
+   ]
+  },
+  {
+   "kind": "events.id（evrestore）",
+   "fixed": 12,
+   "max": 48,
+   "test": [
+    "IB02",
+    "IJ03"
+   ]
+  },
+  {
+   "kind": "links.id",
+   "fixed": 2,
+   "max": 294,
+   "test": [
+    "IJ03"
+   ]
+  },
+  {
+   "kind": "drafts.id",
+   "fixed": 0,
+   "max": 512,
+   "test": [
+    "IA01",
+    "IJ03"
+   ]
+  },
+  {
+   "kind": "endedDrafts.id",
+   "fixed": 0,
+   "max": 512,
+   "test": [
+    "IC01",
+    "IJ03"
+   ]
+  },
+  {
+   "kind": "opResults.opId",
+   "fixed": 0,
+   "max": 512,
+   "test": [
+    "IA02",
+    "IJ03"
+   ]
+  }
+ ]
+}

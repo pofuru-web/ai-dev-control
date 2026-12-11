@@ -1,0 +1,1430 @@
+{
+  "phase": "2B-0",
+  "browser": "chromium",
+  "version": "153.0.8010.12",
+  "generatedAt": "2026-12-11T10:04:53.472Z",
+  "source": {
+    "head": "561f308f6fefed135f4b28e8c898706f12c134ec",
+    "prototypeSourceSha256": "15b0ef7860b925d4bf52f963d2790d00ec66581976e6af951591826acb7a7e99",
+    "uncommittedInPrototype": 0,
+    "node": "v22.23.4",
+    "pbtSeedsEnv": "1008,1011,1012",
+    "filter": [
+      "PB1",
+      "PB2",
+      "PB3",
+      "PB4",
+      "PB5"
+    ]
+  },
+  "summary": {
+    "pass": 5,
+    "fail": 0,
+    "unverified": 0,
+    "not_run": 136,
+    "not_applicable": 0
+  },
+  "adoptionGate": null,
+  "waits": {
+    "count": 0,
+    "plannedMs": 0,
+    "measuredMs": 0,
+    "entries": []
+  },
+  "results": [
+    {
+      "id": "H1",
+      "items": [
+        11
+      ],
+      "title": "ハッシュ: 正常16件と、オブジェクト入力の拒否ベクトルを Chromium で検証（rawJson の重複キーは Node 側）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "S1",
+      "items": [
+        3,
+        7,
+        9
+      ],
+      "title": "保存: 文書作成・版・リンク・承認の往復と整合性検査",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "S2",
+      "items": [
+        3,
+        7
+      ],
+      "title": "原子性: 明示 abort（リンク先なし）・不正入力の拒否で全ストア不変。同一 opId の再試行は二重作成しない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "S3",
+      "items": [
+        3,
+        7
+      ],
+      "title": "タブ終了: 作成要求を連打中にページを閉じ、再オープン後に全ストアが整合（完了分は全体で存在、未完了分は痕跡なし）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "A1",
+      "items": [
+        9
+      ],
+      "title": "承認: 二重承認・二重取消・存在しない参照・時計逆行・再承認、改変の検出、2タブの同時承認",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "M1",
+      "items": [
+        6,
+        12
+      ],
+      "title": "複数タブ: managedRevision の競合・古い epoch・遅延下書き保存の拒否・opId 結果確認・完全削除での下書き終了",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "B1",
+      "items": [
+        8
+      ],
+      "title": "バックアップ: 往復（別コンテキストへ復元）・墓標/承認/採番/下書きの保持・異常入力15種を、種別ごとに期待する拒否コードで検証",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "B2",
+      "items": [
+        6,
+        8,
+        12
+      ],
+      "title": "復元: リース・確認後の他タブ保存・古い epoch・期限切れ・旧所有者の解除・復元中の通常保存拒否",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "R1",
+      "items": [
+        8
+      ],
+      "title": "Q-04: 破損 DB は残したまま、正常バックアップを新しい隔離領域へ復元（破損 DB の中身は不変）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "V1",
+      "items": [
+        1,
+        2,
+        13
+      ],
+      "title": "実 v0.1: M2 の印で通常保存が拒否され旧本体が不変。印は原値へ戻せる。対照（印なし）では保存できる",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "V2",
+      "items": [
+        1,
+        13
+      ],
+      "title": "実 v0.1: 印がある状態で「復元」を最後（確認ボタン）まで実行しても旧本体が変わらない。印なしの対照では同じ手順で復元できる。「空で開始」は破損時のみ表示のため対象外",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "V3",
+      "items": [
+        1
+      ],
+      "title": "Q-01: 古いタブ由来の JSON は「ファイルとして完全」でも最新ではない（実 v0.1 の別タブで追加後、古いタブから書き出し）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "G1",
+      "items": [
+        3,
+        5
+      ],
+      "title": "移行: 実 v0.1 の JSON を別オリジンへ取り込み。重複取り込み冪等・中断2種で痕跡なし・別スナップショットは差分付きで停止",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "G2",
+      "items": [
+        4
+      ],
+      "title": "R-b: 互換ファイルを生成し、実 v0.1 の画面の復元で受理される（生成と検証のみ。使用中の旧版データには適用しない）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "C1",
+      "items": [
+        7
+      ],
+      "title": "容量: 複数の制限（12/24/48MiB の tmpfs 上の一時プロファイル）と無制限の対照群で、失敗種別（QuotaExceededError か否か）を記録。失敗後も全ストア整合・入力保持",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "L1",
+      "items": [
+        10
+      ],
+      "title": "メモリ: 上限超過の取り込み拒否（書き込み前）と、V8 ヒープ上限 64MiB で予算超過の書き出しが制御された形で中止される",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "W1",
+      "items": [
+        12
+      ],
+      "title": "API 利用可否: Web Locks・BroadcastChannel・storage.persist/estimate・crypto.subtle・isWellFormed を記録（正しさは state 検査で担保し、これらに依存しない）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "F2",
+      "items": [
+        2
+      ],
+      "title": "M2: 設置・解除の各境界で処理が中断（例外）しても、原値が保全され再実行で収束する（Node・疑似 localStorage。実ブラウザではなく手順の論理検証）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "B3",
+      "items": [
+        8
+      ],
+      "title": "バックアップの規模: 小・中(UTF-8 換算 約15MB)・大(同 約60MB)の書き出し・検証・隔離領域への復元の成否と所要時間",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "A2",
+      "items": [
+        9
+      ],
+      "title": "参照保護: 文書が参照するプロジェクト・タスク・担当者の削除と、存在しない参照を持つ管理データの保存は拒否され、整合性が保たれる",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "V4",
+      "items": [
+        13
+      ],
+      "title": "実 v0.1: 控え（:prev）が壊れた JSON のとき、通常保存の挙動を記録（印なしの対照）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "B4",
+      "items": [
+        8,
+        9
+      ],
+      "title": "復元: 古いバックアップの復元で文書番号を巻き戻さない（高水位統合）・U+FFFD を含む本文の往復・孤立した承認の検出",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1a",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-01: トランザクション待機中にリースが期限切れになった復元はコミットされない（順序制御の反証）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1b",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-02: 同名の隔離領域への並行復元で成功は最大 1 件",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1c",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-02: 敗者の失敗・終了・後処理は勝者のデータを変更しない／失敗した作成者だけが自分の領域を片付ける",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1d",
+      "items": [
+        6
+      ],
+      "title": "Gate1/B0R-01: 確認時の epoch・changeSeq・draftSeq は必須（欠落・型違いは書き込み前に拒否）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT1e",
+      "items": [
+        6,
+        12
+      ],
+      "title": "Gate1: 失効後の通常保存は再開でき、失効した復元フラグは回収される（下書きは復元中も保存でき、確認後の下書きは復元を拒否させる）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2a",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-03・2B-0D CR-M03: 他文書から参照される文書の完全削除は常に拒否され全ストア不変（allowReferenced は未確定仕様のため試作では受け付けない）。参照されない文書の削除は墓標が残り整合",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2b",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-04: 不正な墓標・リンク・承認イベントを含むバックアップは、ダイジェストが整合していても拒否（意味上の整合性検査。ハッシュ一致とは別）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2c",
+      "items": [
+        8,
+        9
+      ],
+      "title": "Gate2: 正常な文書・改訂版・承認・リンク・墓標のバックアップ往復で全可搬ストアの値が一致。仕様上の変化（世代・採番・復元イベント）は別に検証",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2d",
+      "items": [
+        3,
+        8
+      ],
+      "title": "Gate2/B0R-05: 不正な旧版入力は書き込み前に拒否（schemaVersion・型・ID・所属・参照）。拒否は旧版の実パーサ経由（正常入力のみ受理）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2e",
+      "items": [
+        4
+      ],
+      "title": "Gate2/R-b: 互換ファイルは旧版の許可項目だけを出力し、旧版の実パーサ（メモリ上）が受理する。旧版の保存領域には何も書かない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2f",
+      "items": [
+        9
+      ],
+      "title": "Gate2/B0R-05: 操作 ID を種別・入力指紋・世代に結び付ける（同一再試行は二重作成なし／入力違い・種別違いは拒否／照会は新規操作と別／古い世代は新世代を変更しない）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT2g",
+      "items": [
+        9
+      ],
+      "title": "Gate2: 承認と取り消しの別タブ競合（並行は観測した 1 順序、両順序は逐次に固定して検証）、リンク行・承認行の直接改変の検出",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3a",
+      "items": [
+        7
+      ],
+      "title": "Gate3/B0R-08: クォータ上書き（CDP）で書き込みを失敗させ、失敗直前・直後の全ストアが一致。適用した制限・使用量・ホスト空き容量を記録。例外種別を区別（制限が適用できなければ未検証）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3b",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-07: V8 ヒープ 128MiB で予算直下は完了、予算直上は既存 DB の変更前に拒否（書き出し・取り込み・復元）。バイト数で判定",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3c",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-07: 取消・例外後に既存データが保全される（検証中の取消・復元トランザクション中の取消・書き出しの取消）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GT3d",
+      "items": [
+        10
+      ],
+      "title": "Gate3/B0R-08: 不明な試験名・0 件実行（全選択が not_run）は失敗（終了コード 3）。Playwright の待機は予定と実測を区別して記録する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH01a",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01: 作成途中の隔離 DB への一般書き込みは拒否され、作成者の失敗後の後始末でコミット済みデータが失われない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH01b",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01/H02: 公開後は作成者でも削除できず（削除権の失効）、後継世代（復元後の epoch）も古い作成者に削除されない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH01c",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01: 所有者が作成直後・検証途中・公開直前に終了した領域（模擬）は一般利用できず、期限後の回収で同名を再開できる。公開済みは回収されない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH01d",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01: 実ブラウザのタブ強制クローズ（作成直後）後に、別のページから見た隔離 DB は未公開のまま一般利用できず、回収できる（接続終了の模擬とは別の実操作）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH01e",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01: deleteDatabase が blocked のとき、削除成功として扱わず、論理的に隔離（reclaiming）されたまま一般書き込みが拒否される",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH01f",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01: 同名の隔離領域を 5 処理が並行して作成しても成功は 1 件（複数回・遅延を変えて）。敗者は勝者に触れない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH01g",
+      "items": [
+        6
+      ],
+      "title": "2B-0D CR-H01: 公開直前に回収側が割り込んでも公開は成立せず、所有者は失敗として自分の領域を片付ける",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH02a",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-H02/INV-03: 検証済みの入力は検証後に変更できず（封印）、複製して改変した偽の検証結果はどの復元入口でも受理されない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH02b",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-H02: ダイジェストを再計算しても意味上不正な入力は、すべての復元入口（検証・隔離領域・既存 DB・バイト列）でコミット前に拒否される",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH02c",
+      "items": [
+        10
+      ],
+      "title": "2B-0D CR-H02/INV-08: すべての復元入口で予算検査が有効（budgetBytes:1 の直接復元・文字列・バイト列・封印済み結果。既定の予算も適用）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH02d",
+      "items": [
+        9,
+        10
+      ],
+      "title": "2B-0D CR-H02: 不正な schemaVersion・最大行超過・不正 UTF-8・期限切れリース・確認後の変更は、拒否後に既存 DB（変更番号を含む全ストアとメタ）を保全する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH03a",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-H03/INV-04: 参照されるタスクの所属変更・所属不一致の WorkSession・存在しない所属は拒否され、全ストアが不変。正常な変更は拒否されない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH03b",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-H03: 別タブからの並行保存（タスクの所属変更と、そのタスクを参照する文書の作成）を、両方の実行順序に固定して試験する。どちらの順序でも参照整合性は壊れない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH04a",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-H04/INV-05: 変更番号が安全整数の境界（MAX-2・MAX-1・MAX・範囲外・負数・小数）にあるバックアップの復元。範囲外へ加算するものはコミットされない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH04b",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-H04: 復元後の連続採番・並行保存による上限到達・採番失敗後の再試行・文書番号の枯渇・不正な API 入力（NaN・Infinity・負数・小数）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DM01a",
+      "items": [
+        10
+      ],
+      "title": "2B-0D CR-M01: 最大行は UTF-8 バイトで判定する（ASCII・日本語・絵文字・混在・複数行の、上限直下・一致・直上。maxLine=3000 に対する約 6.3KB の行。不正な Unicode）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DM01b",
+      "items": [
+        10
+      ],
+      "title": "2B-0D CR-M01: 日本語・絵文字の本文でも、V8 ヒープ 128MiB で予算直下の復元（バイト列入口）が完了する。メモリ係数は ASCII 最悪ケースで定めた値（ブラウザ全体のピークは測定不能）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DM02",
+      "items": [
+        6,
+        10
+      ],
+      "title": "2B-0D CR-M02/INV-07: 取消・失敗・拒否の前後を、メタ（epoch・managedRevision・changeSeq・draftSeq・採番・操作 ID・後継リース）を含む全ストアで比較する（許容するのはリース・復元フラグのみ）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DM03",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-M03/INV-09: 墓標・承認・リンク・版の意味上の不整合（ダイジェスト再計算済み）はすべて拒否され、被参照版の完全削除は許可しても実行されない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DM04",
+      "items": [
+        9
+      ],
+      "title": "2B-0D CR-M04/INV-06: 破壊操作は確認番号を省略できず、確認後の別タブの変更（保存・下書き）は拒否される。操作結果の照会は書き込みを起こさない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DL01",
+      "items": [],
+      "title": "2B-0D CR-L01: 採用 Gate の集計は、必須試験の未実行・未検証・不存在・不合格を合格にしない（ランナーの終了コードとは別）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH01h",
+      "items": [
+        6
+      ],
+      "title": "2B-0D レビュー対応 INV-02: 隔離領域でない通常の DB（lifecycle なし）・トークン未指定・公開済み DB は、回収・削除 API の対象にならない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH02e",
+      "items": [
+        10
+      ],
+      "title": "2B-0D レビュー対応 INV-08: 呼び出し側の limits で上限を緩められない（Infinity・部分指定でも既定の上限が効く）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH03c",
+      "items": [
+        9
+      ],
+      "title": "2B-0D レビュー対応 INV-04/09: deleteEntity は管理データ 4 種以外（文書・版など）を削除できない。key・連番の重複を含むバックアップは検証で拒否される",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "DH04c",
+      "items": [
+        9
+      ],
+      "title": "2B-0D レビュー対応 INV-05: epoch・managedRevision・draftSeq が上限にある状態（試験用に meta を直接設定）の拒否と、文書番号・カウンタの上限",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EH01a",
+      "items": [
+        6
+      ],
+      "title": "2B-0E DR2-H01: 報告された反例の操作順（待機フック→読み取り完了→取消）を applyRestore に与えても部分コミットを ok:true で返さない（非同期フックは書き込み前に拒否）。run() 単体では、早期コミットを人工的に作り、検出と報告を確認する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EH01b",
+      "items": [
+        6,
+        10
+      ],
+      "title": "2B-0E DR2-H01: 既存 DB への復元の取消境界（開始前・開始待ち・書き込み途中・コミット直前・コミット後・異常終了・リース失効との競合・通常保存との競合）。取消成立時は全ストアとメタが不変、コミット結果と戻り値が一致",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EH01c",
+      "items": [
+        6
+      ],
+      "title": "2B-0E DR2-H01・DR2-M01: 隔離復元の取消境界（開始前・書き込み途中・公開直前・公開後）。取消が成立した復元は公開されず、公開済みの別 DB に影響しない。コミットと戻り値が一致（P-12・P-13）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EH02",
+      "items": [
+        9
+      ],
+      "title": "2B-0E DR2-H02: 区切り文字（# : / 空白 NUL 日本語 引用符）を含む操作 ID・文書 ID で、保存・改訂・承認・取消・出力・検証・隔離復元・読み戻しが往復する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EH03",
+      "items": [
+        9
+      ],
+      "title": "2B-0E DR2-M03/S-01: 再送は世代・公開状態・対象状態を確認してから照合する（作成・改訂・承認・取消・完全削除後・旧世代）。過去の結果の照会は読み取り専用の別 API",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EH04a",
+      "items": [
+        9
+      ],
+      "title": "2B-0E DR2-M04/P-14: 下書きの基底版は、新規（文書なし・基底なし）か実在する改訂版のどちらかだけ保存できる（存在しない版 999 を拒否）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EH04b",
+      "items": [
+        9
+      ],
+      "title": "2B-0E DR2-M04: 履歴参照の規則（drafts・events・opResults）。実体が必須の参照は検証で拒否し、削除済み文書の履歴は正しく往復する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EH04c",
+      "items": [
+        9
+      ],
+      "title": "2B-0E DR2-M04/P-15: GitHub キャッシュ（ghSnapshots）は可搬バックアップの対象外。復元の成功時のみクリアし、失敗・取消では変更しない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EH05",
+      "items": [
+        10
+      ],
+      "title": "2B-0E DR2-M02: 予算に Infinity・NaN・0・負数・非数値を指定しても検査を迂回できない（すべての復元入口・検証）。有限の予算は動作する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EH06",
+      "items": [
+        6
+      ],
+      "title": "2B-0E DR2-M05: 複数の回収要求・blocked・後継世代・遅延削除の組み合わせで、後継の領域が消えない。リースの gen は解除・復元をまたいで単調増加",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EH07",
+      "items": [],
+      "title": "2B-0E DR2-L01: 重複した試験 ID はランナーが起動前に拒否する。Gate 必須試験の不存在は検出する。依存不足（旧版パーサ）は不合格ではなく未検証として区別される",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EP01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "2B-0E P-11〜P-15: シード固定の乱数による状態遷移（保存・改訂・承認・取消・下書き・所属変更・取消つき復元・取消つき隔離復元・キャッシュ）。各ステップ後に整合し、取消成立時は全ストア不変・未公開、コミットと戻り値が一致",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EC01",
+      "items": [
+        6
+      ],
+      "title": "DR-H01: 古い削除要求（複数・blocked のまま保留）が、後続の世代の DB を消さない。後継の作成・保存を挟み、遅延した削除の完了後もデータ消失 0 件",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EC01b",
+      "items": [
+        6
+      ],
+      "title": "DR-H01: 同一論理名への並行な作成で成功は高々 1 件。敗者・中断した作成者の物理領域は自分の世代だけを回収する。公開済み・通常の DB は回収できない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EC02",
+      "items": [
+        9
+      ],
+      "title": "DR-H02: API 呼び出し直後・非同期処理中に入力（links・本文・タイトル・管理データ・承認の引数・バイト列）を変更しても、保存内容・ハッシュ・入力指紋・参照・バックアップ往復が一致する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EC03",
+      "items": [
+        9
+      ],
+      "title": "DR-H03: 区切り文字・日本語・絵文字を含む許可済み ID と複合キーの衝突候補が往復する。参照中の担当者・タスクは削除・移動できず、拒否後に全ストアが不変",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EC04",
+      "items": [
+        9
+      ],
+      "title": "DR-H04: 文書番号の系列は 1 以上。docSeq=0 のバックアップは検証で拒否され、通常保存でも番号 0 を発行しない。0 が正常な変更番号は許す。上限・高水位・枯渇後の読み取りと出力",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EC05",
+      "items": [
+        10
+      ],
+      "title": "DR-H05: 保存したレコードは、自分の出力を復元するときの最大行だけで拒否されない。ASCII・日本語・絵文字・JSON エスケープ増・改訂による増加の境界で、保存できるものは出力→検証→隔離復元→読み戻しまで通り、超えるものは保存の前に拒否される",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EC05b",
+      "items": [
+        10
+      ],
+      "title": "DR-H05: 複数の大きな文書（合計が数十 MiB）を保存→出力→予算内の隔離復元できる。バックアップ全体の予算境界では、予算不足を復元の前に拒否し、何も作らない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "EC01r",
+      "items": [
+        6
+      ],
+      "title": "DR-H01 の機構: 同じ物理名の再利用は、保留中の削除要求が後継のデータを消し得る（IndexedDB の素の動作）。世代ごとに一意な物理名なら同じ手順でも消えない（原反証との差: Codex の原手順は未取得。ここは危険の機構の独立した再現）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "ST1",
+      "items": [
+        6,
+        9
+      ],
+      "title": "状態遷移: 保存領域の各状態（未作成・creating・verifying・ready・reclaiming（blocked）・削除済み・復元中・リース失効・採番枯渇）× 操作（一般保存・下書き・出力・復元・作成・回収）の許可/拒否の表。拒否された操作は全ストア不変。重大な遷移（公開済みの回収・未公開への書き込み）は拒否",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "FC01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-01: 修正前に再現した「7MiB 文書 4 件」を同じ操作順で保存すると、総量上限で安全に拒否され、保存できた分は既定予算で往復できる。拒否は全ストア不変・採番不変",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "FC02",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-01: 総量の境界（実際の上限 16MiB − 予約 256KiB）。上限直前の正常操作は成功し、上限超過は拒否。上限ちょうどの状態も出力・復元でき、復元後の通常保存・再出力・再復元が成立する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "FC03",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-01/R-03: 全書き込み経路の容量契約。総量が上限ちょうどの状態で、データを増やす公開 API はすべて capacity_exceeded で拒否され、全ストア・採番・操作結果が不変。減らす操作と読み取り・出力は妨げられない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "FC03b",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-03: 識別子の長さ契約。opId・セッション ID・管理データの ID は UTF-8 で 256 バイト以下。5MiB の opId で承認でき後の出力が壊れる経路が無い。墓標が 8MiB を超える完全削除は安全に拒否",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "FC04",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-04: 予算未指定は安全な既定値（128MiB）で、無制限経路がない。export・validate・旧版取り込み・互換出力の全入口で、不正な予算値（9 種）を拒否",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "FC05",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-02: 回収で退役した論理名を openDb で通常 DB として作り直せない。回収中（blocked）でも同様。正規の後継作成は成功し、旧世代の遅延削除は後継に届かない。未使用の名前の通常作成は従来どおり",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "FC06",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-05: reclaimStale は観測した物理名（世代）を必須とし、回収の直前に現在の世代との一致を確認する。世代交代後の古い観測では未公開の後継も回収されない。公開済みは回収されない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "FC07",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-06: 対応表の claim 後・物理 DB 作成前に作成者が終了した状態から回復できる（所有者または期限切れのみ。公開済みデータは保全）。回復の途中で再度中断しても再試行できる",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "FC07b",
+      "items": [
+        6,
+        9
+      ],
+      "title": "R-06（内部レビュー A4）: 作成の遅れた所有者の対応が回復処理で外された場合、所有者は公開せず（claim_released）、到達できない公開済み DB を作らない。後継は作成でき、旧 DB は後始末される",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "FC08",
+      "items": [
+        3,
+        5,
+        9
+      ],
+      "title": "R-08: 旧版（v0.1 schema2）の取り込み。正常な移行データは容量契約を満たし出力・復元できる。予算超過・レコード超過・総量超過は書き込み前に拒否され、既存データ・旧版ファイルは不変（部分取り込みなし）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GN01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "FR-H01: 回収が blocked になった後、旧物理名・現在の物理名を公開 API（openDb・createIsolated・restoreIntoFresh）へ渡しても通常 DB は作れず、sweepGarbage は後継のコミット済みデータを消さない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GN02",
+      "items": [
+        6,
+        9
+      ],
+      "title": "FR-H01: 旧回収要求・回収の再試行・openDb と createIsolated の競合で、後継世代と公開済みデータが保全される。内部名前空間に似た正当な論理名は拒否しない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GE01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "FR-H02: 操作実行後のバックアップを新規隔離復元（複数回）しても、旧操作 ID の再送は replayed:true にならず拒否される。拒否は全ストア不変。過去結果は読み取り専用 API で照会できる",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GE02",
+      "items": [
+        6,
+        9
+      ],
+      "title": "FR-H02: 実行前のバックアップを既存 DB へ復元し再読込しても、同じ操作 ID は新規操作として成功しない（操作記録は履歴として保持）。実行後のバックアップの復元・復元の繰り返し・旧タブも同様",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GE03",
+      "items": [
+        6,
+        9
+      ],
+      "title": "FR-H02: 世代つき操作 ID は、過去結果が存在しない旧操作（復元前に発行された ID）も、復元後は結果の有無に関わらず拒否する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GR01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "FR-H03: タスクから参照されている担当者は削除できず、存在しない担当者のタスクも保存できない。参照解除後は削除できる。バックアップ検証・復元も同じ規則（拒否は部分コミットなし）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GV01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "FR-H03: JSON で意味が変わる値（Infinity・NaN・-0・undefined・BigInt・Date・Map・Set・疎配列・循環）は保存を拒否し全ストア不変。正当な値（日本語・絵文字・エスケープ・空文字・null・入れ子）は全可搬ストアで往復して同値",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GC01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "F4: 通常上限を超えた状態（上限−1・ちょうど・+1・+12,000 バイト・総量上限−1・ちょうど）で、増加は拒否・減量は許可。段階的減量で通常上限以下へ復帰し、通常保存・再出力・再復元が成立。拒否は全ストア不変",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GC02",
+      "items": [
+        6,
+        9
+      ],
+      "title": "F1: 完全削除も容量契約の対象。総量を上限ちょうどにした状態で、縮小する削除は成功し、増加し得る削除は変更後の実測で判定される（拒否時は全ストア不変）。複数版・下書き・承認・長い識別子・被参照版・墓標",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GRC01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "F2: 総量上限ちょうどのバックアップ → 現地復元は予約領域の不足で安全に拒否（全ストア・epoch 不変）→ 同じバックアップを新規隔離復元 → 検証 → 段階的減量 → 通常上限以下へ復帰 → 通常保存 → 再出力 → 再復元。旧 DB と隔離 DB は独立",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GS01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "F3: 測定用に封印された 16MiB 超の入力は、測定モード無効化後も通常の restoreIntoFresh・applyRestore に受理されない（DB を作らない・既存 DB 不変）。偽造した封印属性は無効。通常の封印は再利用できる",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GB01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "F5: 予算・サイズ超過の入力は、複製・展開の前に拒否される（バイト列は複製前、文字列は Blob 作成前）。検証後に呼び出し元が入力を書き換えても保存内容は変わらない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "GL01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "F6→S-04（2B-0H で互換保持に確定）: 旧版由来の 300 バイトの識別子は旧版パーサ経由では取り込め、通常 API の 256 バイト制限とは非対称。取り込み後の操作可否を事実として記録する（互換方式は未承認のため、結果を仕様として固定しない）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "PB3",
+      "items": [
+        6,
+        9,
+        10
+      ],
+      "title": "G-PBT: 復元世代・操作 ID・担当者参照・保存値・内部名前空間の独立モデル（シード 1〜20 と 1001〜1100 の 120 シード × 30 操作）。拒否された操作は全ストア不変。モデルは実装の検査関数を使わない",
+      "status": "pass",
+      "detail": {
+        "seeds": 3,
+        "opsPerSeed": 30,
+        "operations": 90,
+        "independentModel": true
+      },
+      "ms": 2036
+    },
+    {
+      "id": "PB4",
+      "items": [
+        6,
+        9,
+        10
+      ],
+      "title": "H-PBT: DB 固有の操作世代・別 DB の操作・復元後の旧操作・終了済み下書きの独立モデル（シード 1〜20 と 2001〜2100 の 120 シード × 30 操作）。期待結果は「発行元の DB・世代・終了記録」だけから決め、実装の検査関数を使わない。拒否は全ストア不変",
+      "status": "pass",
+      "detail": {
+        "seeds": 3,
+        "opsPerSeed": 30,
+        "operations": 90,
+        "independentModel": true
+      },
+      "ms": 1671
+    },
+    {
+      "id": "HN01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "HR-01: 通常 open と隔離作成の競合（同時発行・両方の先行順）で、コミット済みデータが論理名から見え続ける。既存の通常 DB（確保なし）は隔離作成に奪われない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HN02",
+      "items": [
+        6,
+        9
+      ],
+      "title": "HR-08: 低水準 API（openPhysical・deleteDb）は公開 API から再公開されず、確保の無い物理名の作成・生きている DB（通常・隔離）の削除を自身で拒否する。回収待ちの物理名だけが削除できる",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HE01",
+      "items": [
+        6,
+        7,
+        9
+      ],
+      "title": "HR-02/S-05: 任意文字列 ID・記録のない旧操作・別 DB の操作 ID を、全ての操作入口（createDoc・reviseDoc・approve・revoke）が拒否する。同じバックアップ由来の別隔離 DB も区別し、正当な冪等再送は維持する。拒否は全ストア不変",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HD01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "HR-03/S-06: 終了済みセッションは、終了前バックアップの現地復元・再接続・新規隔離復元のいずれでも書き込みを再開できない。復元した下書きの内容は参照でき、再編集は正当な新規セッションで行う",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HR01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "HR-04: 差し替えられた旧版パーサが不正な参照・主キーを返しても、新保存基盤が独立に検査して取り込みを拒否し（DB 不変）、正当なデータは取り込める",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HV01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "HR-06/S-08: 配列の追加プロパティ・孤立サロゲート（値・キー）・非有限数等を全ての値受付入口が拒否し、正当な値（null・小数・Unicode・エスケープ）はバックアップ往復で同値。不正な epoch ヘッダは拒否する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HL01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "HR-07/S-04: 旧版パーサ経由で取り込んだ 300 バイトの ID を、編集・参照・削除・出力・現地復元・隔離復元・再出力で保持する。新規の長い ID（257 バイト以上）は拒否し、互換扱いを新規 ID の迂回に使えない。上限超過の取り込みは原子的に拒否",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HC01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "HR-05: 8MiB ちょうどの操作結果を含むバックアップを復元しても、復元が既存行を書き換えて増やさず（retired 印を付けない）、復元成功後に通常出力でき、再復元できる。現地復元・隔離復元の双方",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HB01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "HR-09/S-07: UTF-8 計数は中間バッファなしで TextEncoder と一致する。旧形式（epoch 欠落・retired 付きの旧行）は読み取れ、バックアップは DB 固有 ID を持ち込まない。ダイジェスト不一致は拒否。予算超過は複製前に拒否",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HX01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "内部レビュー: カタログ DB 名・予約接頭辞・文字列でない名前は論理名にできない。何も作らなかった失敗で名前を退役させない。release は他の論理名の生きている物理 DB を回収対象にしない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HX02",
+      "items": [
+        6,
+        9
+      ],
+      "title": "内部レビュー: 保存後の再直列化で行が上限を超えるファイル（1e9 表記）・null 行は検証で拒否される（例外にしない）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HX03",
+      "items": [
+        6,
+        9
+      ],
+      "title": "名前確保の失敗注入: 確保後・物理 DB 作成前の失敗で確保を取り下げ、正当な再試行が成功し、別の open の確保・保存済みデータは保全され、遅れて届く失敗が後続の DB に影響しない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HH01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "操作履歴の保全: 現地復元は復元前の操作結果を行を書き換えずに保全し（照会可能・再実行不可・出力と再復元が可能）、新規隔離復元は元の DB の履歴を持ち込まない（バックアップが含む行だけ）",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HI01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "ID 長の規則: 内部生成 ID の種類（文書・承認・イベント・リンク・下書き・操作結果・終了記録）は復元でも 512 バイトまで。旧版由来の互換 ID は保持。通常保存で拒否される新規の長い ID をバックアップ経由で生成できない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "HM01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "性能・容量の参考測定（参考値: 1・4・14MiB 級の合成データでの保存・出力・検証・現地復元・隔離復元の所要時間と JS ヒープ。合成データ・一時プロファイル・Chromium のみ）。安全性（出力→検証→両復元が成功すること）だけを断定する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "IA01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "I-H01/I-01: 全ての書き込み入口が、ID・参照項目の不正な型・空値（\"\" ・0・false・数値・配列・オブジェクト・孤立サロゲート）を拒否し、拒否前後で全ストアが不変。null/省略が許される任意参照と正常な ID は受理し、成功後のバックアップ往復が成立する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "IA02",
+      "items": [
+        6,
+        9
+      ],
+      "title": "I-H01/I-01: 復元（バックアップ検証）側も、falsy・不正型の参照 ID（下書きの docId・タスクの projectId・文書の taskId 等）と、不正な形の操作結果を明示的に拒否し、検証が例外を投げない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "IA03",
+      "items": [
+        6,
+        9
+      ],
+      "title": "内部レビュー A: 破壊操作のフラグ（force）は真偽値だけ・falsy な reviewOutcome/acceptanceResult は黙って null にせず拒否・復元で取り込んだ別 DB／形式外の下書きも終了（削除）できるが保存はできない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "IC02",
+      "items": [
+        6,
+        9
+      ],
+      "title": "内部レビュー B: 別 DB・別世代で発行された履歴・下書き（終了記録つき・対象が現存しない操作結果）を含む有効なバックアップは、隔離復元・世代の低い DB への現地復元の後も、自身の出力が検証・再復元できる",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "IB01",
+      "items": [
+        6,
+        7,
+        9
+      ],
+      "title": "I-M01/I-02: 新規生成の文書 ID は 256 バイト以内、復元が受理する既存の文書 ID は過去の試作の最大 260 バイトまで。256 バイトの操作 ID から作る全派生 ID（文書・版・リンク・承認・イベント・完全削除イベント）が 512 バイト以内で、出力→検証→復元→再出力が成立する。261 バイト以上の文書 ID を持つファイルは復元で拒否し（拒否は全ストア不変）、257〜260 バイトの既存 ID は受理して往復する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "IB02",
+      "items": [
+        6,
+        7,
+        9
+      ],
+      "title": "I-M02: evrestore の衝突回避は有界（末尾に /<n>、n≤64）で、復元イベント ID は常に短く、復元直後の出力・検証・再復元が成立する。候補が尽きたら既存データを変更せず拒否する。反復復元でも ID は伸びない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "IC01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "I-M03/I-03: 終了前のバックアップの現地復元は、現在の終了記録を失わず、終了済みセッションを復活させない。取り込まれた旧世代の下書きは内容を参照でき、保存はできず、終了できる（終了記録は残る）。履歴の操作結果は保持される。現在の世代で終了済みと下書きが共存する状態は不整合として拒否する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "ID01",
+      "items": [
+        6,
+        7,
+        9
+      ],
+      "title": "I-M04/I-04: header.epoch・行の epoch（履歴の世代情報）は実行世代に採用されない。現地復元後の世代は常に現在+1、隔離復元は初期値+1。巨大な header.epoch でも世代は枯渇せず復元を反復できる。この DB を名乗る未来世代の操作 ID・セッション ID の行は拒否する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "IE01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "I-M05/I-05: 操作 ID・セッション ID は小文字の DB 識別子の正規形だけを受け付け、大文字・混在・空白付き・世代の別表記は文字列の拒否コード（0 ではない）で拒否される。終了済みセッションの別表記で保存・終了できない。拒否は全ストア不変",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "IG01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "I-08/§29: 通常の保存・旧版互換の長い ID・復元の各状態から、出力→検証→隔離復元→意味比較→再出力→再復元が成立する（現地復元も同様）。長い互換 ID（300 バイト）・日本語・絵文字・null 項目も過剰拒否されない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "IL01",
+      "items": [
+        6,
+        9
+      ],
+      "title": "I-L03/I-L09: 低水準の名前確保は予約名（adc-catalog）・空・非文字列を拒否する。深い入れ子の入力は {ok:false} で拒否され例外にならない（状態は不変）。run() の拒否コードは文字列",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "PB5",
+      "items": [
+        6,
+        9,
+        10
+      ],
+      "title": "I-PBT: 異常入力の独立モデル（シード 1〜20 と 4001〜4080 の 100 シード × 30 操作）。期待結果は「null/省略か、モデルが知る実在の ID だけ受理」というモデル自身の規則で決め、拒否は全ストア不変、受理後は常に出力→検証→隔離復元が成立する",
+      "status": "pass",
+      "detail": {
+        "seeds": 3,
+        "opsPerSeed": 30,
+        "ops": 53,
+        "accepted": 7,
+        "rejected": 46,
+        "entries": {
+          "endDraft": 11,
+          "putEntity.ws.refs": 11,
+          "putEntity.task.refs": 15,
+          "createDoc.refs": 5,
+          "saveDraft.docId": 11
+        },
+        "independentModel": true
+      },
+      "ms": 1546
+    },
+    {
+      "id": "IJ01",
+      "items": [
+        6,
+        7,
+        9
+      ],
+      "title": "IC-01: バックアップ header の任意 dbId。無い旧形式は受理して復元でき、ある場合は小文字 UUID だけ。null・空・数値・真偽・配列・大文字・過大・孤立サロゲート・UUID 以外は拒否。header の dbId 変更はダイジェストで検出され、ダイジェストを再計算した偽造でも、他の DB の履歴は履歴として保持され、この DB を名乗る未来世代の履歴は実行資格を得られない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "IJ02",
+      "items": [
+        6,
+        7,
+        9
+      ],
+      "title": "IC-02: DB 識別子と実行世代。再 open は dbId・世代とも維持。現地復元は dbId を維持し世代を現在+1にし、旧操作 ID・旧セッション ID は再実行できず過去結果は読める。隔離復元は新しい dbId と世代 2 を作り、同じバックアップから作った別 DB 同士は分離される。復元失敗は dbId・世代・全データを変えない",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "IJ03",
+      "items": [
+        6,
+        7,
+        9
+      ],
+      "title": "IC-04: 派生 ID 全種類の最大長。最大長の入力（256 バイトの操作 ID・絵文字のセッション ID・複数のリンクと 13 版）から作られる文書・版・リンク・承認・イベント・完全削除イベント・復元イベント・下書き・終了記録・操作結果の ID が全て 512 バイト以内で、出力→検証→復元→再出力が成立する。実測最大長を記録する",
+      "status": "not_run",
+      "detail": "filtered"
+    },
+    {
+      "id": "PB1",
+      "items": [
+        9,
+        10
+      ],
+      "title": "P-03/04/05/09 純粋ロジックのプロパティ（シード 1〜100 と 1001〜1100 の 200 シード × 100 操作）: 採番規則・ハッシュの正準性・承認状態の畳み込み・複合キー・バックアップ検証の頑健性を、独立した簡易モデルと比較する",
+      "status": "pass",
+      "detail": {
+        "seeds": 3,
+        "opsPerSeed": 100,
+        "operations": 300,
+        "independentModel": true
+      },
+      "ms": 91
+    },
+    {
+      "id": "PB2",
+      "items": [
+        6,
+        9,
+        10
+      ],
+      "title": "P-01/02/06〜15 実 IndexedDB 上のプロパティ（シード 1〜20 と 1001〜1100 の 120 シード × 50 操作。1008・1011・1012 は回帰シード）: 参照モデル（文書・版・承認・下書き・参照・操作 ID・世代）と比較し、拒否された操作は全ストア不変、取消成立時は部分コミットなし、旧世代の再送は拒否、古い回収は後継に影響せず、復元後に旧キャッシュを使わない",
+      "status": "pass",
+      "detail": {
+        "seeds": 3,
+        "opsPerSeed": 50,
+        "operations": 150,
+        "kinds": 22,
+        "independentModel": true
+      },
+      "ms": 6408
+    }
+  ]
+}

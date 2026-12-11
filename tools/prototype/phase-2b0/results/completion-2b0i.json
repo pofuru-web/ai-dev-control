@@ -1,0 +1,918 @@
+{
+ "purpose": "2B-0I 追加完了作業の最終測定（IC-07・IC-11・IC-12）",
+ "base": "181ecdd68bc1d45d31d471cf7a4bd1defa2c1efa",
+ "measuredHead": "a5b1a3c6ef73ccf30e6a2b17d81aff6ed43091d1",
+ "prototypeSourceSha256": "15b0ef7860b925d4bf52f963d2790d00ec66581976e6af951591826acb7a7e99",
+ "uncommittedInPrototype": 0,
+ "hashMethod": "run.mjs: tools/prototype/phase-2b0 配下（results を除く）の全ファイルの相対パスと内容の SHA-256",
+ "full": {
+  "pass": 135,
+  "fail": 0,
+  "unverified": 0,
+  "not_run": 0,
+  "not_applicable": 6
+ },
+ "pbtExtraSeeds": {
+  "source": true,
+  "summary": {
+   "pass": 5,
+   "fail": 0,
+   "unverified": 0,
+   "not_run": 136,
+   "not_applicable": 0
+  },
+  "seeds": "3001–3040, 5001–5050, 6001–6040"
+ },
+ "pbtRegressionSeeds": {
+  "source": true,
+  "summary": {
+   "pass": 5,
+   "fail": 0,
+   "unverified": 0,
+   "not_run": 136,
+   "not_applicable": 0
+  },
+  "seeds": "1008, 1011, 1012"
+ },
+ "adoptionGate": {
+  "phase2b0hGates": [
+   {
+    "id": "H-G01",
+    "title": "名前確保: 通常作成と隔離作成の競合後も、コミット済みデータが正規論理名からアクセス可能。低水準 API は迂回に使えない",
+    "required": [
+     "HN01",
+     "HN02",
+     "HX01",
+     "HX03",
+     "GN01",
+     "GN02"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "H-G02",
+    "title": "操作世代: 旧操作・任意文字列・別 DB の操作を拒否し、正当な冪等再送を維持",
+    "required": [
+     "HE01",
+     "HH01",
+     "GE01",
+     "GE02",
+     "GE03"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "H-G03",
+    "title": "下書き: 終了済みセッションが復元・再接続後も復活しない",
+    "required": [
+     "HD01"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "H-G04",
+    "title": "共通保存契約: 全保存・取り込み・復元経路で主キー・参照・保存値の不変条件が成立",
+    "required": [
+     "HR01",
+     "HV01",
+     "GR01",
+     "GV01"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "H-G05",
+    "title": "容量と派生行: 成功した保存・復元が容量・レコード長契約を満たし、通常出力可能",
+    "required": [
+     "HC01",
+     "HX02",
+     "GC01",
+     "GC02"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "H-G06",
+    "title": "旧版互換: 旧版由来の長い ID を保持し、編集・参照・削除・バックアップ往復が可能",
+    "required": [
+     "HL01",
+     "HI01",
+     "GL01"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "H-G07",
+    "title": "復旧・処理予算: 隔離復元による復旧契約・封印の再検査・検査前コピーの排除",
+    "required": [
+     "GRC01",
+     "GS01",
+     "GB01",
+     "HB01"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "H-G08",
+    "title": "バックアップ互換: 旧形式・新形式・DB 固有世代・不正 header の扱いが承認内容に一致",
+    "required": [
+     "HB01",
+     "HV01",
+     "GE01"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "H-G09",
+    "title": "回帰試験・PBT: 既存試験の安全条件を維持し、追加試験と PBT が成立",
+    "required": [
+     "PB1",
+     "PB2",
+     "PB3",
+     "PB4"
+    ],
+    "status": "met",
+    "detail": "pass"
+   }
+  ],
+  "phase2b0iGates": [
+   {
+    "id": "I-G01",
+    "title": "全 ID 項目の型・空値検査が成立（falsy・不正型の参照 ID を全入口と復元側で拒否）",
+    "required": [
+     "IA01",
+     "IA02",
+     "IA03",
+     "PB5"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "I-G02",
+    "title": "派生 ID の有界化と 512 バイト条件の技術的根拠（新規文書 ID 256・既存文書 ID の受理上限 260・evrestore 有界・最大長の往復）",
+    "required": [
+     "IB01",
+     "IB02",
+     "IJ03",
+     "HI01"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "I-G03",
+    "title": "終了記録・下書き・操作履歴の保全",
+    "required": [
+     "IC01",
+     "IC02",
+     "HD01",
+     "GE02",
+     "PB4"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "I-G04",
+    "title": "バックアップ世代と実行世代の分離（header.epoch で枯渇しない・未来世代の偽履歴を拒否）",
+    "required": [
+     "ID01",
+     "IJ01",
+     "IJ02",
+     "HV01"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "I-G05",
+    "title": "DB 識別子の別表記による迂回の防止",
+    "required": [
+     "IE01",
+     "HE01",
+     "PB4"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "I-G06",
+    "title": "旧世代操作履歴の安全性検査（形状・型・値）と正当な履歴の受理",
+    "required": [
+     "IA02",
+     "GE02"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "I-G07",
+    "title": "全書き込み入口の異常入力試験と拒否時不変性",
+    "required": [
+     "IA01",
+     "IL01",
+     "PB5"
+    ],
+    "status": "met",
+    "detail": "pass"
+   },
+   {
+    "id": "I-G08",
+    "title": "正常保存・取り込み・復元後のバックアップ往復",
+    "required": [
+     "IG01",
+     "IA01",
+     "IB01",
+     "IC01"
+    ],
+    "status": "met",
+    "detail": "pass"
+   }
+  ],
+  "technicalGate": "met",
+  "adoptionGate": "not_met",
+  "gates": {
+   "1": {
+    "title": "安全な復元",
+    "status": "pass",
+    "conditions": [
+     {
+      "id": "G1-1",
+      "title": "未公開 DB への一般書き込みの拒否",
+      "required": [
+       "DH01a",
+       "DH01c",
+       "DH01d"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-2",
+      "title": "公開後の旧作成者の削除権の失効",
+      "required": [
+       "DH01b",
+       "DH01c",
+       "DH01h"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-3",
+      "title": "後継世代の保護",
+      "required": [
+       "DH01b"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-4",
+      "title": "期限切れ復元の拒否",
+      "required": [
+       "GT1a",
+       "B2"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-5",
+      "title": "同名並行復元の安全性",
+      "required": [
+       "GT1b",
+       "GT1c",
+       "DH01f",
+       "EH06"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-6",
+      "title": "取消・中断後のデータ保全",
+      "required": [
+       "DH01c",
+       "DH01d",
+       "DH01e",
+       "DH01g",
+       "DM02",
+       "GT3c"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-7",
+      "title": "復元取消時の原子性",
+      "required": [
+       "EH01a",
+       "EH01b",
+       "EH01c",
+       "EP01"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-8",
+      "title": "公開直前の取消",
+      "required": [
+       "EH01c",
+       "EP01"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-9",
+      "title": "コミットと戻り値の一致",
+      "required": [
+       "EH01a",
+       "EH01b",
+       "EH01c",
+       "EP01"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-10",
+      "title": "物理 DB の世代分離（古い削除要求が後継 DB のデータを消さない）",
+      "required": [
+       "EC01",
+       "EC01b",
+       "EC01r",
+       "EH06"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-11",
+      "title": "古い回収要求・不正 TTL の拒否",
+      "required": [
+       "EC01",
+       "EC01b",
+       "EH06"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-12",
+      "title": "状態遷移の許可・拒否（重大な遷移の拒否）",
+      "required": [
+       "ST1"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-13",
+      "title": "取消・競合・世代のプロパティ（P-10〜P-13）",
+      "required": [
+       "PB2"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-14",
+      "title": "F-G05: 退役した論理名の無断復活の防止・古い回収要求の世代固定（後継世代に届かない）",
+      "required": [
+       "FC05",
+       "FC06"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-15",
+      "title": "F-G06: 作成中断（claim 後・物理 DB 作成前）からの安全な回復と公開済みデータの保全",
+      "required": [
+       "FC07",
+       "FC07b"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-16",
+      "title": "G-G01: 内部物理名の分離（退役・現在・回収中の物理名を通常 DB として作れない。sweepGarbage が後継を消さない）",
+      "required": [
+       "GN01",
+       "GN02"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G1-17",
+      "title": "G-G02: 復元世代（新規隔離復元・既存 DB 復元の双方で旧操作の再送・再実行を拒否。S-01）",
+      "required": [
+       "GE01",
+       "GE02",
+       "GE03"
+      ],
+      "status": "pass",
+      "missing": []
+     }
+    ]
+   },
+   "2": {
+    "title": "文書・履歴の保全",
+    "status": "pass",
+    "conditions": [
+     {
+      "id": "G2-1",
+      "title": "全保存経路の参照整合性",
+      "required": [
+       "DH03a",
+       "DH03b",
+       "DH03c",
+       "A2",
+       "GT2a"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-2",
+      "title": "検証済み復元入力の同一性",
+      "required": [
+       "DH02a",
+       "DH02b",
+       "DH02d",
+       "DH02e",
+       "GT2b"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-3",
+      "title": "墓標・承認・固定参照の整合性",
+      "required": [
+       "DM03",
+       "GT2b",
+       "A1"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-4",
+      "title": "操作 ID と世代の保全",
+      "required": [
+       "GT2f",
+       "DM04"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-5",
+      "title": "安全整数と採番の保全",
+      "required": [
+       "DH04a",
+       "DH04b",
+       "DH04c"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-6",
+      "title": "区切り文字入り操作 ID による承認履歴の往復",
+      "required": [
+       "EH02"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-7",
+      "title": "下書き基底版の整合性",
+      "required": [
+       "EH04a",
+       "EP01"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-8",
+      "title": "履歴参照規則（drafts・events・opResults・キャッシュ）",
+      "required": [
+       "EH04b",
+       "EH04c"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-9",
+      "title": "承認済み再送仕様への適合",
+      "required": [
+       "EH03",
+       "GT2f",
+       "DM04"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-10",
+      "title": "保存入力の確定（非同期処理中の入力変更に影響されない）",
+      "required": [
+       "EC02"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-11",
+      "title": "参照整合性・複合キー・被参照版の削除禁止",
+      "required": [
+       "EC03",
+       "EH04b"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-12",
+      "title": "採番系列の有効範囲（0・上限・枯渇後の保全）",
+      "required": [
+       "EC04",
+       "DH04a",
+       "DH04b",
+       "DH04c"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-13",
+      "title": "横断プロパティ（P-01〜P-09・P-14・P-15）",
+      "required": [
+       "PB1",
+       "PB2"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-14",
+      "title": "F-G07: 旧版取り込みが新しい容量契約を満たし、移行後にバックアップ・復元できる",
+      "required": [
+       "FC08"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-17",
+      "title": "G-G08: 今回の不変条件の独立状態遷移モデル（復元世代・操作 ID・参照・保存値・名前空間）",
+      "required": [
+       "PB3"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-16",
+      "title": "G-G03: 担当者の参照整合性と保存値の往復同値（Infinity 等の拒否・全可搬ストアの往復）",
+      "required": [
+       "GR01",
+       "GV01"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G2-15",
+      "title": "F-G08: 補強した独立参照モデルによるプロパティ試験（追加シード 1001〜1100・回帰シード 1008/1011/1012）",
+      "required": [
+       "PB1",
+       "PB2"
+      ],
+      "status": "pass",
+      "missing": []
+     }
+    ]
+   },
+   "3": {
+    "title": "容量・メモリ不足",
+    "status": "pass",
+    "conditions": [
+     {
+      "id": "G3-1",
+      "title": "全復元入口の予算検査",
+      "required": [
+       "DH02c",
+       "DH02e",
+       "EH05",
+       "GT3b"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-2",
+      "title": "UTF-8 最大行制限",
+      "required": [
+       "DM01a"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-3",
+      "title": "容量不足時の原子性",
+      "required": [
+       "GT3a"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-4",
+      "title": "取消・失敗後の全ストア保全",
+      "required": [
+       "DM02",
+       "GT3c"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-5",
+      "title": "日本語・絵文字を含む入力の境界",
+      "required": [
+       "DM01a",
+       "DM01b"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-6",
+      "title": "試験結果の信頼性（未知 ID・0 件・件数の一致）",
+      "required": [
+       "GT3d",
+       "DL01"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-7",
+      "title": "取消・失敗時の全ストア保全",
+      "required": [
+       "EH01b",
+       "EH01c",
+       "EH04c"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-8",
+      "title": "試験 ID の一意性",
+      "required": [
+       "EH07"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-9",
+      "title": "Gate 必須証拠の網羅（必須試験の登録・依存不足の区別）",
+      "required": [
+       "EH07",
+       "DL01"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-10",
+      "title": "保存・出力・復元の容量契約（保存できたレコードは復元できる）",
+      "required": [
+       "EC05",
+       "EC05b"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-11",
+      "title": "予算の迂回排除（正の安全整数・上限・通常 API と測定経路の分離）",
+      "required": [
+       "EH05",
+       "DH02c",
+       "DH02e",
+       "PB1"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-12",
+      "title": "F-G01: 保存・復元総量契約（通常保存した状態を既定予算でバックアップ・復元できる）",
+      "required": [
+       "FC01",
+       "FC02",
+       "EC05b"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-13",
+      "title": "F-G02: 容量境界（上限直前は成功・超過は安全に拒否・拒否時は全ストア不変）",
+      "required": [
+       "FC02",
+       "FC03"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-14",
+      "title": "F-G03: 全書き込み経路・識別子・墓標の容量契約（迂回なし）",
+      "required": [
+       "FC03",
+       "FC03b",
+       "EC05"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-15",
+      "title": "F-G04: 予算統一（未指定は既定値・不正値の拒否・無制限経路なし）",
+      "required": [
+       "FC04",
+       "EH05"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-16",
+      "title": "G-G04: 完全削除を含む総量契約と段階的減量（通常上限超過状態からの運用復帰）",
+      "required": [
+       "GC01",
+       "GC02"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-17",
+      "title": "G-G05: 復旧契約の統合シナリオ（現地復元拒否 → 隔離復元 → 減量 → 通常保存 → 再出力・再復元）",
+      "required": [
+       "GRC01"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-18",
+      "title": "G-G06: 測定用封印が通常制約を迂回しない",
+      "required": [
+       "GS01"
+      ],
+      "status": "pass",
+      "missing": []
+     },
+     {
+      "id": "G3-19",
+      "title": "G-G07: 追加安全性調査（F5 検査前コピー・F6 旧版長 ID の特性記録）。F6 の互換方式は未承認のため RESIDUAL R-6 で未達とする",
+      "required": [
+       "GB01",
+       "GL01"
+      ],
+      "status": "pass",
+      "missing": []
+     }
+    ]
+   }
+  },
+  "residual": [
+   {
+    "id": "R-1",
+    "title": "Firefox・WebKit・Safari の実挙動（IndexedDB・クォータ・接続の扱い）",
+    "status": "not_run"
+   },
+   {
+    "id": "R-2",
+    "title": "iPhone 実機・Safari 7 日以上の長期保存",
+    "status": "not_run"
+   },
+   {
+    "id": "R-3",
+    "title": "ブラウザプロセスの強制終了・実際のディスク枯渇（ENOSPC）・電源断",
+    "status": "not_run"
+   },
+   {
+    "id": "R-4",
+    "title": "ブラウザ全体のメモリピークと実機のメモリ圧",
+    "status": "not_run"
+   },
+   {
+    "id": "R-5",
+    "title": "M2（同一オリジン移行）と旧版への実復帰（保留）",
+    "status": "not_applicable"
+   }
+  ]
+ },
+ "quality": {
+  "vitest": "12 files / 240 tests",
+  "playwright": "51 passed",
+  "build": 0,
+  "eslint": 0,
+  "tsc": 0,
+  "diffCheck": 0,
+  "pureLogic": "12/12",
+  "productSrcChanged": false,
+  "raw": "== eslint\nexit=0\n== tsc\nexit=0\n== diffcheck\nexit=0\n== pure\n# tests 12\n# pass 12\n# fail 0\n== srcchanged\n0\n"
+ },
+ "beforeAfter": {
+  "IA01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IA02": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IA03": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IC02": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IB01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IB02": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IC01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "ID01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IE01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IG01": {
+   "before": "pass",
+   "after": "pass"
+  },
+  "IL01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "PB5": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IJ01": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IJ02": {
+   "before": "fail",
+   "after": "pass"
+  },
+  "IJ03": {
+   "before": "pass",
+   "after": "pass"
+  }
+ },
+ "beforeAfterNote": "修正前（2eead15）に新規試験を当てた結果。IG01・IJ03 は修正前も pass（互換性・上限の対照。判別力はない）。IJ03 は最大長の入力から作った全派生 ID が 512 以内という性質が 2eead15 でも成立していたことを示す",
+ "validity": "途中で中断された実行・port 衝突の実行は含めていない（最終有効結果のみ）"
+}

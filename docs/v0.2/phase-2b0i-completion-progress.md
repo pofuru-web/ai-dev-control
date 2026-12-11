@@ -15,13 +15,12 @@
 ## 作業開始時の Git 状態
 ローカル初期ブランチ `feature/phase2b-0i-storage-boundary-finalization`／ローカル初期 HEAD・指定基点・リモート先端 すべて `181ecdd68bc1d45d31d471cf7a4bd1defa2c1efa`（一致）／main `d91e09776533605980c3feaa3da0bc85849ad3f7`（無変更）／作業ツリー クリーン／実行環境: Linux クラウドコンテナ・Node 22・Chromium（`/opt/pw-browsers/chromium`）。
 
-## 項目の状態
+## 項目の状態（最終）
 | 項目 | 状態 |
 |---|---|
-| IC-03 既存文書 ID | **不具合を発見・修正**（復元の文書 ID 上限 256→260。過去の試作の正当な ID を過剰拒否していた） |
-| IC-01 / IC-02 / IC-04 | 試験 IJ01・IJ02・IJ03 を追加（pass） |
-| 全件・PBT・修正前後・品質の再実行 | 実行中（`/tmp/final2.sh`。ソース変更後の最終実行） |
-| 結果書・評価表・54 項目・30/12 問・Gate・ZIP・依頼書 | 作成中 |
-
-## 有効な試験結果
-最終ソース（IB01 修正・IJ01〜IJ03 追加後）の実行のみ有効。それ以前（2B-0I 初回報告の 132 pass／138 件）は、ソースが変わったため参考扱い。途中で中断された実行・port 衝突の実行は無効。
+| IC-01〜IC-12 | 完了（結果は `phase-2b0i-completion-results.md`） |
+| 最終ソース SHA-256 | `15b0ef7860b925d4bf52f963d2790d00ec66581976e6af951591826acb7a7e99`（測定時 HEAD a5b1a3c、未コミット 0） |
+| 最終有効な試験結果 | `results/chromium-2b0i-completion.json`（135 pass／0 fail／6 NA／141）、`pbt-extra-seeds-2b0i-completion.json`、`pbt-regression-seeds-2b0i-completion.json`、`completion-2b0i.json`。Vitest 240・Playwright 51・build 0・tsc 0・eslint 0・純ロジック 12 |
+| 無効となった結果 | 初回の追加完了前に行った port 衝突・timeout で中断した実行（記録せず破棄）。`chromium-2b0i.json`（138 件・旧ソース）は 2B-0I 初回報告時点の参考 |
+| 家主承認待ち | 取り込み下書きの終了・文書 ID 上限 260・header.dbId の確認・I-G09/G10 の定義 |
+| 次に実施する作業 | なし（Codex 独立再レビュー（Phase 2B-0IR）は家主の判断で開始） |

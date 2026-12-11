@@ -151,7 +151,7 @@ export function register({ test, assert, eq }) {
   });
 
   // ===================== I-G02 / I-M01・I-M02・I-02: 派生 ID の有界化と 512 バイト条件 =====================
-  test('IB01', [6, 7, 9], 'I-M01/I-02: 新規生成の文書 ID は 256 バイト以内、復元が受理する既存の文書 ID は過去の試作の最大 260 バイトまで。256 バイトの操作 ID から作る全派生 ID（文書・版・リンク・承認・イベント・完全削除イベント）が 512 バイト以内で、出力→検証→復元→再出力が成立する。261 バイト以上の文書 ID を持つファイルは復元で拒否し（拒否は全ストア不変）、257〜260 バイトの既存 ID は受理して往復する', async (env) => {
+  test('IB01', [6, 7, 9], 'I-M01/I-02: 新規生成の文書 ID は 256 バイト以内、復元が受理する既存の文書 ID は 478 バイト（派生 ID が 512 以内に収まる範囲）まで。256 バイトの操作 ID から作る全派生 ID（文書・版・リンク・承認・イベント・完全削除イベント）が 512 バイト以内で、出力→検証→復元→再出力が成立する。479 バイト以上の文書 ID を持つファイルは（保留として）拒否し（拒否は全ストア不変）、257〜478 バイトの既存 ID は受理する', async (env) => {
     const { p } = await prep(env); const db = env.uniq();
     const r = await p.evaluate(async ({ db }) => {
       const { backup, store, h } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {};
@@ -184,9 +184,10 @@ export function register({ test, assert, eq }) {
         o.ops260 = [await window.__call(() => rm.approve({ docId: id260, revNo: 1, opId: opAp })), await window.__call(async () => rm.reviseDoc({ docId: id260, expectedLatestRevNo: 1, title: 'r', body: 'r', opId: await rm.newOpId() }))]; window.__rawIds = false;
         const dl = await rm.deleteDocFull(id260, { confirmed: await h.conf(rm), allowReferenced: false }); o.del260 = dl.ok ? 'ok' : dl.code; /* 承認のある文書の完全削除は既存契約どおり拒否される */ o.verifyAfter260 = JSON.stringify(await rm.verifyAll()); }
       o.fresh260 = (await backup.restoreIntoFresh(db + '_f0', await withDocId(260))).code ?? 'ok';
-      const long = await withDocId(261); const v = await backup.validateBackup(long); o.long261 = v.ok ? 'accepted' : v.code;
-      const before = await window.__all(db + '_m'); const ip = await window.__ip(rm, long); o.ip261 = ip.code ?? 'ok'; o.ipSame = before === (await window.__all(db + '_m'));
-      o.fresh261 = (await backup.restoreIntoFresh(db + '_f', long)).code ?? 'ok';
+      { const v261 = await backup.validateBackup(await withDocId(261)); o.ok261 = v261.ok ? 'ok' : v261.code; const v478 = await backup.validateBackup(await withDocId(478)); o.ok478 = v478.ok ? 'ok' : v478.code; } // 261〜478 は派生 ID が 512 以内に収まる範囲（2B-0J: 260 は 2B-0F 以降の通常生成の最大にすぎず上限ではない）
+      const long = await withDocId(479); const v = await backup.validateBackup(long); o.long479 = v.ok ? 'accepted' : v.code;
+      const before = await window.__all(db + '_m'); const ip = await window.__ip(rm, long); o.ip479 = ip.code ?? 'ok'; o.ipSame = before === (await window.__all(db + '_m'));
+      o.fresh479 = (await backup.restoreIntoFresh(db + '_f', long)).code ?? 'ok';
       o.long512 = (await backup.validateBackup(await withDocId(512))).code ?? 'accepted';
       void store;
       return o;
@@ -196,7 +197,7 @@ export function register({ test, assert, eq }) {
     eq([r.roundtrip1, r.roundtrip2, r.verify], ['ok', 'ok', '[]'], '最大長の派生 ID を含むデータでバックアップ往復が成立: ' + JSON.stringify(r));
     for (const [s, n] of Object.entries(r.maxLen)) assert(n <= 512, s + ' の ID は 512 バイト以内: ' + n);
     eq([r.ok256, r.ok257, r.ok260, r.ip260, r.verify260, r.rt260, r.fresh260, r.id260Bytes, r.ops260, r.del260, r.verifyAfter260], ['ok', 'ok', 'ok', 'ok', '[]', 'ok', 'ok', 260, ['ok', 'ok'], 'has_approvals', '[]'], '過去の試作が生成し得た 257〜260 バイトの正当な文書 ID は検証・現地復元・隔離復元・往復が成立: ' + JSON.stringify(r));
-    eq([r.long261, r.ip261, r.ipSame, r.fresh261, r.long512], ['integrity', 'integrity', true, 'integrity', 'integrity'], '261 バイト以上の文書 ID は拒否され、拒否は全ストア不変: ' + JSON.stringify(r));
+    eq([r.ok261, r.ok478, r.long479, r.ip479, r.ipSame, r.fresh479, r.long512], ['ok', 'ok', 'integrity', 'integrity', true, 'integrity', 'integrity'], '261〜478 バイトは受理、479 バイト以上は（512 条件を緩めない限り派生 ID が収まらないため）保留として拒否され、拒否は全ストア不変: ' + JSON.stringify(r));
   });
 
   test('IB02', [6, 7, 9], 'I-M02: evrestore の衝突回避は有界（末尾に /<n>、n≤64）で、復元イベント ID は常に短く、復元直後の出力・検証・再復元が成立する。候補が尽きたら既存データを変更せず拒否する。反復復元でも ID は伸びない', async (env) => {

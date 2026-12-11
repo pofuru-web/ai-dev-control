@@ -97,6 +97,17 @@ export const I_GATE = [
   ['I-G07', '全書き込み入口の異常入力試験と拒否時不変性', ['IA01', 'IL01', 'PB5']],
   ['I-G08', '正常保存・取り込み・復元後のバックアップ往復', ['IG01', 'IA01', 'IB01', 'IC01']],
 ];
+/** Phase 2B-0J の工程管理用 Gate（J-G01〜J-G08 の試験で判定できる部分。J-G09 全件・PBT・品質、J-G10 証跡・文書は手動評価）。正式採用 Gate の置き換えではない（指示書 §42）。 */
+export const J_GATE = [
+  ['J-G01', 'IR-H01 の解消（終了前バックアップの現地復元が矛盾状態を作らない）', ['JA01']],
+  ['J-G02', 'IR-H02 の解消（統合後の行が 8MiB を超える復元を成功させない）', ['JB01', 'JB02']],
+  ['J-G03', '復元後の最終保存状態の安全性検査', ['JA01', 'JB01', 'JB02']],
+  ['J-G04', '終了記録・操作履歴・下書き本文の保全と旧セッションの資格の非復活', ['JA01', 'IJ02', 'IC01', 'IC02', 'HD01']],
+  ['J-G05', 'カウンターキーの有界性・衝突防止・往復', ['JC01']],
+  ['J-G06', '正当な既存文書 ID の互換性（新規 256 維持・260 で一律拒否しない）', ['JD01', 'IB01']],
+  ['J-G07', '正常経路のバックアップ往復と拒否時の原子性', ['JA01', 'JB01', 'JC01', 'JD01', 'IG01']],
+  ['J-G08', '既存の安全性・容量・世代契約の維持', ['HD01', 'GE02', 'GC01', 'GRC01', 'ID01', 'IJ01', 'IJ02']],
+];
 export function evaluateGate(results) {
   const by = new Map(results.map((r) => [r.id, r.status]));
   const verdict = (ids) => {
@@ -117,7 +128,7 @@ export function evaluateGate(results) {
   const iGate = I_GATE.map(([id, title, req]) => ({ id, title, required: req, status: hStatus(req) === 'pass' ? 'met' : 'not_met', detail: hStatus(req) }));
   const technical = Object.values(gates).every((g) => g.status === 'pass') ? 'met' : 'not_met';
   const residual = RESIDUAL.map(([id, title, status]) => ({ id, title, status }));
-  return { phase2b0hGates: hGate, phase2b0iGates: iGate, technicalGate: technical, adoptionGate: technical === 'met' && residual.every((x) => x.status === 'pass' || x.status === 'not_applicable') ? 'met' : 'not_met', gates, residual };
+  return { phase2b0hGates: hGate, phase2b0iGates: iGate, phase2b0jGates: J_GATE.map(([id, title, req]) => ({ id, title, required: req, status: hStatus(req) === 'pass' ? 'met' : 'not_met', detail: hStatus(req) })), technicalGate: technical, adoptionGate: technical === 'met' && residual.every((x) => x.status === 'pass' || x.status === 'not_applicable') ? 'met' : 'not_met', gates, residual };
 }
 const fmt = (g) => Object.entries(g.gates).map(([n, x]) => `Gate ${n} ${x.title}: ${x.status}\n` + x.conditions.map((c) => `  ${c.id} ${c.status.padEnd(14)} ${c.title}${c.missing.length ? ' (結果に無い試験: ' + c.missing.join(',') + ')' : ''}`).join('\n')).join('\n') + `\n試験で扱う範囲の Gate: ${g.technicalGate} / 採用 Gate 全体: ${g.adoptionGate}（未検証・未実施の残存事項 ${g.residual.filter((x) => x.status !== 'pass' && x.status !== 'not_applicable').length} 件）`;
 export { fmt as formatGate };
@@ -128,3 +139,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const g = evaluateGate(JSON.parse(fs.readFileSync(f, 'utf8')).results); console.log(fmt(g)); process.exit(g.adoptionGate === 'met' ? 0 : 5);
 }
 export const formatIGate = (g) => g.phase2b0iGates.map((x) => `  ${x.id} ${x.status.padEnd(7)} ${x.title}${x.detail !== 'pass' ? ' [' + x.detail + ']' : ''}`).join('\n');
+
+export const formatJGate = (g) => g.phase2b0jGates.map((x) => `  ${x.id} ${x.status.padEnd(7)} ${x.title}${x.detail !== 'pass' ? ' [' + x.detail + ']' : ''}`).join('\n');

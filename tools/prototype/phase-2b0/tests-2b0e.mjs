@@ -238,7 +238,7 @@ export function register({ test, assert, eq }) {
     const here = path.dirname(fileURLToPath(import.meta.url)); const run = (args, e = {}) => spawnSync(process.execPath, [path.join(here, 'run.mjs'), ...args], { encoding: 'utf8', env: { ...process.env, ...e } });
     const dup = run(['H1'], { ADC_INJECT_DUP_ID: 'H1' }); eq(dup.status, 3, 'duplicate test id is refused'); assert(/duplicate test id: H1/.test(dup.stderr), 'message names the id: ' + dup.stderr);
     eq(missingRequired(['GT1a']).includes('DH01a'), true, 'a required id absent from the registered list is reported'); eq(missingRequired(['x']).length > 5, true, 'unregistered requirements are listed');
-    const nl = run(['GT2d'], { ADC_FORCE_NO_LEGACY: '1', ADC_PORT_BASE: '4911' }); assert(/^UNVERIFIED\s+GT2d/m.test(nl.stdout), 'missing legacy parser is reported as UNVERIFIED, not FAIL: ' + nl.stdout.slice(0, 300) + nl.stderr.slice(0, 200)); assert(/依存不足/.test(nl.stdout), 'the reason names the missing dependency');
+    const nl = run(['GT2d'], { ADC_FORCE_NO_LEGACY: '1', ADC_PORT_BASE: String(Number(process.env.ADC_PORT_BASE ?? 4801) + 200) /* 親の ADC_PORT_BASE と衝突しない固定でないポート（Codex 独立再レビューで EH07 がポート衝突した） */ }); assert(/^UNVERIFIED\s+GT2d/m.test(nl.stdout), 'missing legacy parser is reported as UNVERIFIED, not FAIL: ' + nl.stdout.slice(0, 300) + nl.stderr.slice(0, 200)); assert(/依存不足/.test(nl.stdout), 'the reason names the missing dependency');
     assert(!/^FAIL\s+GT2d/m.test(nl.stdout), 'not a product failure'); void env;
   });
 

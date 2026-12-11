@@ -90,9 +90,11 @@ export const isOptId = (v) => v === null || v === undefined || isId(v);
 /** 文書の主キーの上限。文書 ID は `doc_` + 操作 ID の識別部分（操作 ID は 256 バイト以内）なので、生成物は常に 256 バイト以内。
  *  文書 ID から作る派生 ID（evdel/<docId>・<docId>:<revNo>:<連番>）の最大長は、この上限から決まる（約 262・約 290 バイトで、いずれも 512 以内）。I-02 */
 export const MAX_DOC_ID_BYTES = MAX_ID_BYTES; // 新規作成（createDoc）が生成する文書 ID の上限
-// 復元・検証が受理する文書 ID の上限。過去の試作（faa25f5）は 'doc_' + 操作 ID（256 バイトまで）を文書 ID にしたため、正当な既存文書 ID は最大 260 バイト。
-// 新規生成の上限を既存データの読み取り・復元へ機械的に適用しない（家主承認: 正当な既存 ID の一律制限は不承認）。260 でも派生 ID（リンク・完全削除イベント）は 512 バイトに収まる。
-export const MAX_LEGACY_DOC_ID_BYTES = 4 + MAX_ID_BYTES;
+// 復元・検証が受理する既存の文書 ID の上限。新規生成の上限（256）を既存データの受理に適用しない（家主承認: 正当な既存 ID を一律に拒否しない）。
+// 2B-0F より前の試作は 'doc_' + 操作 ID（長さ無制限）を文書 ID にしており（260 は 2B-0F 以降の通常生成の最大にすぎない）、正当な既存 ID の長さの上限は確定できない。
+// ここで置く上限は「内部生成 ID の 512 バイト条件を緩めない」ことの帰結にすぎない: 文書 ID から派生するリンク ID（<docId>:<revNo>:<連番>、最大 +34）が 512 以内に収まる最大の文書 ID。
+// これを超える既存の文書 ID は、512 条件の例外契約（既存 ID 由来の複合キー。storage-counter-key-contract-proposal.md）の家主判断まで復元しない（保留。長さだけで不正とは分類していない）。
+export const MAX_LEGACY_DOC_ID_BYTES = MAX_DERIVED_ID_BYTES - 34;
 export const idTooLong = (v) => typeof v === 'string' && (v.length > MAX_ID_BYTES || utf8Bytes(v) > MAX_ID_BYTES);
 /** トランザクション内でバックアップ対象の総量（レコード行の UTF-8 バイト + 改行）を数える。ストアごとに getAll するので、ピークは最大ストア 1 つ分。 */
 export async function portableBytes(tx) {
@@ -306,7 +308,7 @@ export class Repo {
       const c = (await req(os(tx, 'counters').get('docSeq:' + projectId))) ?? { key: 'docSeq:' + projectId, value: 1 };
       if (!isPosInt(c.value)) return abort('counter_invalid'); // 文書番号は 1 以上の安全整数。0 などの不正値から番号を発行しない（DR-H04）
       if (!canAdvance(c.value)) return abort('sequence_exhausted'); // 文書番号も上限を超えて加算しない
-      const docNo = c.value; await req(os(tx, 'counters').put({ key: c.key, value: docNo + 1 }));
+      const docNo = c.value; await req(osz(tx, 'counters').put({ key: c.key, value: docNo + 1 })); // 採番行も行長を検査する: 長い既存プロジェクト ID 由来のキー（'docSeq:' + ID）は ID より 7 バイト長いので、検査なしでは出力できない行を作り得る（J-03）
       const header = { id: docId, projectId, taskId, docNo, type: docType, title, currentRevisionNo: 1, authorAgentId, sensitive: false, status: 'active' };
       await req(osz(tx, 'documents').add(header));
       await req(os(tx, 'revisions').add({ docId, revNo: 1, ...rest(payload), contentHash: prepared.contentHash, hashVersion: 1, createdSeq: seq, opId }));

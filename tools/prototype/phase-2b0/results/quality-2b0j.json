@@ -1,11 +1,11 @@
 {
  "eslint": 0,
- "eslintNote": "初回で PB6 に no-unused-expressions 1 件 → 修正（動作不変）後 0。修正後に全試験・PBT を再実行",
+ "eslintNote": "追加完了作業の最終ソースで 0",
  "tsc": 0,
  "diffCheck": 0,
  "pureLogic": "12/12",
- "vitest": "12 files / 240 tests（修正前コミット af0d7e1 時点で実行。product src/package.json/lockfile は基点から無変更のため再実行不要と判断）",
- "playwright": "51 passed（同上）",
+ "vitest": "12 files / 240 tests（最終ソースで再実行）",
+ "playwright": "51 passed（最終ソースで再実行）",
  "build": 0,
  "productRegression": "303 = 240 + 51 + 12",
  "productSrcChanged": false

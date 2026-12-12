@@ -3,6 +3,9 @@
  "tests": {
   "JC01": {
    "status": "pass"
+  },
+  "JC02": {
+   "status": "pass"
   }
  },
  "idLengths": [

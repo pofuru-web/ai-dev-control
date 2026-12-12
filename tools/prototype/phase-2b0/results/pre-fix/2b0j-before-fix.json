@@ -8,7 +8,9 @@
   "JC01": "pass",
   "JD01": "fail",
   "JB02": "fail",
-  "PB6": "fail"
+  "PB6": "fail",
+  "JE01": "fail",
+  "JC02": "pass"
  },
  "reproductionOrigin": "本フェーズで独立に再作成した再現。Codex 2B-0IR 原票（phase-2b0ir-independent-review.zip）は本環境に存在せず未入手のため、原再現との照合はしていない",
  "note": "JC01 は修正前も pass（採番キー長は元から ID+7 で安定。判別力は採番行 8MiB 超の分岐のみ）。IB01 は 260 一律拒否の旧実装に対する新期待値（261〜478 受理）で fail"

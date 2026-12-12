@@ -2,8 +2,8 @@
  "base": "2aefdcff13fc99ff5cfa5752abe1f7c50af34f06",
  "mainRef": "d91e09776533605980c3feaa3da0bc85849ad3f7",
  "branch": "feature/phase2b-0j-restore-invariant-closure",
- "fullRunHead": "553b7fd9cf595a52e37cf2aece5759893c3539aa",
- "prototypeSourceSha256": "b9719455e80d332dfe218cba2de6572a88defc54af4c2566e597a4691c05de25",
+ "fullRunHead": "23cffe3eb28d7a6f5a71a48612b49df5bdf689f2",
+ "prototypeSourceSha256": "b59527d81f3ad52491c90315322e866829dda3cc9baf97166bb5d071455e1507",
  "uncommittedInPrototype": 0,
  "hashMethod": "run.mjs: tools/prototype/phase-2b0 配下（results を除く）の全ファイルの相対パスと内容の SHA-256",
  "pbtSameSource": {

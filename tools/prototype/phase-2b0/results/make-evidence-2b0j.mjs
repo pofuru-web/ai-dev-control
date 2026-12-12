@@ -1,8 +1,8 @@
 // Phase 2B-0J 証跡を測定 JSON から集約する（試験は実行しない）。使い方: node results/make-evidence-2b0j.mjs
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const dir = path.dirname(fileURLToPath(import.meta.url)); const j = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); const w = (f, o) => fs.writeFileSync(path.join(dir, f), JSON.stringify(o, null, 1) + '\n');
-const main = j('chromium-2b0j.json'), extra = j('pbt-extra-seeds-2b0j.json'), reg = j('pbt-regression-seeds-2b0j.json');
-const before = JSON.parse(fs.readFileSync('/tmp/j-before.json', 'utf8')); const beforeHm = JSON.parse(fs.readFileSync('/tmp/j-before-hm.json', 'utf8'));
+const main = j('chromium-2b0j-ac.json'), extra = j('pbt-extra-seeds-2b0j-ac.json'), reg = j('pbt-regression-seeds-2b0j-ac.json');
+const before = JSON.parse(fs.readFileSync('/tmp/j-before.json', 'utf8')); const before2 = JSON.parse(fs.readFileSync('/tmp/j4-before.json', 'utf8')); before.results = before.results.filter((x) => x.status !== 'not_run').concat(before2.results.filter((x) => x.status !== 'not_run')); const beforeHm = JSON.parse(fs.readFileSync('/tmp/j-before-hm.json', 'utf8'));
 const sha = main.source.prototypeSourceSha256; const st = (r) => Object.fromEntries(r.results.map((x) => [x.id, x.status]));
 const sm = st(main), sb = st(before);
 const ids = Object.keys(sb).filter((k) => sb[k] !== 'not_run');
@@ -12,17 +12,17 @@ w('pre-fix/2b0j-before-fix.json', { purpose: '修正前（基点 2aefdcf）に 2
 w('pre-fix/2b0j-after-fix-compare.json', { purpose: '修正前後の比較', beforeAfter: Object.fromEntries(ids.map((k) => [k, { before: sb[k], after: sm[k] }])), after: main.summary, prototypeSourceSha256: sha });
 const prov = { base: '2aefdcff13fc99ff5cfa5752abe1f7c50af34f06', mainRef: 'd91e09776533605980c3feaa3da0bc85849ad3f7', branch: 'feature/phase2b-0j-restore-invariant-closure', fullRunHead: main.source.head, prototypeSourceSha256: sha, uncommittedInPrototype: main.source.uncommittedInPrototype, hashMethod: 'run.mjs: tools/prototype/phase-2b0 配下（results を除く）の全ファイルの相対パスと内容の SHA-256', pbtSameSource: { extra: same[0], regression: same[1] }, beforeTreeDiffersFromFinal: same[2], node: main.source.node, unobtained: ['Codex 2B-0IR 原票 zip（58 ファイル）', '2B-0J 指示書の逐語原文（書き起こしのみ）', 'I-G09/I-G10 の原文', 'S-01〜S-03'], validity: '中断された実行は含めない。lint 修正（PB6 の式文）後に全試験・PBT を再実行した最終結果のみ' };
 w('provenance-2b0j.json', prov);
-w('restore-invariants-2b0j.json', { purpose: '復元の最終保存状態の不変条件', tests: pick('JA01', 'JB01', 'JB02', 'PB6', 'IG01', 'GC01'), doc: 'docs/v0.2/storage-restore-invariant-matrix.md' });
-w('draft-history-2b0j.json', { purpose: 'IR-H01', tests: pick('JA01', 'IJ02', 'IC01', 'IC02', 'HD01'), variants: ['untagged（拒否）', 'foreign（受理）', 'ownStale（受理）'], conservativeRejection: '現行 DB に終了記録がありタグなし同一 ID の下書きを含むバックアップは ended_session_conflict で全体拒否（残件 B 類）' });
+w('restore-invariants-2b0j.json', { purpose: '復元の最終保存状態の不変条件（現地・隔離）', tests: pick('JA01', 'JB01', 'JB02', 'JE01', 'PB6', 'IG01', 'GC01'), doc: 'docs/v0.2/storage-restore-invariant-matrix.md' });
+w('draft-history-2b0j.json', { purpose: 'IR-H01', tests: pick('JA01', 'JE01', 'IJ02', 'IC01', 'IC02', 'HD01'), variants: ['untagged（拒否）', 'foreign（受理）', 'ownStale（受理）'], conservativeRejection: '現行 DB に終了記録がありタグなし同一 ID の下書きを含むバックアップは ended_session_conflict で全体拒否（残件 B 類）' });
 w('counter-merge-2b0j.json', { purpose: 'IR-H02', tests: pick('JB01', 'JB02'), cases: ['8MiB−1', '8MiB', '8MiB+1', 'マルチバイト・エスケープ', '安全整数上限'] });
-w('counter-key-bounds-2b0j.json', { purpose: 'IR-M01・J-03（提案のみ・成立宣言なし）', tests: pick('JC01'), idLengths: [511, 512, 513, 607, 2000], keyIncrementBytes: 7, adoptedLimit: null, note: '607 バイトを上限として採用しない', doc: 'docs/v0.2/storage-counter-key-contract-proposal.md' });
+w('counter-key-bounds-2b0j.json', { purpose: 'IR-M01・J-03（提案のみ・成立宣言なし）', tests: pick('JC01', 'JC02'), idLengths: [511, 512, 513, 607, 2000], keyIncrementBytes: 7, adoptedLimit: null, note: '607 バイトを上限として採用しない', doc: 'docs/v0.2/storage-counter-key-contract-proposal.md' });
 w('legacy-document-id-2b0j.json', { purpose: 'IR-M02・J-04', tests: pick('JD01', 'IB01'), accepted: '261〜478', held: '479 以上（全体拒否・全ストア不変。家主判断事項）', maxLegacyDocIdBytes: 478, doc: 'docs/v0.2/storage-legacy-document-id-compatibility.md' });
-w('roundtrip-2b0j.json', { purpose: '往復（出力→検証→現地復元・隔離復元→再出力）', tests: pick('JA01', 'JC01', 'JD01', 'IG01', 'PB6') });
+w('roundtrip-2b0j.json', { purpose: '往復（出力→検証→現地復元・隔離復元→再出力）', tests: pick('JA01', 'JC01', 'JD01', 'JE01', 'IG01', 'PB6') });
 w('capacity-2b0j.json', { purpose: '容量契約の維持', limits: { total: 16777216, normal: 16515072, reserveKiB: 256, rowBytes: 8388608, budgetMiB: 128 }, tests: pick('GC01', 'GRC01', 'ID01', 'HD01', 'JB01'), relaxed: false });
 w('compatibility-2b0j.json', { purpose: '互換性', tests: pick('IB01', 'JD01', 'HB01', 'HV01', 'HC01', 'EH07'), expectationChanges: ['IB01（260 一律拒否→478 まで受理）', 'EH07（子ポートを ADC_PORT_BASE+200 に。アサーション不変）'] });
 const hm = (r) => r.results.find((x) => x.id === 'HM01').detail.stages.find((s) => s.label === '14MiB');
 const a = hm(main), b = hm(beforeHm);
-w('performance-2b0j.json', { purpose: '14MiB 同一試料の修正前後（1 回測定・合成データ・Chromium・本コンテナ。新しい閾値は設けない）', unit: 'ms', before_2aefdcf: b, after_2b0j: a, reference: { '2B-0H': [255, 397, 541, 565], '2B-0I': [326, 475, 620, 847], '2B-0IR(Codex)': [150.2, 259.0, 305.9, 350.0], order: 'export/validate/inPlace/fresh' }, caveat: '環境が異なる数値と単純比較しない。ピークメモリは未測定（heap 値は参考）' });
+w('performance-2b0j-ac.json', { purpose: '14MiB 同一試料の修正前後（1 回測定・合成データ・Chromium・本コンテナ。新しい閾値は設けない）', unit: 'ms', before_2aefdcf: b, after_2b0j: a, reference: { '2B-0H': [255, 397, 541, 565], '2B-0I': [326, 475, 620, 847], '2B-0IR(Codex)': [150.2, 259.0, 305.9, 350.0], order: 'export/validate/inPlace/fresh' }, peakRssKiB: { note: 'HM01 全体（1・4・14MiB の 3 段階）を実行する間の Chromium 全プロセスの RSS 合計の最大値を 100ms 間隔で採取（粗い参考値。ピークの厳密な測定ではない）', before_2aefdcf: Number(fs.readFileSync('/tmp/mem-before.peak_kb', 'utf8')), after_2b0j: Number(fs.readFileSync('/tmp/mem-after.peak_kb', 'utf8')) }, caveat: '環境が異なる数値と単純比較しない。heap 値・RSS は参考。新しい閾値は設けない' });
 w('pbt-2b0j.json', { seeds: 'PB6: 1〜20 と 7001〜7040（全実行内）', fullRun: main.summary, note: 'PB6 は独立モデルではない（実装の検証関数を使用）' });
-w('quality-2b0j.json', { eslint: 0, eslintNote: '初回で PB6 に no-unused-expressions 1 件 → 修正（動作不変）後 0。修正後に全試験・PBT を再実行', tsc: 0, diffCheck: 0, pureLogic: '12/12', vitest: '12 files / 240 tests（修正前コミット af0d7e1 時点で実行。product src/package.json/lockfile は基点から無変更のため再実行不要と判断）', playwright: '51 passed（同上）', build: 0, productRegression: '303 = 240 + 51 + 12', productSrcChanged: false });
+w('quality-2b0j.json', { eslint: 0, eslintNote: '追加完了作業の最終ソースで 0', tsc: 0, diffCheck: 0, pureLogic: '12/12', vitest: '12 files / 240 tests（最終ソースで再実行）', playwright: '51 passed（最終ソースで再実行）', build: 0, productRegression: '303 = 240 + 51 + 12', productSrcChanged: false });
 console.log(JSON.stringify({ sha, same, before: ids.length, a, b }));

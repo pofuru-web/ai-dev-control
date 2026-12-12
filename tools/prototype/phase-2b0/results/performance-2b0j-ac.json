@@ -15,13 +15,13 @@
  "after_2b0j": {
   "label": "14MiB",
   "fileBytes": 14679382,
-  "writeMs": 1033.1,
-  "exportMs": 196.1,
-  "validateMs": 319.5,
-  "inPlaceRestoreMs": 526.9,
-  "freshRestoreMs": 681.4,
-  "heapBeforeBytes": 8265563,
-  "heapAfterBytes": 149836940
+  "writeMs": 631.4,
+  "exportMs": 204.3,
+  "validateMs": 362.1,
+  "inPlaceRestoreMs": 459.8,
+  "freshRestoreMs": 498.1,
+  "heapBeforeBytes": 89119355,
+  "heapAfterBytes": 326144273
  },
  "reference": {
   "2B-0H": [
@@ -44,5 +44,10 @@
   ],
   "order": "export/validate/inPlace/fresh"
  },
- "caveat": "環境が異なる数値と単純比較しない。ピークメモリは未測定（heap 値は参考）"
+ "peakRssKiB": {
+  "note": "HM01 全体（1・4・14MiB の 3 段階）を実行する間の Chromium 全プロセスの RSS 合計の最大値を 100ms 間隔で採取（粗い参考値。ピークの厳密な測定ではない）",
+  "before_2aefdcf": 1274260,
+  "after_2b0j": 1363904
+ },
+ "caveat": "環境が異なる数値と単純比較しない。heap 値・RSS は参考。新しい閾値は設けない"
 }

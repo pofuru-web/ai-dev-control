@@ -12,3 +12,6 @@
 - 評価: J-G01〜J-G10（met／conditional_met／not_met／unverified／not_applicable）、完了判定 A〜H の分離、チェックリスト 48 項目、必須質問 32 項目、成果物・証跡 JSON・ZIP（`handoff/phase-2b0j-handoff.zip`＋`MANIFEST-2b0j.json`）、Codex 限定再レビュー依頼書（`codex-review-request-2b-0jr.md`。Phase 2B-0JR は開始しない）。
 - 前工程の Codex 原票: `/workspace/phase-2b0ir-independent-review.zip`（58 ファイル、SHA-256 `c49958d9c61b35ee88b38f26e6f9c2f486c06508fba9c0306742af4dcde2a778`）を可能なら取得・保全する。取得できなければ未取得として報告する。
 - 最終報告: 日本語 A〜F 形式。クラウド環境では Finder を表示できない旨を明記。
+
+---
+**追記（追加完了作業 AC-01）**: 本書は書き起こしである。逐語原本（全 55 節）は `phase-2b0j-instructions-verbatim.md`（家主が提供した原文を本セッションのトランスクリプトから機械的に抽出して保存。SHA-256 `cfe656f0c124704b7e5ddbe3ee698c9dc9d2d1ccabe83f473d967ad6a0790884`）。本書は履歴として保持し、原文対応の評価は逐語版を基準にする。

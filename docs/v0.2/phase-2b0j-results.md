@@ -1,6 +1,6 @@
 # Phase 2B-0J 結果（復元整合性・ID 契約の限定修正）
 
-<!--counts:pass=141 fail=0 unverified=0 not_run=0 not_applicable=6 total=147-->
+<!--counts:pass=143 fail=0 unverified=0 not_run=0 not_applicable=6 total=149-->
 
 作業基点 `2aefdcff13fc99ff5cfa5752abe1f7c50af34f06`／ブランチ `feature/phase2b-0j-restore-invariant-closure`／基準 main `d91e09776533605980c3feaa3da0bc85849ad3f7`（未変更）。測定対象ソース（`tools/prototype/phase-2b0`、results を除く）SHA-256 `b9719455e80d332dfe218cba2de6572a88defc54af4c2566e597a4691c05de25`、未コミット 0。
 **Codex 独立レビューは未実施**。内部レビュー（A・B・C）は独立レビューではない。Finder はクラウド環境のため表示できない。成果物はリポジトリ内パスで示す。

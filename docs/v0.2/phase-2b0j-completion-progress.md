@@ -15,3 +15,9 @@
 | AC-09 | Codex 依頼書更新 | 未着手 | |
 
 停止条件: 追加完了報告後に停止。Phase 2B-0JR・正式採用・試作終了・Phase 2B-1 は開始しない。
+
+## 更新（作業中）
+- AC-01 完了（コミット 9c9e04d）。
+- AC-05 調査で**同種の不具合を発見**: 対象を失ったタグなしの旧世代の操作結果（epoch < header.epoch だが復元先の世代以上）を含むバックアップは、`restoreIntoFresh` が成功を返した後に公開 DB の検証が `opresult_target_missing` で失敗した（現地復元は最終検査が拒否）。隔離復元にも最終保存状態の検査を追加（公開前・読み戻したデータに対して）。試験 JE01・JC02 を追加。ソース変更あり（lib/backup.mjs、tests-2b0k.mjs、gate.mjs、コメント）。
+- ソース変更後の最終試験バッテリーを `/tmp/j4.sh` で実行中（全体・PBT 追加・回帰・修正前 JE01/JC02・build・Vitest・Playwright）。結果は `results/*-2b0j-ac.json`。登録は 149（143 pass 想定・NA 6）。
+- 未完: AC-02 再評価、AC-06、AC-07 対応表、AC-08（ピークメモリ・ZIP）、AC-09、最終報告。

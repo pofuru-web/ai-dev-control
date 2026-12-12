@@ -292,7 +292,7 @@ export async function restoreIntoFresh(newName, input, { hooks = {}, signal = nu
   const plan = planSeqs(v); if (!plan) return { ok: false, code: 'sequence_exhausted' }; // 領域を作る前に拒否
   // 新しい隔離領域の実行世代（FR-H02）: 元の DB の世代をそのまま使わない。バックアップ内の結果が記録された最大の世代より後に確立する（旧世代の操作は再送も再実行も拒否される）。
   // 新しい隔離領域は新しい DB 固有 ID を持つので、バックアップ内のどの操作 ID・セッション ID も別 DB 扱い（foreign）になる。実行世代は初期値の次で十分で、ファイルの世代は採用しない（I-04）。
-  const freshEpoch = INITIAL_STATE().epoch + 1;
+  const freshEpoch = INITIAL_STATE().epoch + 1; const freshDbId = crypto.randomUUID(); // 公開する DB の固有 ID（公開前の最終検査と公開時の状態で同じ値を使う）
   const iso = await createIsolated(newName); if (!iso.ok) return iso;
   const { db, token } = iso;
   const crash = (at) => { if (hooks.crashAt === at) { db.close(); return { ok: false, code: 'simulated_owner_death', at }; } return null; };
@@ -314,6 +314,9 @@ export async function restoreIntoFresh(newName, input, { hooks = {}, signal = nu
     // ② 読み戻し検証: 実際に書かれた内容が、検証した入力と同一であること（INV-03）。
     const rb = await run(db, PORTABLE, async (tx) => { const o = {}; for (const s of PORTABLE) o[s] = await req(tx.objectStore(s).getAll()); return o; }, { mode: 'readonly' });
     if (!rb.ok || (await contentDigest(rb.value)) !== SEALED.get(v).digest) return await fail('readback_mismatch');
+    // 最終保存状態の検査（J-02 と同じ不変条件。隔離復元にも適用する）: 受理時の検証は header.epoch を基準にするが、公開後の DB は epoch=freshEpoch・新しい dbId で検証される。
+    // 世代がファイルより低いこの DB では、対象を失ったタグなしの旧世代の操作結果などが「履歴」と見なされず、公開後の出力・検証が失敗し得る。成功を返してから検証不能になる状態を作らないため、公開前に拒否する（隔離 DB は回収される。現在のどの DB も変わらない）。
+    { const fp = await verifySnapshot(rb.value, { epoch: freshEpoch, dbId: freshDbId }); if (fp.length) return await fail(fp.some((x) => x.code === 'draft_session_ended') ? 'ended_session_conflict' : 'final_state_invalid'); }
     if (signal?.aborted) return await fail('cancelled');
     c = crash('pre_publish'); if (c) return c;
     await hooks.beforePublish?.({ name: newName }); // テスト用: 公開直前に回収側を割り込ませる
@@ -323,7 +326,7 @@ export async function restoreIntoFresh(newName, input, { hooks = {}, signal = nu
     const r2 = await run(db, ['meta'], async (tx, abort) => {
       const st0 = await req(tx.objectStore('meta').get('state')); if (st0.createdBy !== token || st0.lifecycle !== 'verifying') return abort('not_owner');
       if (signal?.aborted) return abort('cancelled'); // 公開確定の境界。ここで取消が成立すれば未公開のまま回収される（DR2-M01）。公開完了後の取消は結果を変えない
-      const st = INITIAL_STATE(); st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq; st.epoch = freshEpoch; st.createdBy = token; st.createdAt = st0.createdAt; st.lifecycle = 'ready'; st.generation = 1; st.publishedAt = Date.now();
+      const st = INITIAL_STATE(); st.dbId = freshDbId; st.changeSeq = plan.changeSeq; st.draftSeq = plan.draftSeq; st.epoch = freshEpoch; st.createdBy = token; st.createdAt = st0.createdAt; st.lifecycle = 'ready'; st.generation = 1; st.publishedAt = Date.now();
       await req(tx.objectStore('meta').put(st)); return true;
     });
     if (!r2.ok) return await fail(r2.code);

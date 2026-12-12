@@ -12,8 +12,6 @@ w('pre-fix/2b0j-before-fix.json', { purpose: '修正前（基点 2aefdcf）に 2
 w('pre-fix/2b0j-after-fix-compare.json', { purpose: '修正前後の比較', beforeAfter: Object.fromEntries(ids.map((k) => [k, { before: sb[k], after: sm[k] }])), after: main.summary, prototypeSourceSha256: sha });
 const prov = { base: '2aefdcff13fc99ff5cfa5752abe1f7c50af34f06', mainRef: 'd91e09776533605980c3feaa3da0bc85849ad3f7', branch: 'feature/phase2b-0j-restore-invariant-closure', fullRunHead: main.source.head, prototypeSourceSha256: sha, uncommittedInPrototype: main.source.uncommittedInPrototype, hashMethod: 'run.mjs: tools/prototype/phase-2b0 配下（results を除く）の全ファイルの相対パスと内容の SHA-256', pbtSameSource: { extra: same[0], regression: same[1] }, beforeTreeDiffersFromFinal: same[2], node: main.source.node, unobtained: ['Codex 2B-0IR 原票 zip（58 ファイル）', '2B-0J 指示書の逐語原文（書き起こしのみ）', 'I-G09/I-G10 の原文', 'S-01〜S-03'], validity: '中断された実行は含めない。lint 修正（PB6 の式文）後に全試験・PBT を再実行した最終結果のみ' };
 w('provenance-2b0j.json', prov);
-w('chromium-2b0j-summary.json', undefined ?? { summary: main.summary, sha });
-fs.unlinkSync(path.join(dir, 'chromium-2b0j-summary.json'));
 w('restore-invariants-2b0j.json', { purpose: '復元の最終保存状態の不変条件', tests: pick('JA01', 'JB01', 'JB02', 'PB6', 'IG01', 'GC01'), doc: 'docs/v0.2/storage-restore-invariant-matrix.md' });
 w('draft-history-2b0j.json', { purpose: 'IR-H01', tests: pick('JA01', 'IJ02', 'IC01', 'IC02', 'HD01'), variants: ['untagged（拒否）', 'foreign（受理）', 'ownStale（受理）'], conservativeRejection: '現行 DB に終了記録がありタグなし同一 ID の下書きを含むバックアップは ended_session_conflict で全体拒否（残件 B 類）' });
 w('counter-merge-2b0j.json', { purpose: 'IR-H02', tests: pick('JB01', 'JB02'), cases: ['8MiB−1', '8MiB', '8MiB+1', 'マルチバイト・エスケープ', '安全整数上限'] });
@@ -26,6 +24,5 @@ const hm = (r) => r.results.find((x) => x.id === 'HM01').detail.stages.find((s) 
 const a = hm(main), b = hm(beforeHm);
 w('performance-2b0j.json', { purpose: '14MiB 同一試料の修正前後（1 回測定・合成データ・Chromium・本コンテナ。新しい閾値は設けない）', unit: 'ms', before_2aefdcf: b, after_2b0j: a, reference: { '2B-0H': [255, 397, 541, 565], '2B-0I': [326, 475, 620, 847], '2B-0IR(Codex)': [150.2, 259.0, 305.9, 350.0], order: 'export/validate/inPlace/fresh' }, caveat: '環境が異なる数値と単純比較しない。ピークメモリは未測定（heap 値は参考）' });
 w('pbt-2b0j.json', { seeds: 'PB6: 1〜20 と 7001〜7040（全実行内）', fullRun: main.summary, note: 'PB6 は独立モデルではない（実装の検証関数を使用）' });
-w('pbt-extra-seeds-2b0j.summary.json', {}); fs.unlinkSync(path.join(dir, 'pbt-extra-seeds-2b0j.summary.json'));
 w('quality-2b0j.json', { eslint: 0, eslintNote: '初回で PB6 に no-unused-expressions 1 件 → 修正（動作不変）後 0。修正後に全試験・PBT を再実行', tsc: 0, diffCheck: 0, pureLogic: '12/12', vitest: '12 files / 240 tests（修正前コミット af0d7e1 時点で実行。product src/package.json/lockfile は基点から無変更のため再実行不要と判断）', playwright: '51 passed（同上）', build: 0, productRegression: '303 = 240 + 51 + 12', productSrcChanged: false });
 console.log(JSON.stringify({ sha, same, before: ids.length, a, b }));

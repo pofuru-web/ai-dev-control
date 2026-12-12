@@ -92,8 +92,8 @@ export const isOptId = (v) => v === null || v === undefined || isId(v);
 export const MAX_DOC_ID_BYTES = MAX_ID_BYTES; // 新規作成（createDoc）が生成する文書 ID の上限
 // 復元・検証が受理する既存の文書 ID の上限。新規生成の上限（256）を既存データの受理に適用しない（家主承認: 正当な既存 ID を一律に拒否しない）。
 // 2B-0F より前の試作は 'doc_' + 操作 ID（長さ無制限）を文書 ID にしており（260 は 2B-0F 以降の通常生成の最大にすぎない）、正当な既存 ID の長さの上限は確定できない。
-// ここで置く上限は「内部生成 ID の 512 バイト条件を緩めない」ことの帰結にすぎない: 文書 ID から派生するリンク ID（<docId>:<revNo>:<連番>、最大 +34）が 512 以内に収まる最大の文書 ID。
-// これを超える既存の文書 ID は、512 条件の例外契約（既存 ID 由来の複合キー。storage-counter-key-contract-proposal.md）の家主判断まで復元しない（保留。長さだけで不正とは分類していない）。
+// ここで置く値（478）は**暫定的な実装状態**であり、正式な互換性上限ではない（家主承認: 正式な互換性上限としては承認していない）。「内部生成 ID の 512 バイト条件を緩めない」ことの帰結にすぎない: 文書 ID から派生するリンク ID（<docId>:<revNo>:<連番>、最大 +34）が 512 以内に収まる最大の文書 ID。
+// これを超える既存の文書 ID（479 バイト以上）は、互換範囲と対応案（storage-legacy-document-id-compatibility.md）の Codex 独立評価と家主判断まで復元しない（保留。長さだけで不正とは分類していない。変換・切り詰めはしない）。
 export const MAX_LEGACY_DOC_ID_BYTES = MAX_DERIVED_ID_BYTES - 34;
 export const idTooLong = (v) => typeof v === 'string' && (v.length > MAX_ID_BYTES || utf8Bytes(v) > MAX_ID_BYTES);
 /** トランザクション内でバックアップ対象の総量（レコード行の UTF-8 バイト + 改行）を数える。ストアごとに getAll するので、ピークは最大ストア 1 つ分。 */
@@ -561,7 +561,7 @@ async function verifySnapshotInner(all, { epoch = null, dbId = null } = {}) {
   for (const d of all.documents ?? []) if (!d.deletedAt && (!isId(d.projectId) || !isOptId(d.taskId) || !isOptId(d.authorAgentId))) P('ref_type_invalid', 'documents:' + d.id);
   for (const d of all.drafts ?? []) if (!isOptId(d.docId)) P('ref_type_invalid', 'drafts:' + d.id);
   for (const o of all.opResults ?? []) { const sp = opResultShapeProblem(o); if (sp) P('opresult_shape', (o && typeof o === 'object' && typeof o.opId === 'string' ? o.opId.slice(0, 40) : '?') + ':' + sp); }
-  for (const d of all.documents ?? []) if (typeof d.id === 'string' && utf8Bytes(d.id) > MAX_LEGACY_DOC_ID_BYTES) P('id_too_long', 'documents:' + d.id.slice(0, 40)); // 復元が受理する文書 ID は 260 バイトまで（過去の試作の正当な ID を含む上限。派生 ID の有界化の根拠）
+  for (const d of all.documents ?? []) if (typeof d.id === 'string' && utf8Bytes(d.id) > MAX_LEGACY_DOC_ID_BYTES) P('id_too_long', 'documents:' + d.id.slice(0, 40)); // 復元が受理する文書 ID は暫定的に MAX_LEGACY_DOC_ID_BYTES（478）まで（正式な互換性上限ではない。上の注釈を参照）
   const ids = (s) => new Set((all[s] ?? []).map((x) => x.id));
   const proj = ids('projects'), task = new Map((all.tasks ?? []).map((t) => [t.id, t])), agent = ids('agents');
   const docs = new Map((all.documents ?? []).map((d) => [d.id, d]));

@@ -16,6 +16,68 @@ export function register({ test, assert, eq }) {
     window.__draftRow = (id, extra = {}) => ({ id, docId: null, baseRevNo: null, title: 'imported', body: 'draft body kept', updatedSeq: 1, ...extra });`;
   const prep = async (env) => { const c = await env.ctx(); const p = await env.page(c); await p.evaluate(SETUP + HELP + ';0'); return { c, p }; };
 
+
+  // ===================== AC-05: 正常な旧形式の不必要な拒否の調査と、整合できない場合の原子的拒否（現地・隔離の両経路） =====================
+  test('JE01', [6, 7, 9], 'AC-05: タグなしの旧形式（下書き・操作結果）は、安全に整合できる限り現地・隔離のどちらでも受理され、復元後の検証・出力・往復が成立する。安全に整合できない入力（対象を失ったタグなしの操作結果が復元先の世代より新しく、復元後の検証が失敗する）は、現地復元・隔離復元のどちらでも全体拒否され、現在の DB は不変。同じ入力は十分に進んだ世代の DB へなら現地復元できる（一律拒否ではない）', async (env) => {
+    const { p } = await prep(env); const db = env.uniq();
+    const r = await p.evaluate(async ({ db }) => {
+      const { backup, h } = window.proto; await h.mk(db); const repo = h.repo(db); await h.doc(repo, 'g1'); window.__rawIds = true; const o = {};
+      const base = (await backup.exportBackup(repo.db)).text; const foreign = crypto.randomUUID(); const doc = (await window.__snapAll(db)).documents[0].id;
+      const H = 'a'.repeat(64); const opr = (opId, epoch, docId, extra = {}) => ({ opId, kind: 'doc.create', fingerprint: H, epoch, result: { docId, revNo: 1, docNo: 1, contentHash: H, createdSeq: 1 }, createdSeq: 1, ...extra });
+      const cases = {
+        draftOnly: (x) => x.recs.push({ type: 'rec', store: 'drafts', value: window.__draftRow('legacy-s1') }),
+        opTargetExists: (x) => x.recs.push({ type: 'rec', store: 'opResults', value: opr('legacy-op1', 1, doc) }),
+        opMissingLowEpoch: (x) => x.recs.push({ type: 'rec', store: 'opResults', value: opr('legacy-op2', 1, 'doc_gone') }),
+        opMissingHiEpoch_hdr9: (x) => { x.header.epoch = 9; x.recs.push({ type: 'rec', store: 'opResults', value: opr('legacy-op4', 6, 'doc_gone') }); },
+        opRetired: (x) => x.recs.push({ type: 'rec', store: 'opResults', value: opr('legacy-op6', undefined, 'doc_gone', { retired: true }) }),
+        opForeignTag: (x) => x.recs.push({ type: 'rec', store: 'opResults', value: opr('g6.' + foreign + '.x', 6, 'doc_gone') }),
+      };
+      o.cases = {}; const files = {};
+      for (const [k, fn] of Object.entries(cases)) {
+        const f = await window.__forge(base, (x) => { x.header.draftSeq = Math.max(x.header.draftSeq, 1); fn(x); }); files[k] = f;
+        const v = await backup.validateBackup(f); const rec = { validate: v.ok ? 'ok' : v.code };
+        if (v.ok) {
+          const before = await window.__all(db); const a = await window.__ip(repo, f); await repo.load(); rec.inPlace = a.ok ? 'ok' : a.code; rec.verifyIn = JSON.stringify((await repo.verifyAll()).map((x) => x.code));
+          if (!a.ok) rec.sameAfterReject = before === (await window.__all(db));
+          rec.rtIn = a.ok ? await window.__roundtrip(repo, db + '_in' + k, 'JE01in' + k) : 'n/a';
+          const fr = await backup.restoreIntoFresh(db + '_f' + k, f); rec.fresh = fr.ok ? 'ok' : fr.code;
+          if (fr.ok) { const rf = await window.__openRepo(db + '_f' + k); rec.verifyF = JSON.stringify((await rf.verifyAll()).map((x) => x.code)); const e = await backup.exportBackup(rf.db); rec.exF = e.ok ? 'ok' : e.code; if (e.ok) rec.valF = (await backup.validateBackup(e.text)).ok ? 'ok' : 'bad'; }
+          else rec.freshLeft = (await window.__exists(db + '_f' + k)) ? 'left' : 'none';
+          rec.normalOp = await window.__call(async () => repo.createDoc(window.__docArgs(await repo.newOpId())));
+          await window.__ip(repo, base); await repo.load();
+        }
+        o.cases[k] = rec;
+      }
+      // 同じ入力を、十分に進んだ世代（新しい世代 9 以上）の DB へ現地復元する（一律拒否ではないこと）
+      await h.mk(db + '_hi'); const hi = h.repo(db + '_hi'); const baseHi = (await backup.exportBackup(hi.db)).text;
+      for (let i = 0; i < 8; i++) { const a = await window.__ip(hi, baseHi); await hi.load(); if (!a.ok) { o.bump = a.code; break; } }
+      o.hiEpoch = (await hi.state()).epoch; const fhi = files.opMissingHiEpoch_hdr9.replace(/"epoch":9/, '"epoch":9');
+      const ah = await window.__ip(hi, fhi); await hi.load(); o.hi = { restore: ah.ok ? 'ok' : ah.code, epoch: (await hi.state()).epoch, verify: JSON.stringify((await hi.verifyAll()).map((x) => x.code)) };
+      if (ah.ok) { const ex = await backup.exportBackup(hi.db); o.hi.export = ex.ok ? 'ok' : ex.code; if (ex.ok) { o.hi.validate = (await backup.validateBackup(ex.text)).ok ? 'ok' : 'bad'; const fr = await backup.restoreIntoFresh(db + '_hirt', ex.text); o.hi.fresh = fr.ok ? 'ok' : fr.code; o.hi.inPlaceAgain = await (async () => { const a2 = await window.__ip(hi, ex.text); await hi.load(); return a2.ok ? 'ok' : a2.code; })(); o.hi.verifyAgain = JSON.stringify((await hi.verifyAll()).map((x) => x.code)); } }
+      return o;
+    }, { db });
+    const c = r.cases;
+    for (const k of ['draftOnly', 'opTargetExists', 'opRetired', 'opForeignTag']) eq([c[k].validate, c[k].inPlace, c[k].verifyIn, c[k].rtIn, c[k].fresh, c[k].verifyF, c[k].exF, c[k].valF, c[k].normalOp], ['ok', 'ok', '[]', 'ok', 'ok', '[]', 'ok', 'ok', 'ok'], k + ': 正常な旧形式・履歴は両経路で受理され、復元後の検証・出力・往復が成立: ' + JSON.stringify(c[k]));
+    eq(c.opMissingLowEpoch.validate, 'integrity', 'ファイル自体が不整合（対象のない現在世代の操作結果）: 復元の前に検証が拒否');
+    const u = c.opMissingHiEpoch_hdr9; eq([u.validate, u.inPlace, u.fresh, u.sameAfterReject, u.normalOp, u.freshLeft], ['ok', 'final_state_invalid', 'final_state_invalid', true, 'ok', 'none'], '復元先の世代では履歴と扱えない入力は、現地・隔離の両方で全体拒否（成功して検証不能になる状態を作らない）。現在の DB は不変で通常利用でき、隔離 DB も残らない: ' + JSON.stringify(u));
+    eq([r.bump ?? null, r.hi?.restore, r.hi?.verify, r.hi?.export, r.hi?.validate, r.hi?.inPlaceAgain, r.hi?.verifyAgain, r.hi?.fresh], [null, 'ok', '[]', 'ok', 'ok', 'ok', '[]', 'final_state_invalid'], '同じ入力は十分に進んだ世代の DB へなら現地復元でき、出力・検証・再度の現地復元が成立（一律拒否ではない）。ただしその出力を新しい隔離 DB（世代 2）へ復元すると、対象を失ったタグなしの旧世代の操作結果が履歴と扱えないため全体拒否される（既知の残件。成功して検証不能になるよりは安全側）: ' + JSON.stringify(r.hi) + ' hiEpoch=' + r.hiEpoch);
+  });
+
+  test('JC02', [6, 7, 9], 'AC-07: 採番値の枯渇はキー長の問題と別: 採番値が安全整数の上限のとき、文書の作成は sequence_exhausted で拒否され（書き込み前）、現在の DB は不変で、出力・検証が成立する。採番キー自体は値に依らず "docSeq:"+ID のまま', async (env) => {
+    const { p } = await prep(env); const db = env.uniq();
+    const r = await p.evaluate(async ({ db }) => {
+      const { backup, h } = window.proto; await h.mk(db); const repo = h.repo(db); const o = {};
+      const base = (await backup.exportBackup(repo.db)).text; const MAX = Number.MAX_SAFE_INTEGER;
+      const f = await window.__forge(base, ({ recs }) => { recs.push({ type: 'rec', store: 'counters', value: { key: 'docSeq:p1', value: MAX } }); });
+      const a = await window.__ip(repo, f); await repo.load(); o.restore = a.ok ? 'ok' : a.code;
+      o.create = await window.__call(async () => repo.createDoc(window.__docArgs(await repo.newOpId())));
+      o.docs = (await window.__snapAll(db)).documents.length; o.ctr = (await window.__snapAll(db)).counters.map((c) => c.key + '=' + c.value);
+      o.verify = JSON.stringify((await repo.verifyAll()).map((x) => x.code)); const ex = await backup.exportBackup(repo.db); o.export = ex.ok ? 'ok' : ex.code; if (ex.ok) { const v = await backup.validateBackup(ex.text); o.validate = v.ok ? 'ok' : v.code; }
+      return o;
+    }, { db });
+    eq([r.restore, r.create, r.docs, r.ctr, r.verify, r.export, r.validate], ['ok', 'sequence_exhausted', 0, ['docSeq:p1=9007199254740991'], '[]', 'ok', 'ok'], '採番値の枯渇は書き込み前に拒否され、状態不変: ' + JSON.stringify(r));
+  });
+
   // ===================== J-G01・J-G04 / IR-H01: 終了前バックアップの現地復元（終了記録と下書きの整合） =====================
   test('JA01', [6, 7, 9], 'IR-H01: 旧形式（タグなし）の下書きを終了した後に、終了前のバックアップを現地復元しても、成功を返した後に出力が検証で失敗する状態（draft_session_ended）を作らない。矛盾する復元は全体を原子的に拒否し、現在の DB（終了記録・下書き・履歴・世代）は不変で、拒否後も通常利用できる。タグ付きの旧世代・他 DB 由来の下書きは履歴として従来どおり復元でき、復元後の出力・検証・再復元が成立する', async (env) => {
     const { p } = await prep(env); const db = env.uniq();
@@ -125,7 +187,7 @@ export function register({ test, assert, eq }) {
   });
 
   // ===================== J-G06 / IR-M02・J-04: 正当な既存文書 ID（新規生成は 256、既存の受理は 512 条件を緩めない範囲） =====================
-  test('JD01', [6, 7, 9], 'IR-M02・J-04: 新規生成の文書 ID は 256 バイト以内で、既存の文書 ID は 260 バイトで一律に拒否されない。261・300・478（派生のリンク ID が 512 以内に収まる最大）バイトの既存文書 ID（2B-0F より前の試作は操作 ID をそのまま文書 ID にしていた）は、検証・両復元・参照・承認・改訂・リンク・下書き・往復が成立し、ID は変更されない。479 バイト以上は 512 条件を緩めない限り派生 ID が収まらないため保留として拒否され、拒否は全ストア不変', async (env) => {
+  test('JD01', [6, 7, 9], 'IR-M02・J-04: 新規生成の文書 ID は 256 バイト以内で、既存の文書 ID は 260 バイトで一律に拒否されない。261・300・478（派生のリンク ID が 512 以内に収まる最大。暫定的な実装状態であり、正式な互換性上限ではない）バイトの既存文書 ID（2B-0F より前の試作は操作 ID をそのまま文書 ID にしていた）は、検証・両復元・参照・承認・改訂・リンク・下書き・往復が成立し、ID は変更されない。479 バイト以上は 512 条件を緩めない限り派生 ID が収まらないため保留として拒否され、拒否は全ストア不変', async (env) => {
     const { p } = await prep(env); const db = env.uniq();
     const r = await p.evaluate(async ({ db }) => {
       const { backup, h } = window.proto; const enc = new TextEncoder(); const o = { cases: [] }; window.__rawIds = true;

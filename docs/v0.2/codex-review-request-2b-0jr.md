@@ -1,6 +1,6 @@
 # Codex 独立限定再レビュー依頼書（Phase 2B-0JR）
 
-**この文書は依頼書のみ。Phase 2B-0JR は開始していない。Codex 独立レビューは未実施。**
+**この文書は依頼書のみ。Phase 2B-0JR は未開始。Codex 独立レビューは未実施。**（追加完了作業 AC-09 で更新。家主の追加承認 2026-12-11 を反映。）
 
 対象: Phase 2B-0J の成果（ブランチ `feature/phase2b-0j-restore-invariant-closure`）。最終 HEAD・測定対象ソースのハッシュは最終報告と `tools/prototype/phase-2b0/results/provenance-2b0j.json` に記載する。
 比較基点: `2aefdcff13fc99ff5cfa5752abe1f7c50af34f06`（Phase 2B-0I 完了。2B-0IR の対象）。基準 main `d91e09776533605980c3feaa3da0bc85849ad3f7`（未変更）。
@@ -12,9 +12,22 @@
 - 正式採用・技術試作終了・Phase 2B-1・M2・本番公開の判断は含まない（家主・開発管理の判断）。
 - 2B-0IR の原票（`phase-2b0ir-independent-review.zip`）は本環境で入手できなかった。本フェーズの再現は**独立に再作成したもの**で、Codex の原再現ではない。原票との突き合わせを求める。
 
+
+## 家主承認の区分（追加完了承認 2026-12-11。原文は `approvals/phase-2b-0j-additional-approval-record.md`）
+
+Codex に**委ねる確認**:
+1. IR-H01・IR-H02 の修正の技術的な最終確認（現地復元と、追加完了作業で最終検査を加えた隔離復元）。
+2. 採番キー `'docSeq:'`+元 ID（元 ID＋固定 7 バイト）の個別契約の独立確認（有界性・衝突防止・容量・往復安全性）。承認は条件付きで、確認の観点と現行試験の対応は `storage-counter-key-contract-proposal.md` §6。
+3. タグなし下書き・タグなし opResult の拒否が「安全に整合できない場合」に限られているか（正常な旧形式を一律拒否していないか）。分類表は `reviews/phase-2b-0j-completion-review-response.md` と試験 JE01。
+4. 479 バイト以上の正当な既存文書 ID の互換範囲と対応案（`storage-legacy-document-id-compatibility.md` §3〜4）の独立評価。
+5. 478 バイトが**暫定的な実装状態**（正式な互換性上限ではない）であることを前提にした、同種の穴の確認。
+6. 追加完了作業で見つけた**隔離復元の穴**（修正済み）の確認と、既知の残件（対象を失ったタグなし旧世代操作結果を含む DB の出力は隔離復元で全体拒否される）の評価。
+
+Codex に判断を求めない事項: 正式採用、技術試作の終了、Phase 2B-1、M2、履歴削除機能の設計。512 バイト条件の最終成立は**宣言しない**（確認結果の報告のみ求める）。新規文書 ID 256 バイト・16MiB・128MiB 予算・方式 C は維持。
+
 ## 読む順序
-1. `approvals/phase-2b-0j-approval-record.md`（承認原文・逐語）、`phase-2b0j-instructions.md`（書き起こし。逐語ではない）。
-2. `reviews/phase-2b-0j-review-response.md`、`phase-2b0j-results.md`、`phase-2b0j-evaluation-tables.md`。
+1. `approvals/phase-2b-0j-approval-record.md`・`approvals/phase-2b-0j-additional-approval-record.md`（承認原文・逐語）、`phase-2b0j-instructions-verbatim.md`（指示書の逐語原本）、`phase-2b0j-instructions.md`（書き起こし・履歴）、`phase-2b0j-completion-instructions.md`。
+2. `reviews/phase-2b-0j-review-response.md`、`reviews/phase-2b-0j-completion-review-response.md`、`phase-2b0j-results.md`、`phase-2b0j-completion-results.md`、`phase-2b0j-evaluation-tables.md`（原文対応）。
 3. `storage-restore-invariant-matrix.md`、`storage-counter-key-contract-proposal.md`、`storage-legacy-document-id-compatibility.md`、各契約書の「Phase 2B-0J 更新」節。
 4. 実装: `tools/prototype/phase-2b0/lib/backup.mjs`（`finalStateProblem`・`applyRestore`）、`lib/store.mjs`（`MAX_LEGACY_DOC_ID_BYTES`・`createDoc` の採番行）、試験 `tests-2b0k.mjs`（新規）・`tests-2b0j.mjs`（IB01 期待値変更）・`tests-2b0e.mjs`（EH07 のポート）。
 5. 証跡: `results/*-2b0j.json`、`results/pre-fix/2b0j-*.json`。

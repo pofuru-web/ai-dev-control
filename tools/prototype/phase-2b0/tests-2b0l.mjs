@@ -183,7 +183,8 @@ const HELP = `
       if (ev) { attempts.event_ev = (rs) => rs.push({ type: 'rec', store: 'events', value: { ...ev, id: 'ev_' + long } }); attempts.event_evdel_mismatch = (rs) => rs.push({ type: 'rec', store: 'events', value: { ...ev, id: 'evdel/' + long, kind: 'doc.delete', entityId: 'other' } }); }
       if (ap) attempts.approval = (rs) => rs.push({ type: 'rec', store: 'approvals', value: { ...ap, id: 'ap_' + long } });
       attempts.opresult_id = (rs) => rs.push({ type: 'rec', store: 'opResults', value: { opId: 'legacy-' + long, kind: 'doc.create', fingerprint: 'a'.repeat(64), epoch: 1, result: { docId: 'doc_gone', revNo: 1, docNo: 1, contentHash: 'a'.repeat(64), createdSeq: 1 }, createdSeq: 1 } });
-      attempts.draft_id = (rs) => rs.push({ type: 'rec', store: 'drafts', value: window.__draftRow('legacy-' + long) });
+      // 承認根拠（Phase 2B-0K 最終残件 §1 案 A・家主承認 f2a0438b…）: 形式外（世代つき形式に一致しない）の旧セッション ID は 513 バイト以上でも限定互換で受理に変更（tests-2b0n.mjs KD01〜KD04）。ここは世代つき形式に一致する 513 バイト以上（新規生成の形式で不正）の拒否に置き換える。
+      attempts.draft_id = (rs) => rs.push({ type: 'rec', store: 'drafts', value: window.__draftRow('s1.12345678-1234-4234-8234-123456789abc.' + long) });
       await h.mk(db + '_t'); const t = h.repo(db + '_t'); const before = await window.__all(db + '_t');
       for (const [k, fn] of Object.entries(attempts)) { const f = await window.__forge(base, ({ header, recs }) => { header.draftSeq = Math.max(header.draftSeq, 1); fn(recs); }); const v = await backup.validateBackup(f); const a = await window.__ip(t, f); await t.load(); const fr = await backup.restoreIntoFresh(db + '_r' + k, f); o.rej[k] = [code(v), code(a), code(fr)].join('/'); }
       o.same = before === (await window.__all(db + '_t'));

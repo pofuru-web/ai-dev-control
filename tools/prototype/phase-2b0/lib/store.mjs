@@ -101,6 +101,10 @@ export const MAX_DOC_ID_BYTES = MAX_ID_BYTES; // 新規作成（createDoc）が�
  *  構造が一致しない行には例外を与えない（512 を超えれば id_too_long）。長さは元の ID から決定的に決まり、反復・復元で伸びない（有界）。
  *  1 行 8MiB・総容量の検査は別に有効（巨大な元 ID の派生行は osz／最終保存状態の検査で原子的に拒否される）。 */
 export function derivedIdLimit(storeName, r, legacy = null, aps = null) {
+  // 旧セッション ID（下書き・終了記録の主キー。Phase 2B-0K 最終残件・家主承認 案 A）: 旧試作 2B-0b〜0E のセッション ID は呼び出し側が指定した任意の長さの文字列だった。
+  // 世代つきセッション ID の形式（SESSION_RE）に一致しない文字列は、512 バイトを超えても既存の型・形式・参照整合・行容量（8MiB）・総容量・処理予算の契約の範囲で保全する（書き込み資格は与えない:
+  // saveDraft は 256 バイト超と形式外を拒否する）。形式に一致する世代つき ID（新規生成の形式）は 512 のまま。他の種類の ID には広げない。
+  if ((storeName === 'drafts' || storeName === 'endedDrafts') && r && typeof r.id === 'string' && !SESSION_RE.test(r.id)) return Math.max(MAX_DERIVED_ID_BYTES, utf8Bytes(r.id));
   if (legacy && r && typeof r === 'object') { // 旧操作 ID 由来の ID（legacyOpIndex）: 元の操作 ID を基準にした限定契約
     if (storeName === 'opResults' && typeof r.opId === 'string' && legacy.get(r.opId) === r) return Math.max(MAX_DERIVED_ID_BYTES, utf8Bytes(r.opId));
     if (storeName === 'events' && typeof r.id === 'string' && r.id.startsWith('ev_')) { const o = legacy.get(r.id.slice(3)); if (o && legacyEventOk(r, o, aps)) return Math.max(MAX_DERIVED_ID_BYTES, utf8Bytes(o.opId) + 3); }
@@ -450,7 +454,7 @@ export class Repo {
   }
   async endDraft(sessionId) {
     if (typeof sessionId !== 'string' || !sessionId) return { ok: false, code: 'bad_input' };
-    if (utf8Bytes(sessionId) > MAX_DERIVED_ID_BYTES) return { ok: false, code: 'id_too_long' };
+    if (utf8Bytes(sessionId) > MAX_DERIVED_ID_BYTES && SESSION_RE.test(sessionId)) return { ok: false, code: 'id_too_long' }; // 世代つき形式の 513 バイト以上は正当な ID ではない。形式外の長い旧セッション ID は、下で「既存の下書きがあるときだけ」終了できる（新規の終了記録は作れない）
     return runCap(this.db, W(['meta', 'drafts', 'endedDrafts']), async (tx, abort, cap) => {
       const st = await getState(tx); const g = guard(st, this.ctx, { draft: true, now: this.clock }); if (g) return abort(g);
       if (idTooLong(sessionId) && !(await req(os(tx, 'drafts').get(sessionId)))) return abort('id_too_long'); // 257〜512 バイトは、復元で取り込まれた既存の下書き（I-L12）だけ終了できる。新規の長い ID は従来どおり拒否

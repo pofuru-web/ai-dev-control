@@ -6,7 +6,7 @@
 - JR-01（High）・JR-02（Medium）は、実装側の技術的確認として**修正済み**。独立確認が済むまで「解消」とは書かない（解消候補）。
 - 変更したソースは `tools/prototype/phase-2b0/lib/store.mjs` の 1 ファイルのみ（`backup.mjs`・保存形式・既存行・製品コード `src/` は無変更）。
 - 全件ランナー（追加作業後）: 登録 159（既存 149＋2B-0K 6＋追加作業 4）／pass 153／fail 0／unverified 0／not_run 0／not_applicable 6。
-<!--counts:pass=153 fail=0 unverified=0 not_run=0 not_applicable=6 total=159-->
+<!--counts:pass=157 fail=0 unverified=0 not_run=0 not_applicable=6 total=163-->
 - PBT 追加シード（3001〜3040・5001〜5050・6001〜6040）各 6/6、回帰シード（1008・1011・1012）6/6。製品回帰: Vitest 240＋Playwright 51＋純ロジック 12＝303 pass。eslint 0／tsc 0／build 0／`git diff --check` 0。すべて最終ソース（ソースハッシュ `0a68a05f…69ce`、測定時 HEAD `173cd4e`）で実行。以降は文書・証跡のみの変更。
 
 ## 2. K-01〜K-07
@@ -82,3 +82,20 @@ KB01（`tests-2b0l.mjs`）の 607・2000 バイトの文書 ID: 拒否 → 受�
 
 ## 13. D: 家主判断が必要な事項（L-07）
 **下書き・終了記録のセッション ID（513 バイト以上の旧データ）**: 旧試作 2B-0b〜0E では長さ無制限。現行は 512 で拒否。承認された 3 種に含まれず導出規則を持たないため実装していない。案 (A) 旧版由来の互換 ID として上限検査を外す（行・容量が有界、実行資格なし）／(B) 現状維持。詳細は `storage-legacy-id-generation-survey.md` §5。
+
+---
+# 最終残件対応（旧セッション ID の限定互換性。指示書 `phase-2b0k-session-id-instructions.md`・承認 `approvals/phase-2b-0k-session-id-approval-record.md`）
+
+> 上のカウント行（登録 163）が最終値。内部確認であり独立確認ではない。
+
+## 14. 実装
+`lib/store.mjs` のみ変更。(1) `derivedIdLimit`: drafts／endedDrafts で `SESSION_RE` に一致しない ID は `max(512, 実バイト長)`（行 8MiB・総容量で有界）。(2) `endDraft`: 513 バイト以上の早期拒否を世代つき形式に限定。存在しない 257 バイト以上の ID は従来どおり `id_too_long`（既存の下書きが必要）。`saveDraft`・`deleteDocFull`・`backup.mjs`・保存形式・`src/` は不変。
+
+## 15. 試験
+`tests-2b0n.mjs`（KD01〜KD04）。入力は 30fdf45 の正規 API の無加工出力（`fixtures/legacy-30fdf45-2b0n`、55 件、生成 `fixtures/gen-legacy-2b0n.mjs`。256/257/511/512/513/607/1000/2000・日本語・区切り文字・タグ風 `s1.not-a-uuid.`）。KD01 検証・現地／隔離復元・保全・再出力・3 往復、KD02 既存の長い下書きの終了・再保存拒否・旧 ID の新規保存拒否・存在しない ID の新規終了拒否・世代つき形式 >512 の拒否、KD03 終了前バックアップの現地復元の拒否（IR-H01）と完全削除に伴う下書き終了、KD04 総容量・8MiB・偽造・容量不足の終了。
+
+## 16. 修正前の比較
+`results/pre-fix/2b0k-sid-before-fix.json`（基点 `378f1b9`）: KD01〜KD04 すべて fail（513 バイト以上は検証・終了とも拒否）。修正後は全 pass。
+
+## 17. 期待値の変更
+KB02 の `draft_id`（`tests-2b0l.mjs`）: 形式外の `legacy-`+600 の拒否 → 受理（案 A）。同じ試験の拒否の意図は、世代つき形式に一致する 513 バイト以上の拒否へ置換して維持。他は変更なし。

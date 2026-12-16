@@ -1,0 +1,12 @@
+{"type":"header","format":"adc-backup","formatVersion":3,"schemaVersion":3,"hashVersion":1,"stores":["projects","agents","tasks","workSessions","counters","documents","revisions","links","approvals","templates","drafts","endedDrafts","events","opResults"],"counts":{"projects":1,"agents":1,"tasks":1,"workSessions":0,"counters":1,"documents":1,"revisions":0,"links":0,"approvals":0,"templates":0,"drafts":0,"endedDrafts":1,"events":3,"opResults":1},"changeSeq":6,"draftSeq":3}
+{"type":"rec","store":"projects","value":{"id":"p1","name":"P1"}}
+{"type":"rec","store":"agents","value":{"id":"a1","name":"A1"}}
+{"type":"rec","store":"tasks","value":{"id":"t1","projectId":"p1","title":"T1"}}
+{"type":"rec","store":"counters","value":{"key":"docSeq:p1","value":2}}
+{"type":"rec","store":"documents","value":{"id":"doc_xdplain257","projectId":"p1","docNo":1,"type":"instruction","deletedAt":"2026-12-16T13:38:12.780Z","tombstone":{"revisions":[{"revNo":1,"hashVersion":1,"contentHash":"a5dd2c48828d038f676b4dcd34616a44a05a635e6195f694690b6f6814e8e1e5","createdSeq":5}],"referencedBy":[]}}}
+{"type":"rec","store":"endedDrafts","value":{"id":"sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"}}
+{"type":"rec","store":"events","value":{"id":"ev_xdplain257","createdSeq":5,"kind":"doc.create","entityId":"doc_xdplain257"}}
+{"type":"rec","store":"events","value":{"id":"evdel/doc_xdplain257","createdSeq":6,"kind":"doc.delete","entityId":"doc_xdplain257"}}
+{"type":"rec","store":"events","value":{"id":"evrestore/2/4","createdSeq":4,"kind":"restore","entityId":null}}
+{"type":"rec","store":"opResults","value":{"opId":"xdplain257","kind":"doc.create","fingerprint":"40b4b697a3c894c9042036e7e283f301599ce90f1e74ffbe123bebb23e49ca5d","epoch":2,"result":{"docId":"doc_xdplain257","docNo":1,"revNo":1,"createdSeq":5,"contentHash":"a5dd2c48828d038f676b4dcd34616a44a05a635e6195f694690b6f6814e8e1e5"},"createdSeq":5}}
+{"type":"footer","complete":true,"counts":{"projects":1,"agents":1,"tasks":1,"workSessions":0,"counters":1,"documents":1,"revisions":0,"links":0,"approvals":0,"templates":0,"drafts":0,"endedDrafts":1,"events":3,"opResults":1},"sha256":"2ef89dca9ff87aefa49533bac569d8e846cc45d5e6958db7e05ed31042d916d4"}

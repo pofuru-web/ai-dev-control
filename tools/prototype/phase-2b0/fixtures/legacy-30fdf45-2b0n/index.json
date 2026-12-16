@@ -1,0 +1,887 @@
+{
+ "source": "30fdf45ff2d92e3c298c0367bdb2ae6863a95c48",
+ "generator": "fixtures/gen-legacy-2b0n.mjs",
+ "note": "旧試作 30fdf45 の正規 API が出力した無加工のバックアップ（セッション ID が長い下書き・終了記録）。合成データのみ。",
+ "files": [
+  {
+   "name": "draftplain256",
+   "kind": "plain",
+   "L": 256,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "draftNew": "ok"
+   },
+   "docId": "doc_ddplain256",
+   "sid2": "sNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsN",
+   "oldValidate": "ok",
+   "file": "draftplain256.ndjson",
+   "bytes": 3076,
+   "sha256": "8eecff4f820fab93b32d952c45223dcecf88ebbc5fa3c442512ab99e058ebd20",
+   "sessionIdBytes": 256
+  },
+  {
+   "name": "endedplain256",
+   "kind": "plain",
+   "L": 256,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "endedplain256.ndjson",
+   "bytes": 1413,
+   "sha256": "0b2e081779978324fc2c504d349b192d62a89b6b08fa0dfc644580195ec48aac",
+   "sessionIdBytes": 256
+  },
+  {
+   "name": "preendplain256_before",
+   "kind": "plain",
+   "L": 256,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain256_before.ndjson",
+   "bytes": 1504,
+   "sha256": "eec12897e2015a90bfd8b32d72d74f6d9dc61bf71129d7f42a1b869bb395b03f",
+   "sessionIdBytes": 256
+  },
+  {
+   "name": "preendplain256_after",
+   "kind": "plain",
+   "L": 256,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain256_after.ndjson",
+   "bytes": 1413,
+   "sha256": "0b2e081779978324fc2c504d349b192d62a89b6b08fa0dfc644580195ec48aac",
+   "sessionIdBytes": 256
+  },
+  {
+   "name": "docdelplain256",
+   "kind": "plain",
+   "L": 256,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "delete": "ok"
+   },
+   "docId": "doc_xdplain256",
+   "oldValidate": "ok",
+   "file": "docdelplain256.ndjson",
+   "bytes": 2411,
+   "sha256": "9c4d6268bda007730321d7f1ee55ac8c58172b0eb779643800c7dfd3dbbd306d",
+   "sessionIdBytes": 256
+  },
+  {
+   "name": "draftplain257",
+   "kind": "plain",
+   "L": 257,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "draftNew": "ok"
+   },
+   "docId": "doc_ddplain257",
+   "sid2": "sNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNs",
+   "oldValidate": "ok",
+   "file": "draftplain257.ndjson",
+   "bytes": 3078,
+   "sha256": "209863bf3a814a4a9e82f499307e1a5b349b3de4fce69504258d43ba749e6412",
+   "sessionIdBytes": 257
+  },
+  {
+   "name": "endedplain257",
+   "kind": "plain",
+   "L": 257,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "endedplain257.ndjson",
+   "bytes": 1414,
+   "sha256": "6a14f1ba835aa2778eaa65e436b7aee8d70ad4ca164509d16a85b4417c5be846",
+   "sessionIdBytes": 257
+  },
+  {
+   "name": "preendplain257_before",
+   "kind": "plain",
+   "L": 257,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain257_before.ndjson",
+   "bytes": 1505,
+   "sha256": "ab9ec202656a2ac11d6297ea965e1853a7da8d0f0fdbdff76652d6035a5ac9ad",
+   "sessionIdBytes": 257
+  },
+  {
+   "name": "preendplain257_after",
+   "kind": "plain",
+   "L": 257,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain257_after.ndjson",
+   "bytes": 1414,
+   "sha256": "6a14f1ba835aa2778eaa65e436b7aee8d70ad4ca164509d16a85b4417c5be846",
+   "sessionIdBytes": 257
+  },
+  {
+   "name": "docdelplain257",
+   "kind": "plain",
+   "L": 257,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "delete": "ok"
+   },
+   "docId": "doc_xdplain257",
+   "oldValidate": "ok",
+   "file": "docdelplain257.ndjson",
+   "bytes": 2412,
+   "sha256": "61981e3c35240ba928a55da8003eeec348a48ad84e03355c75ffae2c905f1435",
+   "sessionIdBytes": 257
+  },
+  {
+   "name": "draftplain511",
+   "kind": "plain",
+   "L": 511,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "draftNew": "ok"
+   },
+   "docId": "doc_ddplain511",
+   "sid2": "sNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNs",
+   "oldValidate": "ok",
+   "file": "draftplain511.ndjson",
+   "bytes": 3586,
+   "sha256": "dbd91671e3c42abc6145f699475ea6e38275c246de0876686280fbba94843f20",
+   "sessionIdBytes": 511
+  },
+  {
+   "name": "endedplain511",
+   "kind": "plain",
+   "L": 511,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "endedplain511.ndjson",
+   "bytes": 1668,
+   "sha256": "199fc0975ec3836ee620b8602d1ceb01f004f3a41a31ec34cf5bc8f17532332c",
+   "sessionIdBytes": 511
+  },
+  {
+   "name": "preendplain511_before",
+   "kind": "plain",
+   "L": 511,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain511_before.ndjson",
+   "bytes": 1759,
+   "sha256": "6a86f5617f8a468abb7ef755f149d776a8f0118f9fffbe63d9f01862f94ff2ff",
+   "sessionIdBytes": 511
+  },
+  {
+   "name": "preendplain511_after",
+   "kind": "plain",
+   "L": 511,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain511_after.ndjson",
+   "bytes": 1668,
+   "sha256": "199fc0975ec3836ee620b8602d1ceb01f004f3a41a31ec34cf5bc8f17532332c",
+   "sessionIdBytes": 511
+  },
+  {
+   "name": "docdelplain511",
+   "kind": "plain",
+   "L": 511,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "delete": "ok"
+   },
+   "docId": "doc_xdplain511",
+   "oldValidate": "ok",
+   "file": "docdelplain511.ndjson",
+   "bytes": 2666,
+   "sha256": "53594794051440cd7375a338dfd8c4473c2be63d937fb03be887cad7b60ad7b7",
+   "sessionIdBytes": 511
+  },
+  {
+   "name": "draftplain512",
+   "kind": "plain",
+   "L": 512,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "draftNew": "ok"
+   },
+   "docId": "doc_ddplain512",
+   "sid2": "sNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsN",
+   "oldValidate": "ok",
+   "file": "draftplain512.ndjson",
+   "bytes": 3588,
+   "sha256": "44994048ac2002495495e6c1dc1b49ad6c77ff00a26f8a987e7aea2fd2daf054",
+   "sessionIdBytes": 512
+  },
+  {
+   "name": "endedplain512",
+   "kind": "plain",
+   "L": 512,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "endedplain512.ndjson",
+   "bytes": 1669,
+   "sha256": "8bc8b9853d7635f0f093d9943539c017b28898f7033b1aa2620f97005c8f632c",
+   "sessionIdBytes": 512
+  },
+  {
+   "name": "preendplain512_before",
+   "kind": "plain",
+   "L": 512,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain512_before.ndjson",
+   "bytes": 1760,
+   "sha256": "b4441e57eebd56c14e150c85be0b1b29445f9eab3dd7f932e91f4967ae62508b",
+   "sessionIdBytes": 512
+  },
+  {
+   "name": "preendplain512_after",
+   "kind": "plain",
+   "L": 512,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain512_after.ndjson",
+   "bytes": 1669,
+   "sha256": "8bc8b9853d7635f0f093d9943539c017b28898f7033b1aa2620f97005c8f632c",
+   "sessionIdBytes": 512
+  },
+  {
+   "name": "docdelplain512",
+   "kind": "plain",
+   "L": 512,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "delete": "ok"
+   },
+   "docId": "doc_xdplain512",
+   "oldValidate": "ok",
+   "file": "docdelplain512.ndjson",
+   "bytes": 2667,
+   "sha256": "49dc421d81275b797b04ea087316dd46ff97c16b4bcab4a5b7ebacd32ed92fbb",
+   "sessionIdBytes": 512
+  },
+  {
+   "name": "draftplain513",
+   "kind": "plain",
+   "L": 513,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "draftNew": "ok"
+   },
+   "docId": "doc_ddplain513",
+   "sid2": "sNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNs",
+   "oldValidate": "ok",
+   "file": "draftplain513.ndjson",
+   "bytes": 3590,
+   "sha256": "08df0409b2a135e88f474cc5f87aadd1ac050b4ed8bfa50836678811128365e8",
+   "sessionIdBytes": 513
+  },
+  {
+   "name": "endedplain513",
+   "kind": "plain",
+   "L": 513,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "endedplain513.ndjson",
+   "bytes": 1670,
+   "sha256": "17d224b1e37d20c9576feb97fc3bdf7cb768d3e09bc04885093c6e2f5e458d1e",
+   "sessionIdBytes": 513
+  },
+  {
+   "name": "preendplain513_before",
+   "kind": "plain",
+   "L": 513,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain513_before.ndjson",
+   "bytes": 1761,
+   "sha256": "78964bd43fdb3cec311d01872d4c2e10307196aaf66be3e8b576b0809a6d3801",
+   "sessionIdBytes": 513
+  },
+  {
+   "name": "preendplain513_after",
+   "kind": "plain",
+   "L": 513,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain513_after.ndjson",
+   "bytes": 1670,
+   "sha256": "17d224b1e37d20c9576feb97fc3bdf7cb768d3e09bc04885093c6e2f5e458d1e",
+   "sessionIdBytes": 513
+  },
+  {
+   "name": "docdelplain513",
+   "kind": "plain",
+   "L": 513,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "delete": "ok"
+   },
+   "docId": "doc_xdplain513",
+   "oldValidate": "ok",
+   "file": "docdelplain513.ndjson",
+   "bytes": 2668,
+   "sha256": "33ccd37fa087eefbf885f138c0856799fda62f8d74c0d7f69e5de183c11613f8",
+   "sessionIdBytes": 513
+  },
+  {
+   "name": "draftplain607",
+   "kind": "plain",
+   "L": 607,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "draftNew": "ok"
+   },
+   "docId": "doc_ddplain607",
+   "sid2": "sNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNs",
+   "oldValidate": "ok",
+   "file": "draftplain607.ndjson",
+   "bytes": 3778,
+   "sha256": "58d4fe53cfcd8c989f0e64fbeb3269be45ac3d70f75a2e456c16932ca0a0dc85",
+   "sessionIdBytes": 607
+  },
+  {
+   "name": "endedplain607",
+   "kind": "plain",
+   "L": 607,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "endedplain607.ndjson",
+   "bytes": 1764,
+   "sha256": "b3b62260e43423b2e0f8fdbc076bbfe330d777bb8139e693684cebd072d8d463",
+   "sessionIdBytes": 607
+  },
+  {
+   "name": "preendplain607_before",
+   "kind": "plain",
+   "L": 607,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain607_before.ndjson",
+   "bytes": 1855,
+   "sha256": "7871bbe94740e0d2b59964b3ce0857a405a4926dcf92750d9bc0fa331066cdc8",
+   "sessionIdBytes": 607
+  },
+  {
+   "name": "preendplain607_after",
+   "kind": "plain",
+   "L": 607,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain607_after.ndjson",
+   "bytes": 1764,
+   "sha256": "b3b62260e43423b2e0f8fdbc076bbfe330d777bb8139e693684cebd072d8d463",
+   "sessionIdBytes": 607
+  },
+  {
+   "name": "docdelplain607",
+   "kind": "plain",
+   "L": 607,
+   "sessionId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "delete": "ok"
+   },
+   "docId": "doc_xdplain607",
+   "oldValidate": "ok",
+   "file": "docdelplain607.ndjson",
+   "bytes": 2762,
+   "sha256": "0b2d53ae4691143627dd8a8b92bd2dfa5404d3fbd81d7cbf960622f025249061",
+   "sessionIdBytes": 607
+  },
+  {
+   "name": "draftplain1000",
+   "kind": "plain",
+   "L": 1000,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "draftNew": "ok"
+   },
+   "docId": "doc_ddplain1000",
+   "sid2": "sNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsN",
+   "oldValidate": "ok",
+   "file": "draftplain1000.ndjson",
+   "bytes": 4579,
+   "sha256": "22d3307b61a4e70cfcd27d5819157ac7fd646182de58dcdcf1ff240272a68421",
+   "sessionIdBytes": 1000
+  },
+  {
+   "name": "endedplain1000",
+   "kind": "plain",
+   "L": 1000,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "endedplain1000.ndjson",
+   "bytes": 2157,
+   "sha256": "8fc83addf8949e81ab79b04e622237463c8b6b09c65ffa0a7d2ff58a372803bb",
+   "sessionIdBytes": 1000
+  },
+  {
+   "name": "preendplain1000_before",
+   "kind": "plain",
+   "L": 1000,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain1000_before.ndjson",
+   "bytes": 2250,
+   "sha256": "02bfc1d1bd7cd884cc3689a5aef296eff66e668dbf9e3be541b22de8d293d579",
+   "sessionIdBytes": 1000
+  },
+  {
+   "name": "preendplain1000_after",
+   "kind": "plain",
+   "L": 1000,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain1000_after.ndjson",
+   "bytes": 2157,
+   "sha256": "8fc83addf8949e81ab79b04e622237463c8b6b09c65ffa0a7d2ff58a372803bb",
+   "sessionIdBytes": 1000
+  },
+  {
+   "name": "docdelplain1000",
+   "kind": "plain",
+   "L": 1000,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "delete": "ok"
+   },
+   "docId": "doc_xdplain1000",
+   "oldValidate": "ok",
+   "file": "docdelplain1000.ndjson",
+   "bytes": 3162,
+   "sha256": "ec1d0118a8fc9e506c0f57a18ffc2aad4a17ff9c9f0cc626a94eb7c61aa93855",
+   "sessionIdBytes": 1000
+  },
+  {
+   "name": "draftplain2000",
+   "kind": "plain",
+   "L": 2000,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "draftNew": "ok"
+   },
+   "docId": "doc_ddplain2000",
+   "sid2": "sNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsNsN",
+   "oldValidate": "ok",
+   "file": "draftplain2000.ndjson",
+   "bytes": 6579,
+   "sha256": "516c85360bab4fbe3c894b4dff97ad94b052c07484bb30474ffd194f6762ea98",
+   "sessionIdBytes": 2000
+  },
+  {
+   "name": "endedplain2000",
+   "kind": "plain",
+   "L": 2000,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "endedplain2000.ndjson",
+   "bytes": 3157,
+   "sha256": "a802ebad19d840c9be891968f7e971ffa5dd4e4f313004e8f10560a355d5e26a",
+   "sessionIdBytes": 2000
+  },
+  {
+   "name": "preendplain2000_before",
+   "kind": "plain",
+   "L": 2000,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain2000_before.ndjson",
+   "bytes": 3250,
+   "sha256": "850a2a2d34535344fae23b6483db74b5d8cb1046a9e41d0261b3d4ead8fcc8ac",
+   "sessionIdBytes": 2000
+  },
+  {
+   "name": "preendplain2000_after",
+   "kind": "plain",
+   "L": 2000,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendplain2000_after.ndjson",
+   "bytes": 3157,
+   "sha256": "a802ebad19d840c9be891968f7e971ffa5dd4e4f313004e8f10560a355d5e26a",
+   "sessionIdBytes": 2000
+  },
+  {
+   "name": "docdelplain2000",
+   "kind": "plain",
+   "L": 2000,
+   "sessionId": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "delete": "ok"
+   },
+   "docId": "doc_xdplain2000",
+   "oldValidate": "ok",
+   "file": "docdelplain2000.ndjson",
+   "bytes": 4162,
+   "sha256": "0b9aa14e3ba28bc4592a6e19a2c7e8ed408203ba6641e8a355df489961088a1b",
+   "sessionIdBytes": 2000
+  },
+  {
+   "name": "draftuni600",
+   "kind": "uni",
+   "L": 600,
+   "sessionId": "セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッシ",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "draftNew": "ok"
+   },
+   "docId": "doc_dduni600",
+   "sid2": "セッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂Nセッション🙂N",
+   "oldValidate": "ok",
+   "file": "draftuni600.ndjson",
+   "bytes": 3736,
+   "sha256": "72bda15281d7ee106dd7ca59721a3bae3de1c04d7c58e9cbbadd2b33ccb88e38",
+   "sessionIdBytes": 598
+  },
+  {
+   "name": "endeduni600",
+   "kind": "uni",
+   "L": 600,
+   "sessionId": "セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッシ",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "endeduni600.ndjson",
+   "bytes": 1755,
+   "sha256": "0af3f427896958fc7110f1e629a54ab92a9fee928c507843d7022a2cf78d4a2b",
+   "sessionIdBytes": 598
+  },
+  {
+   "name": "preenduni600_before",
+   "kind": "uni",
+   "L": 600,
+   "sessionId": "セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッシ",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preenduni600_before.ndjson",
+   "bytes": 1844,
+   "sha256": "92a03b2e10c5fb46d8f879f55a326bc2838b9c95504c27ae2c5cecd7fc047c69",
+   "sessionIdBytes": 598
+  },
+  {
+   "name": "preenduni600_after",
+   "kind": "uni",
+   "L": 600,
+   "sessionId": "セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッシ",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preenduni600_after.ndjson",
+   "bytes": 1755,
+   "sha256": "0af3f427896958fc7110f1e629a54ab92a9fee928c507843d7022a2cf78d4a2b",
+   "sessionIdBytes": 598
+  },
+  {
+   "name": "docdeluni600",
+   "kind": "uni",
+   "L": 600,
+   "sessionId": "セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッション🙂セッシ",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "delete": "ok"
+   },
+   "docId": "doc_xduni600",
+   "oldValidate": "ok",
+   "file": "docdeluni600.ndjson",
+   "bytes": 2739,
+   "sha256": "a30c3e04f8dd0a6aeb0a95cc9c338f04e518396956f3d55149a14b496ecb807f",
+   "sessionIdBytes": 598
+  },
+  {
+   "name": "draftdelim600",
+   "kind": "delim",
+   "L": 600,
+   "sessionId": "a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "draftNew": "ok"
+   },
+   "docId": "doc_dddelim600",
+   "sid2": "a:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:b/c,d;e|f.Na:",
+   "oldValidate": "ok",
+   "file": "draftdelim600.ndjson",
+   "bytes": 3764,
+   "sha256": "6adea1cafa49bab267399ecc10de58ce040df011e64c3412b21a9ee10b831b73",
+   "sessionIdBytes": 600
+  },
+  {
+   "name": "endeddelim600",
+   "kind": "delim",
+   "L": 600,
+   "sessionId": "a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "endeddelim600.ndjson",
+   "bytes": 1757,
+   "sha256": "596d62cd76784898ecfe552dde9cdd74f64e609f1e5ba0587fdc972077f2ec07",
+   "sessionIdBytes": 600
+  },
+  {
+   "name": "preenddelim600_before",
+   "kind": "delim",
+   "L": 600,
+   "sessionId": "a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preenddelim600_before.ndjson",
+   "bytes": 1848,
+   "sha256": "bbc5a3863179d1505f1e5878ade5226eb337ee18d6675b471094498b417719b4",
+   "sessionIdBytes": 600
+  },
+  {
+   "name": "preenddelim600_after",
+   "kind": "delim",
+   "L": 600,
+   "sessionId": "a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preenddelim600_after.ndjson",
+   "bytes": 1757,
+   "sha256": "596d62cd76784898ecfe552dde9cdd74f64e609f1e5ba0587fdc972077f2ec07",
+   "sessionIdBytes": 600
+  },
+  {
+   "name": "docdeldelim600",
+   "kind": "delim",
+   "L": 600,
+   "sessionId": "a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.a:b/c,d;e|f.",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "delete": "ok"
+   },
+   "docId": "doc_xddelim600",
+   "oldValidate": "ok",
+   "file": "docdeldelim600.ndjson",
+   "bytes": 2755,
+   "sha256": "0ddeaea3ed6d4ca5edf569747f0ee1ef76073af0dfce846f0a2d9d4bcef2fc50",
+   "sessionIdBytes": 600
+  },
+  {
+   "name": "drafttaglike600",
+   "kind": "taglike",
+   "L": 600,
+   "sessionId": "s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uui",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "draftNew": "ok"
+   },
+   "docId": "doc_ddtaglike600",
+   "sid2": "s1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.Ns1.not-a-uuid.N",
+   "oldValidate": "ok",
+   "file": "drafttaglike600.ndjson",
+   "bytes": 3790,
+   "sha256": "ccdb1785f65d175bde7c8b693e37e2f0b64d51dcb97521df15973cf71a1e55af",
+   "sessionIdBytes": 600
+  },
+  {
+   "name": "endedtaglike600",
+   "kind": "taglike",
+   "L": 600,
+   "sessionId": "s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uui",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "endedtaglike600.ndjson",
+   "bytes": 1757,
+   "sha256": "7015f564453e4ae040ecc470223e3310dee149591cf39acddd9764e4f4c22bf9",
+   "sessionIdBytes": 600
+  },
+  {
+   "name": "preendtaglike600_before",
+   "kind": "taglike",
+   "L": 600,
+   "sessionId": "s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uui",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendtaglike600_before.ndjson",
+   "bytes": 1850,
+   "sha256": "773df58a8a2740ef6b7529a0934c5b6baae03e027c7ccf8892cbae7fc985be0b",
+   "sessionIdBytes": 600
+  },
+  {
+   "name": "preendtaglike600_after",
+   "kind": "taglike",
+   "L": 600,
+   "sessionId": "s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uui",
+   "ops": {
+    "draft": "ok",
+    "end": "ok"
+   },
+   "oldValidate": "ok",
+   "file": "preendtaglike600_after.ndjson",
+   "bytes": 1757,
+   "sha256": "7015f564453e4ae040ecc470223e3310dee149591cf39acddd9764e4f4c22bf9",
+   "sessionIdBytes": 600
+  },
+  {
+   "name": "docdeltaglike600",
+   "kind": "taglike",
+   "L": 600,
+   "sessionId": "s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uuid.s1.not-a-uui",
+   "ops": {
+    "create": "ok",
+    "draftDoc": "ok",
+    "delete": "ok"
+   },
+   "docId": "doc_xdtaglike600",
+   "oldValidate": "ok",
+   "file": "docdeltaglike600.ndjson",
+   "bytes": 2769,
+   "sha256": "4fd8c706b7bf9de98bdae9151a37835d99d6bb4721f8f02db75dddc1c9a2aa2f",
+   "sessionIdBytes": 600
+  }
+ ]
+}

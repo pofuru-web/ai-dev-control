@@ -16,8 +16,8 @@
 | 承認 `approvals.id` | 文字列・必須 | 512 | `ap_` + 識別部分 | 派生行の行長検査（`osz`） | `id_too_long`（512）・`key_invalid` |
 | イベント `events.id` | 文字列・必須 | 512 | `ev_` + 識別部分、`evdel/<docId>`、`evrestore/<epoch>/<seq>[/<n>]` | `osz` | `id_too_long`・`key_invalid` |
 | リンク `links.id` | 文字列・必須 | 512 | `<docId>:<revNo>:<連番>` | `osz` | 同上 |
-| 下書き `drafts.id`（セッション ID） | 文字列・必須 | 新規 256（`saveDraft`）。復元で取り込む旧世代は 512 まで | `s<世代>.<dbId>.<識別部分>`（`newSessionId`） | 型・形式・DB・世代の検査 | `id_too_long`（512）・`ref_type_invalid`（docId） |
-| 終了記録 `endedDrafts.id` | 文字列・必須 | 512 | セッション ID | 型検査 | `key_invalid` |
+| 下書き `drafts.id`（セッション ID） | 文字列・必須 | 新規 256（`saveDraft`）。復元で取り込む世代つき形式は 512 まで。**形式外の旧セッション ID は上限なし（行 8MiB・総容量の範囲。限定互換・書き込み資格なし）** | `s<世代>.<dbId>.<識別部分>`（`newSessionId`） | 型・形式・DB・世代の検査 | `id_too_long`（512）・`ref_type_invalid`（docId） |
+| 終了記録 `endedDrafts.id` | 文字列・必須 | 512（形式外の旧セッション ID は上限なし。限定互換） | セッション ID | 型検査 | `key_invalid` |
 | 操作 ID `opResults.opId` | 文字列・必須 | 新規 256。履歴は 512 | `g<世代>.<dbId>.<識別部分>`（`newOpId`） | 形式・DB・世代の検査 | `opresult_shape`・`id_too_long` |
 | `templates.id`・`counters.key` | 文字列・必須 | 上限なし（旧版互換。`counters.key` は `docSeq:<projectId>`） | 内部 | — | `key_invalid`（型）。長さは行 8MiB まで（I-L08: 設計課題として残す） |
 | DB 識別子 `dbId` | 小文字 UUID | 36 | `crypto.randomUUID()`（作成時に 1 回） | — | 操作 ID・セッション ID の正規形は小文字のみ（I-05） |
@@ -56,7 +56,7 @@ IA01（全入口の型・空値検査）・IA02（復元側）・IE01（DB 識�
 | 完全削除イベント | `deleteDocFull` | docId | `evdel/` 6 | ≤ 260 | 266（現行の文書 ID では実測 226） | docId ごとに 1 件 | 余裕 246 | IJ03 |
 | 復元イベント | `applyRestore` | epoch・changeSeq | `evrestore/` 10 + `/` 2 | 数値 ≤ 16 桁 ×2 ＋ `/<n>`（n ≤ 64: 3 文字） | 約 48 | 末尾の番号（最大 64 回。尽きたら `event_id_unavailable` で全体拒否） | 余裕 460 以上 | IB02・IJ03 |
 | リンク ID | `createDoc`・`reviseDoc` | docId・revNo・連番 | `:` ×2 | revNo ≤ 16・連番 ≤ 16 | 294 | `(docId, revNo, 連番)` で一意 | 余裕 218 | IJ03 |
-| 下書き ID（セッション） | `saveDraft` | 新規セッション ID | — | 新規 ≤ 256（取り込み履歴は 512 まで） | 256 / 512 | 同じ ID は同じ下書き（上書き） | 受理上限が 512 | IA01・IJ03 |
+| 下書き ID（セッション） | `saveDraft` | 新規セッション ID | — | 新規 ≤ 256（取り込み履歴は、世代つき形式は 512 まで・形式外の旧 ID は限定互換） | 256 / 512 | 同じ ID は同じ下書き（上書き） | 受理上限が 512 | IA01・IJ03 |
 | 終了記録 ID | `endDraft` | セッション ID | — | 同上 | 256 / 512 | 同じ ID の再終了は冪等 | 同上 | IC01・IJ03 |
 | 操作結果 ID | 各書き込み | 操作 ID | — | 新規 ≤ 256（履歴は 512 まで） | 256 / 512 | 同一操作 ID の再送は照合 | 同上 | IA02・IJ03 |
 | 墓標（tombstone） | `deleteDocFull` | 文書行の内部 | — | 文書 ID を再利用（別の ID を作らない） | docId と同じ | — | 対象外 | HI01 |
@@ -91,3 +91,6 @@ IA01（全入口の型・空値検査）・IA02（復元側）・IE01（DB 識�
   | 下書き・終了記録のセッション ID | 256・世代つき | **未承認（512 で拒否のまま）。家主判断待ち** |
 - 実装は `lib/store.mjs` の `legacyOpIndex`・`derivedIdLimit`。接頭辞・長さだけでは判定しない。世代つき操作 ID には例外を与えない。詳細・実測は `storage-legacy-id-generation-survey.md`。
 - 新規 ID の 256・通常の新規内部 ID の 512・16MiB／15.75MiB／256KiB／8MiB／128MiB／方式 C は不変。
+
+## 旧セッション ID の限定互換（Phase 2B-0K 最終残件・家主承認 案 A）
+`drafts.id`・`endedDrafts.id` のうち、世代つきセッション ID の形式（`s<世代>.<UUID>.<接尾辞>`）に一致しない文字列は、旧試作（2B-0b〜0E）が出力した旧セッション ID として、512 バイトを超えても型・参照整合・行 8MiB・総容量・処理予算の範囲で保全する。書き込み資格は与えない（保存拒否・終了済みの復活なし）。既存の下書きの終了のみ可（ID 不変・原子的・容量検査）。形式に一致する 513 バイト以上は拒否。他の ID 種別へは広げない。詳細は `storage-legacy-id-generation-survey.md` §5。試験 KD01〜KD04。

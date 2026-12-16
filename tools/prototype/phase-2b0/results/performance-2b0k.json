@@ -1,0 +1,75 @@
+{
+ "phase": "2B-0K",
+ "note": "参考値（新しい閾値なし）。14MiB 級: 出力・検証・現地復元・隔離復元。ピークメモリ（RSS）は未測定（JS ヒープの前後のみ）。2B-0J との差は測定誤差の範囲で、大きな劣化の原因となる変更はない（検証の条件追加のみ）",
+ "source": "chromium-2b0k.json HM01",
+ "stages": [
+  {
+   "label": "1MiB",
+   "fileBytes": 1049499,
+   "writeMs": 16.7,
+   "exportMs": 21,
+   "validateMs": 19.1,
+   "inPlaceRestoreMs": 47.7,
+   "freshRestoreMs": 46.2,
+   "heapBeforeBytes": 2014051,
+   "heapAfterBytes": 27675703
+  },
+  {
+   "label": "4MiB",
+   "fileBytes": 4194855,
+   "writeMs": 89.8,
+   "exportMs": 67.6,
+   "validateMs": 67.8,
+   "inPlaceRestoreMs": 165.5,
+   "freshRestoreMs": 180.7,
+   "heapBeforeBytes": 43479549,
+   "heapAfterBytes": 74440617
+  },
+  {
+   "label": "14MiB",
+   "fileBytes": 14679382,
+   "writeMs": 750.8,
+   "exportMs": 227.4,
+   "validateMs": 345.6,
+   "inPlaceRestoreMs": 486.7,
+   "freshRestoreMs": 601.8,
+   "heapBeforeBytes": 23157122,
+   "heapAfterBytes": 210971407
+  }
+ ],
+ "previous2b0j": [
+  {
+   "label": "1MiB",
+   "fileBytes": 1049499,
+   "writeMs": 20.6,
+   "exportMs": 22.3,
+   "validateMs": 24.3,
+   "inPlaceRestoreMs": 48,
+   "freshRestoreMs": 52.5,
+   "heapBeforeBytes": 6339780,
+   "heapAfterBytes": 27643579
+  },
+  {
+   "label": "4MiB",
+   "fileBytes": 4194855,
+   "writeMs": 107.3,
+   "exportMs": 158.1,
+   "validateMs": 112.5,
+   "inPlaceRestoreMs": 187.6,
+   "freshRestoreMs": 189.4,
+   "heapBeforeBytes": 43390205,
+   "heapAfterBytes": 74492249
+  },
+  {
+   "label": "14MiB",
+   "fileBytes": 14679382,
+   "writeMs": 1033.1,
+   "exportMs": 196.1,
+   "validateMs": 319.5,
+   "inPlaceRestoreMs": 526.9,
+   "freshRestoreMs": 681.4,
+   "heapBeforeBytes": 8265563,
+   "heapAfterBytes": 149836940
+  }
+ ]
+}

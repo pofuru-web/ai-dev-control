@@ -1,0 +1,130 @@
+{
+ "phase": "2B-0K",
+ "head": "173cd4e07234103875ad14d7c44f76b97bf78512",
+ "prototypeSourceSha256": "0a68a05f13bfac15e625c19c647cfc2e9675e238c24b758a7e04d4d2124c69ce",
+ "node": "v22.23.5",
+ "base": "a8a364b5de0877eaa6595bce5e1b25de618a4a67",
+ "note": "測定後にソース（tools 配下の results 以外）・src・package.json・lockfile の変更なし（git diff 173cd4e / a8a364b で確認）",
+ "runs": [
+  {
+   "name": "全件ランナー",
+   "cmd": "PW_CHROMIUM_PATH=/opt/pw-browsers/chromium ADC_PORT_BASE=4801 node tools/prototype/phase-2b0/run.mjs --out=chromium-2b0k.json",
+   "exit": 0,
+   "result": {
+    "pass": 149,
+    "fail": 0,
+    "unverified": 0,
+    "not_run": 0,
+    "not_applicable": 6,
+    "total": 155
+   },
+   "file": "chromium-2b0k.json"
+  },
+  {
+   "name": "PBT 追加シード 3001-3040",
+   "cmd": "ADC_PBT_SEEDS=3001..3040 node run.mjs PB1..PB6",
+   "exit": 0,
+   "result": {
+    "pass": 6,
+    "fail": 0
+   },
+   "file": "pbt-extra-3001-3040-2b0k.json"
+  },
+  {
+   "name": "PBT 追加シード 5001-5050",
+   "cmd": "ADC_PBT_SEEDS=5001..5050 node run.mjs PB1..PB6",
+   "exit": 0,
+   "result": {
+    "pass": 6,
+    "fail": 0
+   },
+   "file": "pbt-extra-5001-5050-2b0k.json"
+  },
+  {
+   "name": "PBT 追加シード 6001-6040",
+   "cmd": "ADC_PBT_SEEDS=6001..6040 node run.mjs PB1..PB6",
+   "exit": 0,
+   "result": {
+    "pass": 6,
+    "fail": 0
+   },
+   "file": "pbt-extra-6001-6040-2b0k.json"
+  },
+  {
+   "name": "PBT 回帰シード 1008,1011,1012",
+   "cmd": "ADC_PBT_SEEDS=1008,1011,1012 node run.mjs PB1..PB6",
+   "exit": 0,
+   "result": {
+    "pass": 6,
+    "fail": 0
+   },
+   "file": "pbt-regression-2b0k.json"
+  },
+  {
+   "name": "Vitest",
+   "cmd": "npx vitest run",
+   "exit": 0,
+   "result": {
+    "files": 12,
+    "tests": 240,
+    "pass": 240
+   }
+  },
+  {
+   "name": "Playwright",
+   "cmd": "PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --trace off",
+   "exit": 0,
+   "result": {
+    "pass": 51
+   }
+  },
+  {
+   "name": "純ロジック",
+   "cmd": "node --test tools/prototype/phase-2b0/tests/pure.test.mjs",
+   "exit": 0,
+   "result": {
+    "tests": 12,
+    "pass": 12
+   }
+  },
+  {
+   "name": "build",
+   "cmd": "npm run build",
+   "exit": 0
+  },
+  {
+   "name": "tsc",
+   "cmd": "npx tsc -b --noEmit",
+   "exit": 0
+  },
+  {
+   "name": "eslint",
+   "cmd": "npx eslint .",
+   "exit": 0
+  },
+  {
+   "name": "git diff --check",
+   "cmd": "git diff --check",
+   "exit": 0
+  }
+ ],
+ "productRegression": {
+  "vitest": 240,
+  "playwright": 51,
+  "pure": 12,
+  "total": 303
+ },
+ "preFix": {
+  "file": "pre-fix/2b0k-before-fix.json",
+  "base": "a8a364b",
+  "newTests": {
+   "KA01": "fail",
+   "KA02": "fail",
+   "KA03": "fail",
+   "KA04": "fail",
+   "KB01": "fail",
+   "KB02": "fail"
+  }
+ },
+ "environmentNote": "クラウド Linux コンテナ。Node v22.23.5、Chromium /opt/pw-browsers/chromium。実行がコンテナ喪失で失われた場合は再実行し、失われた実行を合格に数えない。"
+}

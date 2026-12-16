@@ -1,0 +1,164 @@
+{
+ "phase": "2B-0K",
+ "branch": "feature/phase2b-0k-legacy-recovery-closure",
+ "base": "a8a364b5de0877eaa6595bce5e1b25de618a4a67",
+ "main": "d91e09776533605980c3feaa3da0bc85849ad3f7",
+ "legacyPrototype": "30fdf45ff2d92e3c298c0367bdb2ae6863a95c48",
+ "measuredHead": "173cd4e07234103875ad14d7c44f76b97bf78512",
+ "prototypeSourceSha256": "0a68a05f13bfac15e625c19c647cfc2e9675e238c24b758a7e04d4d2124c69ce",
+ "instructionSha256": "6d0dcf8e382544d8e72a47dd8bd80086b59f36bdc813c6bdc5894d2002efe29d",
+ "approvalSha256": "1bc584f96fb9bd0e4da509f1d6b2947e4b1486467e9e254987e4ca454bc3476f",
+ "codexOriginalZip": {
+  "path": "docs/v0.2/handoff/phase-2b0jr-independent-review.zip",
+  "sha256": "b952aae7494c9b6d0b1bb74e90daad68edd892abf6c8340d245c4b6205305285"
+ },
+ "fixtures": [
+  {
+   "name": "ep1",
+   "file": "ep1.ndjson",
+   "bytes": 4387,
+   "sha256": "30284f74d97a2c68fe9414bf5fbd7a237ac7dd2a94eebc69faba0deea744e903",
+   "docIdBytes": 16
+  },
+  {
+   "name": "ep2",
+   "file": "ep2.ndjson",
+   "bytes": 4498,
+   "sha256": "a7cac3f69c5eac065557a26e50a645aeff9c08795234a23f85c835f1486e41ce",
+   "docIdBytes": 16
+  },
+  {
+   "name": "ep4",
+   "file": "ep4.ndjson",
+   "bytes": 4503,
+   "sha256": "dfcba9b3cd2848b9bbc60a6d369a825d6aa0dafd2b2ee7cecb6266dae03bafb7",
+   "docIdBytes": 16
+  },
+  {
+   "name": "ep7",
+   "file": "ep7.ndjson",
+   "bytes": 4515,
+   "sha256": "bc8a12d550fcd5eefcf19f92bfb0e64d54d486f9681bea003c5bcda1f7689f73",
+   "docIdBytes": 16
+  },
+  {
+   "name": "id20",
+   "file": "id20.ndjson",
+   "bytes": 2323,
+   "sha256": "bb3389b0db89dfd5c7956d777c5aaf10519bd6aa6be45f474f178b7e9706e9af",
+   "docIdBytes": 20
+  },
+  {
+   "name": "id256",
+   "file": "id256.ndjson",
+   "bytes": 8242,
+   "sha256": "67794ea02544f9bd60bbde57ece19ccb5210a0547bcb6015050718b30af5ba32",
+   "docIdBytes": 256
+  },
+  {
+   "name": "id257",
+   "file": "id257.ndjson",
+   "bytes": 8258,
+   "sha256": "a36c8f7a1ee51bdbd8b1c4e2ac98251f7ec7cc6199c639b04b8ca2166a5cd4b4",
+   "docIdBytes": 257
+  },
+  {
+   "name": "id260",
+   "file": "id260.ndjson",
+   "bytes": 8306,
+   "sha256": "47adb5b04d3a75051165223b42bad6265cf96bc6e1044887ab09b92467104012",
+   "docIdBytes": 260
+  },
+  {
+   "name": "id261",
+   "file": "id261.ndjson",
+   "bytes": 8322,
+   "sha256": "9e55b8ac1a1357b354bc492684d00dc1c166904febfee2fcacdaeb34aebbb0e4",
+   "docIdBytes": 261
+  },
+  {
+   "name": "id477",
+   "file": "id477.ndjson",
+   "bytes": 11778,
+   "sha256": "b6198db3b3700fa391f3e8d4c20f38cf79a4887b79b965ea12599e9f1a8c9d28",
+   "docIdBytes": 477
+  },
+  {
+   "name": "id478",
+   "file": "id478.ndjson",
+   "bytes": 11794,
+   "sha256": "faf6658b1e556e52579adec085ed58ecdd5343e5646e76aeaa134d1b78b6e8ef",
+   "docIdBytes": 478
+  },
+  {
+   "name": "id479",
+   "file": "id479.ndjson",
+   "bytes": 11810,
+   "sha256": "e65178b528e705eaff955fd99b07dab349a25a9398bafdb66c96d8e2f34df460",
+   "docIdBytes": 479
+  },
+  {
+   "name": "id506",
+   "file": "id506.ndjson",
+   "bytes": 12242,
+   "sha256": "26fdd58505f02e3a5907c0dc61ff7bc8edb7035e332180ef54ced8f5842fa3c5",
+   "docIdBytes": 506
+  },
+  {
+   "name": "id507",
+   "file": "id507.ndjson",
+   "bytes": 12258,
+   "sha256": "bdd9d986426cc2288a896d3733096a6e5de7ca752fd1101cc6927bde75d9b08a",
+   "docIdBytes": 507
+  },
+  {
+   "name": "id512",
+   "file": "id512.ndjson",
+   "bytes": 12338,
+   "sha256": "13e50ed6b087d42b99429802ea4202e01a7af79d3fdc1d8017ffd54f19abdc7c",
+   "docIdBytes": 512
+  },
+  {
+   "name": "id513",
+   "file": "id513.ndjson",
+   "bytes": 12354,
+   "sha256": "b42268113531c586daff8a88cd4b9248343d48c4f7fb8da4b44931fc0d404a54",
+   "docIdBytes": 513
+  },
+  {
+   "name": "plain479",
+   "file": "plain479.ndjson",
+   "bytes": 6913,
+   "sha256": "9f41b2f22143d163845591fa42c29c4cb3190941391f5812426cfc00c03f0662",
+   "docIdBytes": 479
+  },
+  {
+   "name": "plain507",
+   "file": "plain507.ndjson",
+   "bytes": 7193,
+   "sha256": "bf799e57ed02088f33d6fc2720b6cd6cf7fc347f9d5c6f5c77ebf76bdbe9412a",
+   "docIdBytes": 507
+  },
+  {
+   "name": "plain513",
+   "file": "plain513.ndjson",
+   "bytes": 7253,
+   "sha256": "5de2a93132cbbde517c8e6c70c9b59d702a789d6fb3d57b87616ee53af795930",
+   "docIdBytes": 513
+  },
+  {
+   "name": "plain607",
+   "file": "plain607.ndjson",
+   "bytes": 8193,
+   "sha256": "44f16d73002ed0f5bbf2a7c01a39d5c7fdbd5f0efe6f3ec5ad941452b5f4d5f1",
+   "docIdBytes": 607
+  },
+  {
+   "name": "plain2000",
+   "file": "plain2000.ndjson",
+   "bytes": 22123,
+   "sha256": "63f97e073895bdf674516eb286700782b728046acbfde0968a9ef4dd0f108a76",
+   "docIdBytes": 2000
+  }
+ ]
+}

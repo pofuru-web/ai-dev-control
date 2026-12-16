@@ -1,0 +1,60 @@
+# Phase 2B-0K 結果（旧履歴復旧・既存 ID 互換性の限定収束修正）
+
+> 実装担当による技術的確認。独立確認ではない（独立確認は Codex 2B-0KR。依頼書のみ作成）。正式採用・技術試作終了・Phase 2B-1 は決めていない。
+
+## 1. 結論
+- JR-01（High）・JR-02（Medium）は、実装側の技術的確認として**修正済み**。独立確認が済むまで「解消」とは書かない（解消候補）。
+- 変更したソースは `tools/prototype/phase-2b0/lib/store.mjs` の 1 ファイルのみ（`backup.mjs`・保存形式・既存行・製品コード `src/` は無変更）。
+- 全件ランナー: 登録 155（既存 149＋追加 6）／pass 149／fail 0／unverified 0／not_run 0／not_applicable 6。
+<!--counts:pass=149 fail=0 unverified=0 not_run=0 not_applicable=6 total=155-->
+- PBT 追加シード（3001〜3040・5001〜5050・6001〜6040）各 6/6、回帰シード（1008・1011・1012）6/6。製品回帰: Vitest 240＋Playwright 51＋純ロジック 12＝303 pass。eslint 0／tsc 0／build 0／`git diff --check` 0。すべて最終ソース（ソースハッシュ `0a68a05f…69ce`、測定時 HEAD `173cd4e`）で実行。以降は文書・証跡のみの変更。
+
+## 2. K-01〜K-07
+| 項目 | 状態 |
+|---|---|
+| K-01 Codex 原票・指示書・承認の保全 | 完了（原票 ZIP は無加工、SHA-256 一致、秘密情報なし） |
+| K-02 JR-01 | 完了（修正前の再現 → 修正 → 修正後 pass） |
+| K-03 JR-02 | 完了（承認範囲内。範囲外は保留として明記） |
+| K-04 docSeq 正式反映 | 完了（`storage-counter-key-contract-proposal.md`） |
+| K-05 回帰・最終品質 | 完了 |
+| K-06 評価差分 | 完了（`phase-2b0k-evaluation-delta.md`） |
+| K-07 成果物・ZIP・依頼書 | 完了（`handoff/phase-2b0k-handoff.zip`、`codex-review-request-2b-0kr.md`） |
+
+## 3. 修正前後の比較
+| 試験 | 修正前（a8a364b） | 修正後 |
+|---|---|---|
+| KA01 旧世代 1・2・4・7 の独立復旧（実在の旧 API 出力） | fail（`final_state_invalid`） | pass |
+| KA02 履歴の保存資格の全組合せ（56＋不正 10） | fail | pass |
+| KA03 実行資格を復活させない | fail | pass |
+| KA04 8MiB 境界・総容量 | fail | pass |
+| KB01 既存文書 ID 20〜513 バイト（旧 API 出力）の往復 | fail（479 以上 `integrity`） | pass |
+| KB02 派生 ID 例外の限定・新規 256・容量 | fail | pass |
+証跡: `tools/prototype/phase-2b0/results/pre-fix/2b0k-before-fix.json`。Codex の原反証（untagged op → 空への現地復元 → 出力 → 新規隔離復元）と同じ連鎖を KA01 が旧試作 30fdf45 の正規 API 出力で再現している（Codex 原本の実行ではない）。
+
+## 4. 期待値を変更した試験（理由と承認根拠は `reviews/phase-2b-0k-review-response.md` §3）
+JE01・JD01（`tests-2b0k.mjs`）、IB01（`tests-2b0j.mjs`）、HI01（`tests-2b0i.mjs`）。他の既存試験は無変更で通過。試験の削除・無効化なし。
+
+## 5. 同種の穴の調査（§15）と残存事項
+- 操作結果・イベント・承認・下書き・終了記録・版の複合キー・リンク・`evdel/` の ID を調査。文書 ID 479〜513 バイトの旧 API の通常利用では、派生 ID は 512 以内（リンク・`evdel/` は承認済みの限定契約）。
+- **残存（承認範囲外・家主判断まで保留・現状維持の拒否）**: (1) 作成操作 ID が 512 を超える旧文書（文書 ID がおよそ 514 バイト以上。607・2000 を実測）、(2) 長い承認操作 ID に由来する承認 ID の超過。いずれも未承認の ID 例外が必要。
+- 履歴の規則 (e)「ヘッダーに `dbId` が無い旧形式ファイルのタグつき ID」を履歴として扱う点は、保存資格と実行資格の分離の延長（実行は常に拒否）。独立確認の対象。
+
+## 6. 性能（参考値・新しい閾値なし）
+14MiB 級（2B-0J → 2B-0K）: 出力 196→227ms／検証 320→346ms／現地復元 527→487ms／隔離復元 681→602ms。差は測定誤差の範囲。ピークメモリ（RSS）は未測定（JS ヒープの前後のみ）。`results/performance-2b0k.json`。
+
+## 7. 完了チェック（§29 の 10 項目）
+| # | 判定 | 根拠 |
+|---|---|---|
+| 1 | met | 原票 ZIP・指示書・承認の保全 |
+| 2 | met | 修正前の再現（pre-fix JSON） |
+| 3 | conditional_met | KA01 技術確認。独立確認待ち |
+| 4 | conditional_met | KA03。独立確認待ち |
+| 5 | met | KB01（実在の旧 API 出力）の修正前失敗 |
+| 6 | conditional_met | KB01・KB02。独立確認待ち。承認範囲外は保留 |
+| 7 | met | docSeq 正式承認の反映・JC01・JC02 |
+| 8 | met | 容量・世代・原子性の既存試験は無変更で通過 |
+| 9 | conditional_met | 項目 29・J-G07 は conditional_met。最終品質は実施済み |
+| 10 | conditional_met | 成果物・Git・引き継ぎは整合。独立確認待ち |
+
+## 8. 成果物
+`phase-2b0k-instructions.md`・`approvals/phase-2b-0k-approval-record.md`・本書・`phase-2b0k-progress.md`・`phase-2b0k-evaluation-delta.md`・`reviews/phase-2b-0k-review-response.md`・`codex-review-request-2b-0kr.md`・契約文書 5 点の更新・`handoff/phase-2b0k-handoff.zip`・`handoff/MANIFEST-2b0k.json`・`tools/prototype/phase-2b0/results/*2b0k*.json`・`fixtures/legacy-30fdf45/`。

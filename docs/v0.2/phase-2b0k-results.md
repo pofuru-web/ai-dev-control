@@ -99,3 +99,6 @@ KB01（`tests-2b0l.mjs`）の 607・2000 バイトの文書 ID: 拒否 → 受�
 
 ## 17. 期待値の変更
 KB02 の `draft_id`（`tests-2b0l.mjs`）: 形式外の `legacy-`+600 の拒否 → 受理（案 A）。同じ試験の拒否の意図は、世代つき形式に一致する 513 バイト以上の拒否へ置換して維持。他は変更なし。
+
+## 18. 最終品質（最終ソース。実装コミット `28a8d8e`、ソースハッシュ `415b85e0…cafef`）
+全件ランナー 157 pass／6 NA／0 fail／0 unverified／0 not_run（登録 163。`results/chromium-2b0k-sid.json`）。PBT 追加シード 3001–3040・5001–5050・6001–6040 と回帰シード 1008・1011・1012 は各 6/6 pass。Vitest 240、Playwright 51、純ロジック 12、build、tsc、eslint、`git diff --check` すべて成功。詳細 `results/quality-2b0k-sid.json`・`provenance-2b0k-sid.json`・`performance-2b0k-sid.json`。測定後にソース・試験の変更なし。

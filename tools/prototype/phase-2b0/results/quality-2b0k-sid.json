@@ -1,0 +1,90 @@
+{
+ "phase": "2B-0K 最終残件（旧セッション ID の限定互換）",
+ "implementationCommit": "28a8d8ef7e16bb5121f263fc8af4a148c6ea4727",
+ "runnerReportedHead": "f9b8c1bdb61398190ca1ff00560a925e53f27519",
+ "prototypeSourceSha256": "415b85e029d980ca118c4868659cf1dbaf3ae598908605f8d8dd8a95bb0cafef",
+ "designatedBase": "378f1b920e4936975a8602de8a24f015a1747f44",
+ "node": "v22.23.5",
+ "note": "実行中に文書のみのコミットが入ったためランナーの記録 HEAD は f9b8c1b。ソース・試験（tools の results 以外）は 28a8d8e から不変（git diff 28a8d8e で確認）。既存の証跡は上書きしていない。",
+ "runs": [
+  {
+   "name": "全件ランナー",
+   "file": "chromium-2b0k-sid.json",
+   "result": {
+    "pass": 157,
+    "fail": 0,
+    "unverified": 0,
+    "not_run": 0,
+    "not_applicable": 6
+   },
+   "exit": 0
+  },
+  {
+   "name": "PBT 追加 3001-3040",
+   "file": "pbt-extra-3001-3040-2b0k-sid.json",
+   "result": {
+    "pass": 6,
+    "fail": 0,
+    "unverified": 0,
+    "not_run": 157,
+    "not_applicable": 0
+   },
+   "exit": 0
+  },
+  {
+   "name": "PBT 追加 5001-5050",
+   "file": "pbt-extra-5001-5050-2b0k-sid.json",
+   "result": {
+    "pass": 6,
+    "fail": 0,
+    "unverified": 0,
+    "not_run": 157,
+    "not_applicable": 0
+   },
+   "exit": 0
+  },
+  {
+   "name": "PBT 追加 6001-6040",
+   "file": "pbt-extra-6001-6040-2b0k-sid.json",
+   "result": {
+    "pass": 6,
+    "fail": 0,
+    "unverified": 0,
+    "not_run": 157,
+    "not_applicable": 0
+   },
+   "exit": 0
+  },
+  {
+   "name": "PBT 回帰 1008,1011,1012",
+   "file": "pbt-regression-2b0k-sid.json",
+   "result": {
+    "pass": 6,
+    "fail": 0,
+    "unverified": 0,
+    "not_run": 157,
+    "not_applicable": 0
+   },
+   "exit": 0
+  },
+  {
+   "name": "Vitest",
+   "result": "240 passed (12 files)",
+   "exit": 0
+  },
+  {
+   "name": "Playwright",
+   "result": "51 passed",
+   "exit": 0
+  },
+  {
+   "name": "純ロジック",
+   "result": "12 pass",
+   "exit": 0
+  },
+  {
+   "name": "build / tsc / eslint / git diff --check",
+   "exit": 0
+  }
+ ]
+}

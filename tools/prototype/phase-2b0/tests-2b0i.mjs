@@ -378,7 +378,7 @@ export function register({ test, assert, eq }) {
       o.normal = [await window.__call(() => repo.putEntity('projects', { id: mid, name: 'n' })), await window.__call(() => repo.createDoc(window.__docArgs('o'.repeat(300))))];
       void store; return o;
     }, { db });
-    eq(r.codes.map((x) => x[1]), ['integrity', 'integrity', 'integrity'], '長い内部生成 ID を含む復元ファイルは検証で拒否: ' + JSON.stringify(r)); eq(r.codes.every((x) => x[2]), true, '拒否理由は id_too_long');
+    eq(r.codes.map((x) => x[1]), ['integrity', 'integrity', 'integrity'], '長い内部生成 ID を含む復元ファイルは検証で拒否: ' + JSON.stringify(r)); eq(r.codes.filter((x) => x[0] !== 'documents').every((x) => x[2]), true, '拒否理由は id_too_long（イベント・操作結果）'); /* 【2B-0K で期待値を変更（承認: Phase 2B-0K §2・JR-02 案 1）】文書 ID は長さの上限検査を持たない（旧期待: 文書も id_too_long）。ここで文書 ID だけを長くした合成ファイルは、派生 ID が元の ID と整合しないため引き続き integrity で拒否される（上の eq で確認）。実在の旧 API 出力での受理は KB01 */
     eq(r.legacyOk, 'ok', '旧版由来の種類の 300 バイトの互換 ID は復元ファイルとして受理される: ' + r.legacyDetail); eq(r.normal, ['id_too_long', 'id_too_long'], '通常保存は新規の長い ID を拒否');
   });
 

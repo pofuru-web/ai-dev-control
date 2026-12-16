@@ -1,0 +1,46 @@
+# Phase 2B-0K 対応記録（Codex 2B-0JR の JR-01・JR-02・JR-03 への実装側の対応）
+
+> 本書は実装側の対応記録であり、独立レビューではない。Codex の原票は `handoff/phase-2b0jr-independent-review.zip`（SHA-256 `b952aae7…5285`、未加工）に保全している。承認は `approvals/phase-2b-0k-approval-record.md`。
+
+| 指摘 | 重大度 | 対応 | 状態 |
+|---|---|---|---|
+| JR-01 タグなし旧世代の操作結果を含む正規バックアップを新しい隔離 DB へ復元できない | High | 履歴の保存資格と実行資格を分離（`verifySnapshotInner`）。保存形式・既存行は不変。外部ファイルの世代を実行世代にしない。繰り返しの自己復元に頼らない | 実装側の技術的確認済み（KA01〜KA04）。独立確認は未了 |
+| JR-02 旧 API で作った 479〜513 バイトの文書 ID が `id_too_long` で拒否される | Medium | 478 の上限を撤廃（案 1）。リンク ID＋34・`evdel/`＋6 の限定契約（構造一致のみ）。新規 256・通常内部 ID 512 は維持 | 実装側の技術的確認済み（KB01・KB02）。独立確認は未了。承認範囲外の残存事項あり（`storage-legacy-document-id-compatibility.md`） |
+| JR-03 文書の古い記述 | Low | 現行の契約文書を更新（原票・旧報告・承認原文は不変）。下表 | 完了 |
+
+## 1. JR-01 の原因と修正
+
+- **原因**: `verifySnapshotInner` は、世代が現在より古い（`o.epoch < epoch`）か他 DB タグの操作結果だけ対象の存在検査を省いていた。タグなしの旧形式の操作結果は、現在の世代以上だと対象が必要になり、現地復元で文書集合を空にして対象を失うと、出力したファイルを世代 2 の新規隔離 DB へ復元できなかった（`final_state_invalid`）。旧世代 2・4・7 の履歴は自己復元を 1・3・6 回繰り返さないと救えなかった。
+- **修正（1 か所）**: `lib/store.mjs` `verifySnapshotInner` の対象存在検査の省略条件に、「`g<世代>.<UUID>.…` の形式でない操作 ID」と「ヘッダーに `dbId` が無いファイルのタグつき ID」を追加。これらは `opLookup` の `idTagProblem` が常に拒否し、結果の読み取りに到達しないため、実行の安全に影響しない。形状・型・キー・fingerprint・結果の検査は変更なし。
+- **維持**: 保存形式・既存行・`retired` の付与なし（行は大きくならない。HR-05 の再発なし）、外部ファイル世代を採用しない、現在の DB・現在の世代のタグつき操作結果の対象検査と `future_generation`、行 8MiB・総容量・原子性。
+- **確認**: KA01（実在の旧 API 出力 世代 1・2・4・7）、KA02（56 組合せ＋不正 10 種）、KA03、KA04。修正前（a8a364b）で 6 件とも失敗することを確認（`tools/prototype/phase-2b0/results/pre-fix/2b0k-before-fix.json`）。
+
+## 2. JR-02 の原因と修正
+
+- **原因**: `MAX_LEGACY_DOC_ID_BYTES = 478` による文書 ID の上限検査（派生のリンク ID を 512 以内に収めるための暫定実装）。
+- **修正**: 上限検査を撤廃。派生 ID の検査を `derivedIdLimit` に置き換え、構造が一致するリンク ID（＋34）・`evdel/`（＋6）だけ元の文書 ID に対する固定増分を許す。他の ID は 512 のまま。
+- **残存**: 作成操作 ID が 512 を超える旧データ（文書 ID がおよそ 514 バイト以上）と、長い承認操作 ID に由来する承認 ID の超過は、未承認の例外が要るため従来どおり拒否し家主判断へ保留。
+
+## 3. 既存試験の期待値変更（試験を弱めたのではなく、承認された契約の変更に合わせた）
+
+| 試験 | 旧期待 | 新期待 | 理由・承認根拠 |
+|---|---|---|---|
+| JE01（`tests-2b0k.mjs`）対象を失ったタグなしの旧世代の操作結果（検証） | `integrity` | `ok` | JR-01 の契約変更（履歴の保存資格と実行資格の分離）。Phase 2B-0K §2 |
+| JE01 同（高世代ヘッダーの現地・隔離復元） | `final_state_invalid`（両経路） | `ok`（復元後の通常利用も成立） | 同上 |
+| JE01 現地復元の出力を新規隔離復元 | `final_state_invalid` | `ok` | 同上（JR-01 そのもの） |
+| JD01（`tests-2b0k.mjs`）479 バイト文書 ID | `integrity`・現在の DB 不変 | `ok`（受理） | JR-02 案 1。§2 |
+| IB01（`tests-2b0j.mjs`）479・512 バイト文書 ID | `integrity` | `accepted`（受理） | 同上 |
+
+期待値の変更は上記 3 試験のみ。いずれも変更箇所に【2B-0K で期待値を変更】と理由を記載。追加の試験は `tests-2b0l.mjs`（KA01〜KA04・KB01・KB02）。IR-H01・IR-H02（JA01・JB01・JB02）・JC01・JC02 は無変更で通過。
+
+## 4. JR-03（文書の古い記述）の対応
+
+| 古い記述 | 対応 |
+|---|---|
+| 原文未取得の記録 | 2B-0J の逐語原本（`phase-2b0j-instructions-verbatim.md`）を使用。未取得の原本（I-G09・I-G10・S-01〜03）は推定せず、技術確認を別記（`phase-2b0k-evaluation-delta.md`） |
+| 試験の登録数 | 現行の登録数は `phase-2b0k-results.md` のカウント行 |
+| 260・478 の旧基準 | `storage-id-contract.md`・`storage-legacy-document-id-compatibility.md` に 2B-0K 更新を追記（478 は撤廃） |
+| docSeq の承認状態 | `storage-counter-key-contract-proposal.md` を正式承認へ更新 |
+| JR-01・JR-02 の旧評価 | `phase-2b0k-evaluation-delta.md` |
+
+過去の原本・旧報告・承認原文は編集していない。

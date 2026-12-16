@@ -20,7 +20,6 @@ const HELP = `
     window.__draftRow = (id, extra = {}) => ({ id, docId: null, baseRevNo: null, title: 'imported', body: 'draft body kept', updatedSeq: 1, ...extra });`;
   const prep = async (env) => { const c = await env.ctx(); const p = await env.page(c); await p.evaluate(SETUP + HELP + ';0'); return { c, p }; };
   const LEG = (n) => fs.readFileSync(path.join(FX, n + '.ndjson'), 'utf8');
-  const ROWH = "'a'.repeat(64)";
 
   // ===================== K-02 / JR-01: タグなし旧世代の操作結果を含む正規バックアップの独立復旧 =====================
   test('KA01', [6, 7, 9], 'JR-01（Codex 反証の再現を含む）: 旧試作 30fdf45 の正規 API（世代 1・2・4・7 の作成・改訂・承認・承認取消）が出力した無加工のバックアップを、隔離復元→現地復元（文書集合を空に置換）→出力→再検証→元 DB に依存しない新規隔離復元→通常利用→再出力→再復元（3 回）しても成立する。旧操作の照会結果は不変で、再送・再実行は拒否される', async (env) => {

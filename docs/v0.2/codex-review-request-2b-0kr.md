@@ -49,3 +49,14 @@ Codex に判断を求めない事項: 正式採用、技術試作の終了、Pha
 - 変更ファイル（追加分）: `lib/store.mjs`（唯一のソース変更）、`tests-2b0m.mjs`（KC01〜KC04）、`tests-2b0l.mjs`（KB01 の期待値）、`fixtures/legacy-30fdf45-2b0m/`。登録 159（pass 153／NA 6）。
 - 未承認で残る事項（家主判断待ち。実装していない）: 下書き・終了記録のセッション ID（513 バイト以上）。Codex には評価のみ求める。
 - 証跡: `results/*2b0k-add*.json`、`results/pre-fix/2b0k-add-before-fix.json`、`results/survey-2b0m.json`。
+
+## 最終残件対応後の追記（旧セッション ID の限定互換。指示書 §9）
+追加で次を独立に確認してください（新しい採用 Gate はありません）:
+1. 旧セッション ID（drafts／endedDrafts）の限定互換と終了処理: `SESSION_RE` に一致しない ID の受理条件、世代つき形式の 513 バイト以上の拒否、タグ風の不正形式の扱い（旧形式として受理）の妥当性。
+2. 終了済み下書きの復活防止: 終了前バックアップの現地復元の拒否（IR-H01）、`endDraft` が既存の下書きなしに新規終了記録を作らないこと、容量不足時の原子性。
+3. 全 ID 種別の調査（`storage-legacy-id-generation-survey.md`）の網羅性。
+4. 旧改訂の操作結果を形状検査のみで受理する妥当性。
+5. `legacyOpIndex` の対応検査と容量・処理予算。
+6. JR-01 の不正タグ・`header.dbId` なしの安全性（KC03）。
+7. ここまでの全修正の独立した反証。
+試験: `tests-2b0n.mjs`（KD01〜KD04）。修正前比較: `results/pre-fix/2b0k-sid-before-fix.json`。引き渡し ZIP: `handoff/phase-2b0k-session-id-handoff.zip`。

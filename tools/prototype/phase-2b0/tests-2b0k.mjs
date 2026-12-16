@@ -58,9 +58,9 @@ export function register({ test, assert, eq }) {
     }, { db });
     const c = r.cases;
     for (const k of ['draftOnly', 'opTargetExists', 'opRetired', 'opForeignTag']) eq([c[k].validate, c[k].inPlace, c[k].verifyIn, c[k].rtIn, c[k].fresh, c[k].verifyF, c[k].exF, c[k].valF, c[k].normalOp], ['ok', 'ok', '[]', 'ok', 'ok', '[]', 'ok', 'ok', 'ok'], k + ': 正常な旧形式・履歴は両経路で受理され、復元後の検証・出力・往復が成立: ' + JSON.stringify(c[k]));
-    eq(c.opMissingLowEpoch.validate, 'integrity', 'ファイル自体が不整合（対象のない現在世代の操作結果）: 復元の前に検証が拒否');
-    const u = c.opMissingHiEpoch_hdr9; eq([u.validate, u.inPlace, u.fresh, u.sameAfterReject, u.normalOp, u.freshLeft], ['ok', 'final_state_invalid', 'final_state_invalid', true, 'ok', 'none'], '復元先の世代では履歴と扱えない入力は、現地・隔離の両方で全体拒否（成功して検証不能になる状態を作らない）。現在の DB は不変で通常利用でき、隔離 DB も残らない: ' + JSON.stringify(u));
-    eq([r.bump ?? null, r.hi?.restore, r.hi?.verify, r.hi?.export, r.hi?.validate, r.hi?.inPlaceAgain, r.hi?.verifyAgain, r.hi?.fresh], [null, 'ok', '[]', 'ok', 'ok', 'ok', '[]', 'final_state_invalid'], '同じ入力は十分に進んだ世代の DB へなら現地復元でき、出力・検証・再度の現地復元が成立（一律拒否ではない）。ただしその出力を新しい隔離 DB（世代 2）へ復元すると、対象を失ったタグなしの旧世代の操作結果が履歴と扱えないため全体拒否される（既知の残件。成功して検証不能になるよりは安全側）: ' + JSON.stringify(r.hi) + ' hiEpoch=' + r.hiEpoch);
+    eq(c.opMissingLowEpoch.validate, 'ok', '【2B-0K で期待値を変更（承認: Phase 2B-0K §2・JR-01）】対象を失ったタグなしの旧形式の操作結果は、実行資格が無い（常に invalid_op_id）ので履歴として受理する。旧期待: integrity');
+    const u = c.opMissingHiEpoch_hdr9; eq([u.validate, u.inPlace, u.fresh, u.normalOp], ['ok', 'ok', 'ok', 'ok'], '【2B-0K で期待値を変更（承認: Phase 2B-0K §2・JR-01）】対象を失ったタグなしの旧世代の操作結果は、復元先の世代に依らず履歴として受理される（旧期待: 現地・隔離とも final_state_invalid）。復元後に通常利用できる: ' + JSON.stringify(u));
+    eq([r.bump ?? null, r.hi?.restore, r.hi?.verify, r.hi?.export, r.hi?.validate, r.hi?.inPlaceAgain, r.hi?.verifyAgain, r.hi?.fresh], [null, 'ok', '[]', 'ok', 'ok', 'ok', '[]', 'ok'], '【2B-0K で期待値を変更（承認: Phase 2B-0K §2・JR-01）】同じ入力は十分に進んだ世代の DB へ現地復元でき、その出力を新しい隔離 DB（世代 2）へ復元しても成立する（旧期待: 隔離復元は final_state_invalid。JR-01 の修正）: ' + JSON.stringify(r.hi) + ' hiEpoch=' + r.hiEpoch);
   });
 
   test('JC02', [6, 7, 9], 'AC-07: 採番値の枯渇はキー長の問題と別: 採番値が安全整数の上限のとき、文書の作成は sequence_exhausted で拒否され（書き込み前）、現在の DB は不変で、出力・検証が成立する。採番キー自体は値に依らず "docSeq:"+ID のまま', async (env) => {
@@ -213,7 +213,7 @@ export function register({ test, assert, eq }) {
       { const { text: t479 } = await mkForged(db + '_479src', 479); const v479 = await backup.validateBackup(t479); o.v479 = v479.ok ? 'ok' : v479.code; await h.mk(db + '_479'); const r479 = h.repo(db + '_479'); const b479 = await window.__all(db + '_479'); const a479 = await window.__ip(r479, t479); await r479.load(); o.ip479 = a479.ok ? 'ok' : a479.code; o.same479 = b479 === (await window.__all(db + '_479')); } // 保留範囲（512 条件を緩めない限り派生 ID が収まらない）の拒否と不変
       window.__rawIds = false; return o;
     }, { db });
-    eq([r.v479, r.ip479, r.same479], ['integrity', 'integrity', true], '479 バイトの既存文書 ID は保留として拒否され、現在の DB は不変: ' + JSON.stringify([r.v479, r.ip479, r.same479]));
+    eq([r.v479, r.ip479, r.same479], ['ok', 'ok', false], '【2B-0K で期待値を変更（承認: Phase 2B-0K §2・JR-02 案 1）】479 バイトの既存文書 ID は正式な互換性上限（478）を持たず、既存契約の範囲で受理される（旧期待: integrity で保留拒否）。実在の旧 API 出力での検証は KB01: ' + JSON.stringify([r.v479, r.ip479, r.same479]));
     for (const c of r.cases) {
       eq([c.bytes, c.validate, c.import, c.idKept, c.approve, c.revise, c.link, c.draft, c.deleteRefused, c.verify, c.rt, c.fresh, c.again, c.verify2], [c.n, 'ok', 'ok', true, 'ok', 'ok', 'ok', 'ok', 'has_approvals', '[]', 'ok', 'ok', 'ok', '[]'], c.n + ' バイトの既存文書 ID: 保全・参照・承認・改訂・リンク・下書き・往復: ' + JSON.stringify(c));
       assert(c.maxDerived <= 512, c.n + ': 派生 ID は 512 バイト以内: ' + c.maxDerived);

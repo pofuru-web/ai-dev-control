@@ -197,7 +197,7 @@ export function register({ test, assert, eq }) {
     eq([r.roundtrip1, r.roundtrip2, r.verify], ['ok', 'ok', '[]'], '最大長の派生 ID を含むデータでバックアップ往復が成立: ' + JSON.stringify(r));
     for (const [s, n] of Object.entries(r.maxLen)) assert(n <= 512, s + ' の ID は 512 バイト以内: ' + n);
     eq([r.ok256, r.ok257, r.ok260, r.ip260, r.verify260, r.rt260, r.fresh260, r.id260Bytes, r.ops260, r.del260, r.verifyAfter260], ['ok', 'ok', 'ok', 'ok', '[]', 'ok', 'ok', 260, ['ok', 'ok'], 'has_approvals', '[]'], '過去の試作が生成し得た 257〜260 バイトの正当な文書 ID は検証・現地復元・隔離復元・往復が成立: ' + JSON.stringify(r));
-    eq([r.ok261, r.ok478, r.long479, r.ip479, r.ipSame, r.fresh479, r.long512], ['ok', 'ok', 'integrity', 'integrity', true, 'integrity', 'integrity'], '261〜478 バイトは受理、479 バイト以上は（512 条件を緩めない限り派生 ID が収まらないため）保留として拒否され、拒否は全ストア不変: ' + JSON.stringify(r));
+    eq([r.ok261, r.ok478, r.long479, r.ip479, r.ipSame, r.fresh479, r.long512], ['ok', 'ok', 'accepted', 'ok', false, 'ok', 'accepted'], '【2B-0K で期待値を変更（承認: Phase 2B-0K §2・JR-02 案 1）】261〜512 バイトの既存文書 ID は、型・形式・参照整合・行サイズ・総容量の既存契約の範囲で受理される（旧期待: 479 バイト以上は integrity で保留拒否）。実在の旧 API 出力での検証は KB01: ' + JSON.stringify(r));
   });
 
   test('IB02', [6, 7, 9], 'I-M02: evrestore の衝突回避は有界（末尾に /<n>、n≤64）で、復元イベント ID は常に短く、復元直後の出力・検証・再復元が成立する。候補が尽きたら既存データを変更せず拒否する。反復復元でも ID は伸びない', async (env) => {

@@ -63,7 +63,7 @@ const results = [];
 const waits = [];
 
 async function main() {
-  for (const f of ['./tests-browser.mjs', './tests-gates.mjs', './tests-2b0d.mjs', './tests-2b0e.mjs', './tests-2b0f.mjs', './tests-2b0g.mjs', './tests-2b0h.mjs', './tests-2b0i.mjs', './tests-2b0j.mjs', './tests-2b0k.mjs', './tests-pbt.mjs']) await import(f).then((m) => m.register({ test, assert, eq, Unverified }));
+  for (const f of ['./tests-browser.mjs', './tests-gates.mjs', './tests-2b0d.mjs', './tests-2b0e.mjs', './tests-2b0f.mjs', './tests-2b0g.mjs', './tests-2b0h.mjs', './tests-2b0i.mjs', './tests-2b0j.mjs', './tests-2b0k.mjs', './tests-2b0l.mjs', './tests-pbt.mjs']) await import(f).then((m) => m.register({ test, assert, eq, Unverified }));
   // 不明な試験名・0 件実行は失敗（黙って成功にしない）
   const unknown = only.filter((o) => !tests.some((t) => t.id.startsWith(o)));
   if (unknown.length) { console.error('unknown test id/prefix:', unknown.join(',')); process.exit(3); }
@@ -121,10 +121,10 @@ async function main() {
   if (!only.length) console.log('--- 採用 Gate（試験の実行成否とは別の集計）---\n' + formatGate(evaluateGate(results)) + '\n--- Phase 2B-0H 追加 Gate ---\n' + formatHGate(evaluateGate(results)) + '\n--- Phase 2B-0I 追加 Gate（管理上のもの） ---\n' + formatIGate(evaluateGate(results)) + '\n--- Phase 2B-0J 追加 Gate（管理上のもの） ---\n' + formatJGate(evaluateGate(results)));
   // B0R-09: 報告書の件数表記は測定 JSON と一致させる（不一致は終了コード 4）。全件実行時のみ検査する。
   if (!only.length) {
-    const docPath = path.join(ROOT, 'docs/v0.2/phase-2b0j-results.md'); const m = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8').match(/<!--counts:pass=(\d+) fail=(\d+) unverified=(\d+) not_run=(\d+) not_applicable=(\d+) total=(\d+)-->/) : null;
+    const docPath = path.join(ROOT, 'docs/v0.2/phase-2b0k-results.md'); const m = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8').match(/<!--counts:pass=(\d+) fail=(\d+) unverified=(\d+) not_run=(\d+) not_applicable=(\d+) total=(\d+)-->/) : null;
     const got = [sum.pass, sum.fail, sum.unverified, sum.not_run, sum.not_applicable, results.length];
     if (m && JSON.stringify(m.slice(1).map(Number)) !== JSON.stringify(got)) { console.error('report counts differ from measurement JSON:', m.slice(1).join(','), 'vs', got.join(',')); process.exit(4); }
-    if (!m) console.error('note: no counts marker in docs/v0.2/phase-2b0j-results.md');
+    if (!m) console.error('note: no counts marker in docs/v0.2/phase-2b0k-results.md');
   }
   process.exit(sum.fail ? 1 : 0);
 }

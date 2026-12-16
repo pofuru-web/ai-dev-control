@@ -1,0 +1,11 @@
+{"type":"header","format":"adc-backup","formatVersion":3,"schemaVersion":3,"hashVersion":1,"stores":["projects","agents","tasks","workSessions","counters","documents","revisions","links","approvals","templates","drafts","endedDrafts","events","opResults"],"counts":{"projects":1,"agents":1,"tasks":1,"workSessions":0,"counters":1,"documents":1,"revisions":1,"links":0,"approvals":0,"templates":0,"drafts":0,"endedDrafts":0,"events":2,"opResults":1},"changeSeq":5,"draftSeq":1}
+{"type":"rec","store":"projects","value":{"id":"p1","name":"P1"}}
+{"type":"rec","store":"agents","value":{"id":"a1","name":"A1"}}
+{"type":"rec","store":"tasks","value":{"id":"t1","projectId":"p1","title":"T1"}}
+{"type":"rec","store":"counters","value":{"key":"docSeq:p1","value":2}}
+{"type":"rec","store":"documents","value":{"id":"doc_猫xxxxxxxxxxxxx","projectId":"p1","taskId":"t1","docNo":1,"type":"instruction","title":"T 猫xxxxxxxxxxxxx","currentRevisionNo":1,"authorAgentId":null,"sensitive":false,"status":"active"}}
+{"type":"rec","store":"revisions","value":{"docId":"doc_猫xxxxxxxxxxxxx","revNo":1,"docType":"instruction","projectId":"p1","taskId":"t1","authorAgentId":null,"title":"T 猫xxxxxxxxxxxxx","body":"B 猫xxxxxxxxxxxxx","git":null,"reviewOutcome":null,"acceptanceResult":null,"contentHash":"682ae2bf98c81df73e67b0c862998859df8624bb79cb653ea5ee79a6d4fec29c","hashVersion":1,"createdSeq":5,"opId":"猫xxxxxxxxxxxxx"}}
+{"type":"rec","store":"events","value":{"id":"ev_猫xxxxxxxxxxxxx","createdSeq":5,"kind":"doc.create","entityId":"doc_猫xxxxxxxxxxxxx"}}
+{"type":"rec","store":"events","value":{"id":"evrestore/2/4","createdSeq":4,"kind":"restore","entityId":null}}
+{"type":"rec","store":"opResults","value":{"opId":"猫xxxxxxxxxxxxx","kind":"doc.create","fingerprint":"703b155e86baf8ef37b2cb10ff2010b18061fc9ab8d2dc46071a052fbf559a26","epoch":2,"result":{"docId":"doc_猫xxxxxxxxxxxxx","docNo":1,"revNo":1,"createdSeq":5,"contentHash":"682ae2bf98c81df73e67b0c862998859df8624bb79cb653ea5ee79a6d4fec29c"},"createdSeq":5}}
+{"type":"footer","complete":true,"counts":{"projects":1,"agents":1,"tasks":1,"workSessions":0,"counters":1,"documents":1,"revisions":1,"links":0,"approvals":0,"templates":0,"drafts":0,"endedDrafts":0,"events":2,"opResults":1},"sha256":"ee2eb8ba4c4d9d6fe0668573f9a7aff2708eb821d1f102ac8d33fb3af38deb53"}

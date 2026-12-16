@@ -90,11 +90,23 @@ export const isOptId = (v) => v === null || v === undefined || isId(v);
 /** 文書の主キーの上限。文書 ID は `doc_` + 操作 ID の識別部分（操作 ID は 256 バイト以内）なので、生成物は常に 256 バイト以内。
  *  文書 ID から作る派生 ID（evdel/<docId>・<docId>:<revNo>:<連番>）の最大長は、この上限から決まる（約 262・約 290 バイトで、いずれも 512 以内）。I-02 */
 export const MAX_DOC_ID_BYTES = MAX_ID_BYTES; // 新規作成（createDoc）が生成する文書 ID の上限
-// 復元・検証が受理する既存の文書 ID の上限。新規生成の上限（256）を既存データの受理に適用しない（家主承認: 正当な既存 ID を一律に拒否しない）。
-// 2B-0F より前の試作は 'doc_' + 操作 ID（長さ無制限）を文書 ID にしており（260 は 2B-0F 以降の通常生成の最大にすぎない）、正当な既存 ID の長さの上限は確定できない。
-// ここで置く値（478）は**暫定的な実装状態**であり、正式な互換性上限ではない（家主承認: 正式な互換性上限としては承認していない）。「内部生成 ID の 512 バイト条件を緩めない」ことの帰結にすぎない: 文書 ID から派生するリンク ID（<docId>:<revNo>:<連番>、最大 +34）が 512 以内に収まる最大の文書 ID。
-// これを超える既存の文書 ID（479 バイト以上）は、互換範囲と対応案（storage-legacy-document-id-compatibility.md）の Codex 独立評価と家主判断まで復元しない（保留。長さだけで不正とは分類していない。変換・切り詰めはしない）。
-export const MAX_LEGACY_DOC_ID_BYTES = MAX_DERIVED_ID_BYTES - 34;
+// 既存の文書 ID の受理（Phase 2B-0K・家主承認 §12〜§15）: 478 バイトの暫定上限は廃止した。正当な既存の文書 ID は、長さだけを理由に拒否しない。
+// 2B-0F より前の試作は 'doc_' + 操作 ID（長さ無制限）を文書 ID にしており、実在する正規データの長さの上限は確定できない（旧正規 API で 479〜513 バイトを生成できる。Codex JR-02）。
+// 受理の根拠は長さではなく、型・形式・参照整合性・行長（8MiB）・総容量・処理予算といった既存の契約。新規生成の文書 ID は 256 バイト（MAX_DOC_ID_BYTES）のまま。
+// ID は切り詰め・正規化・ハッシュ化・再採番をしない（元の文字列のまま保存する）。
+/** 既存の文書 ID から派生する ID の長さ上限（家主承認の限定個別契約）。通常の内部生成 ID の 512 バイト条件（MAX_DERIVED_ID_BYTES）は変えない。
+ *  例外は次の 2 種類の「構造が一致する派生 ID」だけで、他の ID への自動拡大はしない（docSeq: は counters のキーで、別契約）:
+ *   - リンク ID  `<docId>:<revNo>:<連番>`（revNo・連番は各 16 桁以内の数字）→ 元の文書 ID + 最大 34 バイト
+ *   - 完全削除イベント ID `evdel/<docId>`（kind が doc.delete で entityId が元の文書 ID）→ 元の文書 ID + 6 バイト
+ *  構造が一致しない行には例外を与えない（512 を超えれば id_too_long）。長さは元の ID から決定的に決まり、反復・復元で伸びない（有界）。
+ *  1 行 8MiB・総容量の検査は別に有効（巨大な元 ID の派生行は osz／最終保存状態の検査で原子的に拒否される）。 */
+export function derivedIdLimit(storeName, r) {
+  if (storeName === 'links' && r && typeof r.id === 'string' && typeof r.docId === 'string' && isPosInt(r.revNo)) {
+    const pre = `${r.docId}:${r.revNo}:`; if (r.id.startsWith(pre) && /^\d{1,16}$/.test(r.id.slice(pre.length))) return Math.max(MAX_DERIVED_ID_BYTES, utf8Bytes(r.docId) + 34);
+  }
+  if (storeName === 'events' && r && typeof r.id === 'string' && typeof r.entityId === 'string' && r.kind === 'doc.delete' && r.id === 'evdel/' + r.entityId) return Math.max(MAX_DERIVED_ID_BYTES, utf8Bytes(r.entityId) + 6);
+  return MAX_DERIVED_ID_BYTES;
+}
 export const idTooLong = (v) => typeof v === 'string' && (v.length > MAX_ID_BYTES || utf8Bytes(v) > MAX_ID_BYTES);
 /** トランザクション内でバックアップ対象の総量（レコード行の UTF-8 バイト + 改行）を数える。ストアごとに getAll するので、ピークは最大ストア 1 つ分。 */
 export async function portableBytes(tx) {
@@ -561,7 +573,6 @@ async function verifySnapshotInner(all, { epoch = null, dbId = null } = {}) {
   for (const d of all.documents ?? []) if (!d.deletedAt && (!isId(d.projectId) || !isOptId(d.taskId) || !isOptId(d.authorAgentId))) P('ref_type_invalid', 'documents:' + d.id);
   for (const d of all.drafts ?? []) if (!isOptId(d.docId)) P('ref_type_invalid', 'drafts:' + d.id);
   for (const o of all.opResults ?? []) { const sp = opResultShapeProblem(o); if (sp) P('opresult_shape', (o && typeof o === 'object' && typeof o.opId === 'string' ? o.opId.slice(0, 40) : '?') + ':' + sp); }
-  for (const d of all.documents ?? []) if (typeof d.id === 'string' && utf8Bytes(d.id) > MAX_LEGACY_DOC_ID_BYTES) P('id_too_long', 'documents:' + d.id.slice(0, 40)); // 復元が受理する文書 ID は暫定的に MAX_LEGACY_DOC_ID_BYTES（478）まで（正式な互換性上限ではない。上の注釈を参照）
   const ids = (s) => new Set((all[s] ?? []).map((x) => x.id));
   const proj = ids('projects'), task = new Map((all.tasks ?? []).map((t) => [t.id, t])), agent = ids('agents');
   const docs = new Map((all.documents ?? []).map((d) => [d.id, d]));
@@ -626,7 +637,10 @@ async function verifySnapshotInner(all, { epoch = null, dbId = null } = {}) {
   for (const o of all.opResults ?? []) {
     // 履歴として保持した旧世代の記録（復元で対象が無くなり得る。再送・再実行はされない。FR-H02）: 旧形式の retired 印、または現在の世代（epoch）より前の世代の記録は、対象の存在を要求しない（行を書き換えずに履歴を保持するため）。
     if (opResultShapeProblem(o)) continue; // 形状の不正は上で報告済み（以降の参照検査を不正な形に対して行わない）
-    if (o.retired === true || isHistoryId(o.opId, 'operation', epoch, dbId) || (isPosInt(epoch) && isPosInt(o.epoch) && o.epoch < epoch)) continue;
+    // 履歴の保存資格と現在の操作の実行資格は別（Phase 2B-0K・JR-01・家主承認 §8〜§9）。履歴の行は、形状・型・主キー・fingerprint・結果を上で検査したうえで保存する。参照先（対象）の現存を要求するのは、
+    // 実行資格を持ち得る行（世代つき操作 ID `g<epoch>.<dbId>.…` の形式）だけ。世代つきでない操作 ID（旧試作の ID）は opLookup が invalid_op_id で必ず拒否するため、どの DB・どの世代でも再送も再実行もされず、
+    // 対象が復元などで無くなっても履歴として保持できる（世代の大小に依存しない。外部ファイルの世代を実行世代に採用せず、行も書き換えない）。
+    if (o.retired === true || isHistoryId(o.opId, 'operation', epoch, dbId) || (isPosInt(epoch) && isPosInt(o.epoch) && o.epoch < epoch) || !OPID_RE.test(o.opId) || (!dbId && !!parseTag(o.opId))) continue;
     if (o.kind?.startsWith('doc.') && o.kind !== 'doc.approve' && o.kind !== 'doc.revoke' && !docs.has(o.result?.docId)) P('opresult_target_missing', o.opId);
     if ((o.kind === 'doc.approve' || o.kind === 'doc.revoke') && !apIds.has(o.result?.approvalId)) P('opresult_target_missing', o.opId);
   }
@@ -635,7 +649,7 @@ async function verifySnapshotInner(all, { epoch = null, dbId = null } = {}) {
   for (const [pid, n] of maxNo) if ((ctr.get('docSeq:' + pid) ?? 0) < n + 1) P('counter_behind', pid); // 採番は最大 docNo + 1 以上（高水位）
   { const seen = new Set(); for (const r of all.revisions ?? []) { if (seen.has(r.createdSeq)) P('seq_duplicate', rk(r.docId, r.revNo)); seen.add(r.createdSeq); } } // 版の作成連番は一意（一意索引に合わせる）
   for (const s of ['projects', 'agents', 'tasks', 'workSessions', 'documents', 'links', 'approvals', 'events', 'drafts']) for (const r of all[s] ?? []) if (typeof r.id !== 'string' || !r.id) P('key_invalid', s);
-  for (const [s, f] of DERIVED_ID_KEYS) for (const r of all[s] ?? []) if (typeof r[f] === 'string' && utf8Bytes(r[f]) > MAX_DERIVED_ID_BYTES) P('id_too_long', s + ':' + r[f].slice(0, 40)); // 内部生成 ID は復元でも長さを制限する（互換の長い ID は旧版由来の主キーだけ）
+  for (const [s, f] of DERIVED_ID_KEYS) for (const r of all[s] ?? []) if (typeof r[f] === 'string' && utf8Bytes(r[f]) > derivedIdLimit(s, r)) P('id_too_long', s + ':' + r[f].slice(0, 40)); // 内部生成 ID は復元でも長さを制限する（互換の長い ID は旧版由来の主キーだけ）
   for (const [s, f] of [['counters', 'key'], ['opResults', 'opId'], ['endedDrafts', 'id'], ['templates', 'id']]) for (const r of all[s] ?? []) if (typeof r[f] !== 'string' || !r[f]) P('key_invalid', s); // 復元時に IDB の DataError で失敗しないよう、全可搬ストアの主キーを検証で確認する
   // 終了記録と下書き本体が同じセッション ID で共存してよいのは、その下書きが現在の実行世代より前（書き込めない旧世代）のとき（終了前のバックアップの現地復元で起きる。I-03）。
   // 現在の世代（書き込める）の下書きに終了記録があるのは「終了済みの復活」なので不整合。

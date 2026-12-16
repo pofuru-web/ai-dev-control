@@ -5,7 +5,7 @@
 ## 1. 結論
 - JR-01（High）・JR-02（Medium）は、実装側の技術的確認として**修正済み**。独立確認が済むまで「解消」とは書かない（解消候補）。
 - 変更したソースは `tools/prototype/phase-2b0/lib/store.mjs` の 1 ファイルのみ（`backup.mjs`・保存形式・既存行・製品コード `src/` は無変更）。
-- 全件ランナー: 登録 155（既存 149＋追加 6）／pass 149／fail 0／unverified 0／not_run 0／not_applicable 6。
+- 全件ランナー（追加作業後）: 登録 159（既存 149＋2B-0K 6＋追加作業 4）／pass 153／fail 0／unverified 0／not_run 0／not_applicable 6。
 <!--counts:pass=153 fail=0 unverified=0 not_run=0 not_applicable=6 total=159-->
 - PBT 追加シード（3001〜3040・5001〜5050・6001〜6040）各 6/6、回帰シード（1008・1011・1012）6/6。製品回帰: Vitest 240＋Playwright 51＋純ロジック 12＝303 pass。eslint 0／tsc 0／build 0／`git diff --check` 0。すべて最終ソース（ソースハッシュ `0a68a05f…69ce`、測定時 HEAD `173cd4e`）で実行。以降は文書・証跡のみの変更。
 
@@ -58,3 +58,27 @@ JE01・JD01（`tests-2b0k.mjs`）、IB01（`tests-2b0j.mjs`）、HI01（`tests-2
 
 ## 8. 成果物
 `phase-2b0k-instructions.md`・`approvals/phase-2b-0k-approval-record.md`・本書・`phase-2b0k-progress.md`・`phase-2b0k-evaluation-delta.md`・`reviews/phase-2b-0k-review-response.md`・`codex-review-request-2b-0kr.md`・契約文書 5 点の更新・`handoff/phase-2b0k-handoff.zip`・`handoff/MANIFEST-2b0k.json`・`tools/prototype/phase-2b0/results/*2b0k*.json`・`fixtures/legacy-30fdf45/`。
+
+
+---
+
+# 追加作業（限定追加完了指示書 L-01〜L-10。追加承認 `approvals/phase-2b-0k-additional-approval-record.md`）
+
+> 上のカウント行（登録 159）が追加作業後の最終値。以下は追加作業の結果。独立確認ではない。
+
+## 9. 結論
+- JR-02 の残件（旧操作結果 ID・`ev_`＋元操作 ID・`ap_`＋元操作 ID）は、旧生成規則との相互一致を条件とする限定互換契約で実装・試験した。文書 ID 607・2000 バイトの旧文書、操作 ID が 513〜2000 バイトの旧データが、検証・両復元・往復・文書集合を空へ置換した後の独立復旧で成立する。JR-02 は**解消候補**にできるが、下記の未承認の 1 種（セッション ID）が残るため、**部分解消候補のまま**とするのが正確（家主判断待ち）。
+- JR-01 の履歴判定の安全性を再確認した（実装変更なし）。
+- 変更したソース: `lib/store.mjs` のみ。保存形式・既存行・`backup.mjs`・`src/` は不変。
+
+## 10. 最終品質（最終ソース。測定時 HEAD `5ed639a`、ソースハッシュ `e1cecb81…4cc2`）
+全件ランナー 153 pass／6 NA／0 fail／0 unverified／0 not_run（`results/chromium-2b0k-add.json`）。PBT 追加シード・回帰シード、Vitest・Playwright・純ロジック・build・tsc・eslint・`git diff --check` は `results/quality-2b0k-add.json`。既存の `*-2b0k.json`（追加作業前）は上書きしていない。14MiB 級の参考測定: 出力 206ms／検証 403ms／現地復元 527ms／隔離復元 467ms（`results/performance-2b0k-add.json`。大きな劣化なし。ピークメモリ未測定）。
+
+## 11. 修正前の比較
+`results/pre-fix/2b0k-add-before-fix.json`（基点 `9d62b80`）: KB01・KC01・KC02・KC04 が fail、KC03 は pass（JR-01 の安全性の回帰確認で、基点でも成立していた）。
+
+## 12. 期待値の変更（追加分）
+KB01（`tests-2b0l.mjs`）の 607・2000 バイトの文書 ID: 拒否 → 受理（追加承認）。他の既存試験の期待値は変更なし。
+
+## 13. D: 家主判断が必要な事項（L-07）
+**下書き・終了記録のセッション ID（513 バイト以上の旧データ）**: 旧試作 2B-0b〜0E では長さ無制限。現行は 512 で拒否。承認された 3 種に含まれず導出規則を持たないため実装していない。案 (A) 旧版由来の互換 ID として上限検査を外す（行・容量が有界、実行資格なし）／(B) 現状維持。詳細は `storage-legacy-id-generation-survey.md` §5。

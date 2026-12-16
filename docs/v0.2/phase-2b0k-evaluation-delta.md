@@ -37,3 +37,14 @@
 1. 作成操作 ID（＝旧版の文書 ID と同長）が 512 を超える旧文書（文書 ID がおよそ 514 バイト以上。実測 607・2000）は、操作結果・`ev_` イベントの ID が 512 を超えるため従来どおり拒否（未承認の ID 例外が必要）。
 2. 長い承認操作 ID に由来する承認 ID の超過（同上）。
 3. 512 バイト条件の最終成立・技術試作の終了・正式採用・Phase 2B-1 は、Codex 2B-0KR の独立確認の後に判断。
+
+
+## 5. 追加作業後の更新（限定追加完了指示書）
+| 項目 | 追加作業前 | 追加作業後 | 根拠 |
+|---|---|---|---|
+| 項目 25（261 バイト以上の互換範囲の分類） | conditional_met | conditional_met | 全種類の調査表（`storage-legacy-id-generation-survey.md`）。承認範囲は確定、セッション ID は家主判断待ち |
+| 項目 29 | conditional_met | conditional_met | KA01・KC01（旧世代の独立復旧）。独立確認待ち |
+| J-G06（既存文書 ID の互換性） | conditional_met | conditional_met | KB01・KC01〜KC04。独立確認待ち。セッション ID が未承認で残る |
+| J-G07 | conditional_met | conditional_met | 同上 |
+| J-G10 | conditional_met | conditional_met | Codex 原票・失敗証跡を保全。I-G09・I-G10・S-01〜03 は未入手のまま |
+他の項目の判定は変更なし。JR-02 は部分解消候補（残: セッション ID）。

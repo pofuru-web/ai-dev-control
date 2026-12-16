@@ -42,3 +42,10 @@ Codex に判断を求めない事項: 正式採用、技術試作の終了、Pha
 
 ## 求める出力
 指摘は Critical／High／Medium／Low、再現手順、該当ファイル・行、推奨対応、承認済み契約との関係を付す。独立確認できなかった項目は「未確認」と明記する。
+
+
+## 追加作業（限定追加完了指示書）後の追記
+- 追加の確認対象: (a) 旧操作結果 ID・`ev_`・`ap_` の限定互換契約（`legacyOpIndex`・`derivedIdLimit`。旧生成規則との相互一致、衝突防止、実行資格を与えないこと、改訂の操作結果が形状検査のみである点の妥当性）、(b) 全種類の ID の調査表（`storage-legacy-id-generation-survey.md`）の網羅性・実測の再現（`fixtures/survey-2b0m.mjs`・`fixtures/gen-legacy-2b0m.mjs`）、(c) JR-01 の履歴判定の安全性（KC03）。
+- 変更ファイル（追加分）: `lib/store.mjs`（唯一のソース変更）、`tests-2b0m.mjs`（KC01〜KC04）、`tests-2b0l.mjs`（KB01 の期待値）、`fixtures/legacy-30fdf45-2b0m/`。登録 159（pass 153／NA 6）。
+- 未承認で残る事項（家主判断待ち。実装していない）: 下書き・終了記録のセッション ID（513 バイト以上）。Codex には評価のみ求める。
+- 証跡: `results/*2b0k-add*.json`、`results/pre-fix/2b0k-add-before-fix.json`、`results/survey-2b0m.json`。

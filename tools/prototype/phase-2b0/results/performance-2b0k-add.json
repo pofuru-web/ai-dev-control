@@ -1,0 +1,74 @@
+{
+ "note": "参考値（新しい閾値なし）。ピークメモリ（RSS）は未測定",
+ "source": "chromium-2b0k-add.json HM01",
+ "stages": [
+  {
+   "label": "1MiB",
+   "fileBytes": 1049499,
+   "writeMs": 20.8,
+   "exportMs": 25.4,
+   "validateMs": 30,
+   "inPlaceRestoreMs": 55.4,
+   "freshRestoreMs": 53.4,
+   "heapBeforeBytes": 2017251,
+   "heapAfterBytes": 27689007
+  },
+  {
+   "label": "4MiB",
+   "fileBytes": 4194855,
+   "writeMs": 93.6,
+   "exportMs": 92,
+   "validateMs": 108.4,
+   "inPlaceRestoreMs": 183.6,
+   "freshRestoreMs": 137.7,
+   "heapBeforeBytes": 43485297,
+   "heapAfterBytes": 74448333
+  },
+  {
+   "label": "14MiB",
+   "fileBytes": 14679382,
+   "writeMs": 711.5,
+   "exportMs": 206.1,
+   "validateMs": 403.2,
+   "inPlaceRestoreMs": 527.1,
+   "freshRestoreMs": 466.5,
+   "heapBeforeBytes": 23163230,
+   "heapAfterBytes": 210979467
+  }
+ ],
+ "previous2b0k": [
+  {
+   "label": "1MiB",
+   "fileBytes": 1049499,
+   "writeMs": 16.7,
+   "exportMs": 21,
+   "validateMs": 19.1,
+   "inPlaceRestoreMs": 47.7,
+   "freshRestoreMs": 46.2,
+   "heapBeforeBytes": 2014051,
+   "heapAfterBytes": 27675703
+  },
+  {
+   "label": "4MiB",
+   "fileBytes": 4194855,
+   "writeMs": 89.8,
+   "exportMs": 67.6,
+   "validateMs": 67.8,
+   "inPlaceRestoreMs": 165.5,
+   "freshRestoreMs": 180.7,
+   "heapBeforeBytes": 43479549,
+   "heapAfterBytes": 74440617
+  },
+  {
+   "label": "14MiB",
+   "fileBytes": 14679382,
+   "writeMs": 750.8,
+   "exportMs": 227.4,
+   "validateMs": 345.6,
+   "inPlaceRestoreMs": 486.7,
+   "freshRestoreMs": 601.8,
+   "heapBeforeBytes": 23157122,
+   "heapAfterBytes": 210971407
+  }
+ ]
+}

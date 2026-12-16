@@ -1,0 +1,99 @@
+{
+ "phase": "2B-0K 限定追加作業",
+ "measuredHead": "5ed639ae16dbc95d1f5859342c36830118a53d73",
+ "prototypeSourceSha256": "e1cecb81155675ccd284761ab2d59c8e1fae74bee6c88b9a05acb56cc004cc2c",
+ "startBase": "d5dcac37ef696ad9e0ea9bc54c5f78165bb1948c",
+ "preFixBase": "9d62b80fd29d1a8ea69677c82ffe08784fb25297",
+ "node": "v22.23.5",
+ "note": "測定後に tools（results 以外）・src・package.json・lockfile の変更なし（git diff 5ed639a で確認）。追加作業前の証跡（*-2b0k.json）は上書きしていない。",
+ "runs": [
+  {
+   "name": "全件ランナー",
+   "file": "chromium-2b0k-add.json",
+   "result": {
+    "pass": 153,
+    "fail": 0,
+    "unverified": 0,
+    "not_run": 0,
+    "not_applicable": 6,
+    "total": 159
+   },
+   "exit": 0
+  },
+  {
+   "name": "PBT 追加 3001-3040",
+   "file": "pbt-extra-3001-3040-2b0k-add.json",
+   "result": {
+    "pass": 6,
+    "fail": 0
+   }
+  },
+  {
+   "name": "PBT 追加 5001-5050",
+   "file": "pbt-extra-5001-5050-2b0k-add.json",
+   "result": {
+    "pass": 6,
+    "fail": 0
+   }
+  },
+  {
+   "name": "PBT 追加 6001-6040",
+   "file": "pbt-extra-6001-6040-2b0k-add.json",
+   "result": {
+    "pass": 6,
+    "fail": 0
+   }
+  },
+  {
+   "name": "PBT 回帰 1008,1011,1012",
+   "file": "pbt-regression-2b0k-add.json",
+   "result": {
+    "pass": 6,
+    "fail": 0
+   }
+  },
+  {
+   "name": "Vitest",
+   "result": {
+    "tests": 240,
+    "pass": 240
+   }
+  },
+  {
+   "name": "Playwright",
+   "cmd": "PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --trace off",
+   "result": {
+    "pass": 51
+   }
+  },
+  {
+   "name": "純ロジック",
+   "result": {
+    "tests": 12,
+    "pass": 12
+   }
+  },
+  {
+   "name": "build",
+   "exit": 0
+  },
+  {
+   "name": "tsc",
+   "exit": 0
+  },
+  {
+   "name": "eslint",
+   "exit": 0
+  },
+  {
+   "name": "git diff --check",
+   "exit": 0
+  }
+ ],
+ "productRegression": {
+  "vitest": 240,
+  "playwright": 51,
+  "pure": 12,
+  "total": 303
+ }
+}

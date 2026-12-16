@@ -1,0 +1,366 @@
+{
+ "source": "30fdf45ff2d92e3c298c0367bdb2ae6863a95c48",
+ "note": "旧試作 30fdf45 の正規 API で生成し、現行の検証で判定。ID 長 L ごと。",
+ "results": [
+  {
+   "L": 100,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 8980,
+   "validate": "ok",
+   "rejectedIds": [],
+   "otherProblems": []
+  },
+  {
+   "L": 256,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 14596,
+   "validate": "ok",
+   "rejectedIds": [],
+   "otherProblems": []
+  },
+  {
+   "L": 400,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 19780,
+   "validate": "ok",
+   "rejectedIds": [],
+   "otherProblems": []
+  },
+  {
+   "L": 478,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 22588,
+   "validate": "ok",
+   "rejectedIds": [],
+   "otherProblems": []
+  },
+  {
+   "L": 505,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 23560,
+   "validate": "ok",
+   "rejectedIds": [],
+   "otherProblems": []
+  },
+  {
+   "L": 506,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 23596,
+   "validate": "ok",
+   "rejectedIds": [],
+   "otherProblems": []
+  },
+  {
+   "L": 507,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 23632,
+   "validate": "ok",
+   "rejectedIds": [],
+   "otherProblems": []
+  },
+  {
+   "L": 508,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 23668,
+   "validate": "ok",
+   "rejectedIds": [],
+   "otherProblems": []
+  },
+  {
+   "L": 509,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 23704,
+   "validate": "ok",
+   "rejectedIds": [],
+   "otherProblems": []
+  },
+  {
+   "L": 510,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 23740,
+   "validate": "ok",
+   "rejectedIds": [],
+   "otherProblems": []
+  },
+  {
+   "L": 511,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 23776,
+   "validate": "ok",
+   "rejectedIds": [],
+   "otherProblems": []
+  },
+  {
+   "L": 512,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 23812,
+   "validate": "ok",
+   "rejectedIds": [],
+   "otherProblems": []
+  },
+  {
+   "L": 513,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 23848,
+   "validate": "integrity",
+   "rejectedIds": [
+    "drafts:ssssssssssssssssssssssssssssssssssssssss",
+    "endedDrafts:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   ],
+   "otherProblems": []
+  },
+  {
+   "L": 514,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 23884,
+   "validate": "integrity",
+   "rejectedIds": [
+    "drafts:ssssssssssssssssssssssssssssssssssssssss",
+    "endedDrafts:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   ],
+   "otherProblems": []
+  },
+  {
+   "L": 520,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 24100,
+   "validate": "integrity",
+   "rejectedIds": [
+    "drafts:ssssssssssssssssssssssssssssssssssssssss",
+    "endedDrafts:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   ],
+   "otherProblems": []
+  },
+  {
+   "L": 600,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 26980,
+   "validate": "integrity",
+   "rejectedIds": [
+    "drafts:ssssssssssssssssssssssssssssssssssssssss",
+    "endedDrafts:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   ],
+   "otherProblems": []
+  },
+  {
+   "L": 1000,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 41380,
+   "validate": "integrity",
+   "rejectedIds": [
+    "drafts:ssssssssssssssssssssssssssssssssssssssss",
+    "endedDrafts:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   ],
+   "otherProblems": []
+  },
+  {
+   "L": 2000,
+   "ops": {
+    "create": "ok",
+    "revise": "ok",
+    "approve": "ok",
+    "revoke": "ok",
+    "draft": "ok",
+    "endDraft": "ok",
+    "project": "ok",
+    "agent": "ok",
+    "task": "ok",
+    "docUnderLongProject": "ok"
+   },
+   "bytes": 77380,
+   "validate": "integrity",
+   "rejectedIds": [
+    "drafts:ssssssssssssssssssssssssssssssssssssssss",
+    "endedDrafts:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   ],
+   "otherProblems": []
+  }
+ ]
+}

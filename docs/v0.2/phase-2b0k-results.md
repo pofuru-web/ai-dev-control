@@ -6,7 +6,7 @@
 - JR-01（High）・JR-02（Medium）は、実装側の技術的確認として**修正済み**。独立確認が済むまで「解消」とは書かない（解消候補）。
 - 変更したソースは `tools/prototype/phase-2b0/lib/store.mjs` の 1 ファイルのみ（`backup.mjs`・保存形式・既存行・製品コード `src/` は無変更）。
 - 全件ランナー: 登録 155（既存 149＋追加 6）／pass 149／fail 0／unverified 0／not_run 0／not_applicable 6。
-<!--counts:pass=149 fail=0 unverified=0 not_run=0 not_applicable=6 total=155-->
+<!--counts:pass=153 fail=0 unverified=0 not_run=0 not_applicable=6 total=159-->
 - PBT 追加シード（3001〜3040・5001〜5050・6001〜6040）各 6/6、回帰シード（1008・1011・1012）6/6。製品回帰: Vitest 240＋Playwright 51＋純ロジック 12＝303 pass。eslint 0／tsc 0／build 0／`git diff --check` 0。すべて最終ソース（ソースハッシュ `0a68a05f…69ce`、測定時 HEAD `173cd4e`）で実行。以降は文書・証跡のみの変更。
 
 ## 2. K-01〜K-07

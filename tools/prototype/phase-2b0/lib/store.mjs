@@ -100,13 +100,40 @@ export const MAX_DOC_ID_BYTES = MAX_ID_BYTES; // 新規作成（createDoc）が�
  *   - 完全削除イベント ID `evdel/<docId>`（kind が doc.delete で entityId が元の文書 ID）→ 元の文書 ID + 6 バイト
  *  構造が一致しない行には例外を与えない（512 を超えれば id_too_long）。長さは元の ID から決定的に決まり、反復・復元で伸びない（有界）。
  *  1 行 8MiB・総容量の検査は別に有効（巨大な元 ID の派生行は osz／最終保存状態の検査で原子的に拒否される）。 */
-export function derivedIdLimit(storeName, r) {
+export function derivedIdLimit(storeName, r, legacy = null, aps = null) {
+  if (legacy && r && typeof r === 'object') { // 旧操作 ID 由来の ID（legacyOpIndex）: 元の操作 ID を基準にした限定契約
+    if (storeName === 'opResults' && typeof r.opId === 'string' && legacy.get(r.opId) === r) return Math.max(MAX_DERIVED_ID_BYTES, utf8Bytes(r.opId));
+    if (storeName === 'events' && typeof r.id === 'string' && r.id.startsWith('ev_')) { const o = legacy.get(r.id.slice(3)); if (o && legacyEventOk(r, o, aps)) return Math.max(MAX_DERIVED_ID_BYTES, utf8Bytes(o.opId) + 3); }
+    if (storeName === 'approvals' && typeof r.id === 'string' && r.id.startsWith('ap_')) { const o = legacy.get(r.id.slice(3)); if (o && o.result.approvalId === r.id && (o.kind === 'doc.approve' || o.kind === 'doc.revoke') && r.createdSeq === o.result.createdSeq && o.kind === 'doc.' + r.kind) return Math.max(MAX_DERIVED_ID_BYTES, utf8Bytes(o.opId) + 3); }
+  }
   if (storeName === 'links' && r && typeof r.id === 'string' && typeof r.docId === 'string' && isPosInt(r.revNo)) {
     const pre = `${r.docId}:${r.revNo}:`; if (r.id.startsWith(pre) && /^\d{1,16}$/.test(r.id.slice(pre.length))) return Math.max(MAX_DERIVED_ID_BYTES, utf8Bytes(r.docId) + 34);
   }
   if (storeName === 'events' && r && typeof r.id === 'string' && typeof r.entityId === 'string' && r.kind === 'doc.delete' && r.id === 'evdel/' + r.entityId) return Math.max(MAX_DERIVED_ID_BYTES, utf8Bytes(r.entityId) + 6);
   return MAX_DERIVED_ID_BYTES;
 }
+/** 旧試作（操作 ID を長さ無制限で受けていた世代）が作った、操作結果・操作イベント・承認の ID の限定互換契約（Phase 2B-0K 追加・家主承認）。
+ *  旧生成規則（git 履歴で確認: 599aedf〜30fdf45 の createDoc・reviseDoc・approve・revoke）: 操作 ID X に対し、操作結果の主キー＝X、イベント ID＝'ev_'+X
+ *  （kind は操作結果の kind、createdSeq は結果の createdSeq、entityId は対象の文書 ID）、承認 ID＝'ap_'+X（結果の approvalId。承認行の docId・createdSeq・kind が一致）、作成の文書 ID＝'doc_'+X。
+ *  - 操作結果（履歴。実行資格なし）: 世代つき操作 ID（新規生成の形式 `g<epoch>.<dbId>.…`）には例外を与えない。世代つきでない旧 ID は、形状検査（形状・型・fingerprint・結果）を通過し、
+ *    作成なら結果の文書 ID が 'doc_'+X、承認・承認取消なら結果の承認 ID が 'ap_'+X のときだけ対象にする（旧生成規則との一致）。改訂は X と他の項目の対応が無いため形状検査だけ。現地復元は履歴の行を（対応するイベントが無くても）保持するため、行単独で判定する。
+ *  - イベント・承認: 'ev_'+X／'ap_'+X で、上の操作結果 X が存在し、kind・createdSeq・対象（entityId／承認の docId）が相互に一致するものだけ。長さは X＋3 バイトまで。
+ *  接頭辞や長さの一致だけでは判定しない。それ以外の ID は 512 バイトのまま。 */
+export function legacyOpIndex(all) {
+  const out = new Map();
+  for (const o of all.opResults ?? []) {
+    if (opResultShapeProblem(o) || OPID_RE.test(o.opId)) continue;
+    if (o.kind === 'doc.create' && o.result.docId !== 'doc_' + o.opId) continue;
+    if ((o.kind === 'doc.approve' || o.kind === 'doc.revoke') && o.result.approvalId !== 'ap_' + o.opId) continue;
+    out.set(o.opId, o);
+  }
+  return out;
+}
+const legacyEventOk = (e, o, aps) => { // 旧イベント 'ev_'+X と操作結果 X の相互一致
+  if (e.kind !== o.kind || e.createdSeq !== o.result.createdSeq) return false;
+  if (o.kind === 'doc.approve' || o.kind === 'doc.revoke') { const ap = aps?.get(o.result.approvalId); return !!ap && e.entityId === ap.docId; }
+  return e.entityId === o.result.docId;
+};
 export const idTooLong = (v) => typeof v === 'string' && (v.length > MAX_ID_BYTES || utf8Bytes(v) > MAX_ID_BYTES);
 /** トランザクション内でバックアップ対象の総量（レコード行の UTF-8 バイト + 改行）を数える。ストアごとに getAll するので、ピークは最大ストア 1 つ分。 */
 export async function portableBytes(tx) {
@@ -649,7 +676,7 @@ async function verifySnapshotInner(all, { epoch = null, dbId = null } = {}) {
   for (const [pid, n] of maxNo) if ((ctr.get('docSeq:' + pid) ?? 0) < n + 1) P('counter_behind', pid); // 採番は最大 docNo + 1 以上（高水位）
   { const seen = new Set(); for (const r of all.revisions ?? []) { if (seen.has(r.createdSeq)) P('seq_duplicate', rk(r.docId, r.revNo)); seen.add(r.createdSeq); } } // 版の作成連番は一意（一意索引に合わせる）
   for (const s of ['projects', 'agents', 'tasks', 'workSessions', 'documents', 'links', 'approvals', 'events', 'drafts']) for (const r of all[s] ?? []) if (typeof r.id !== 'string' || !r.id) P('key_invalid', s);
-  for (const [s, f] of DERIVED_ID_KEYS) for (const r of all[s] ?? []) if (typeof r[f] === 'string' && utf8Bytes(r[f]) > derivedIdLimit(s, r)) P('id_too_long', s + ':' + r[f].slice(0, 40)); // 内部生成 ID は復元でも長さを制限する（互換の長い ID は旧版由来の主キーだけ）
+  const legacyOps = legacyOpIndex(all); const apById = new Map((all.approvals ?? []).map((a) => [a.id, a])); for (const [s, f] of DERIVED_ID_KEYS) for (const r of all[s] ?? []) if (typeof r[f] === 'string' && utf8Bytes(r[f]) > derivedIdLimit(s, r, legacyOps, apById)) P('id_too_long', s + ':' + r[f].slice(0, 40)); // 内部生成 ID は復元でも長さを制限する（互換の長い ID は旧版由来の主キーだけ）
   for (const [s, f] of [['counters', 'key'], ['opResults', 'opId'], ['endedDrafts', 'id'], ['templates', 'id']]) for (const r of all[s] ?? []) if (typeof r[f] !== 'string' || !r[f]) P('key_invalid', s); // 復元時に IDB の DataError で失敗しないよう、全可搬ストアの主キーを検証で確認する
   // 終了記録と下書き本体が同じセッション ID で共存してよいのは、その下書きが現在の実行世代より前（書き込めない旧世代）のとき（終了前のバックアップの現地復元で起きる。I-03）。
   // 現在の世代（書き込める）の下書きに終了記録があるのは「終了済みの復活」なので不整合。

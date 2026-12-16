@@ -165,8 +165,7 @@ const HELP = `
       return out;
     }, { db, files });
     for (const x of r) {
-      if (x.bytes > 513) { // 承認範囲（Codex 反証の 479・506・507・512・513 バイト）の外。作成操作 ID（文書 ID と同長）自体が操作結果・イベントの ID 上限 512 を超えるため、従来どおり拒否される（残存事項: 未承認の ID 例外が必要になるため、家主判断まで保留）
-        eq([x.oldValidate, x.validate, x.fresh, x.inPlace, x.idKept], ['ok', 'integrity', 'integrity', 'integrity', false], x.name + '（' + x.bytes + ' バイト・承認範囲外）: 従来どおり原子的に拒否（現状維持）: ' + JSON.stringify(x)); continue; }
+      // 【2B-0K 追加で期待値を変更（承認: 追加承認・旧操作結果 ID／ev_／ap_ の限定互換契約）】607・2000 バイトの既存文書 ID も、作成操作 ID（操作結果）・ev_ が旧生成規則と一致するため受理される（旧期待: 514 バイト以上は承認範囲外として拒否）
       eq([x.oldValidate, x.validate, x.fresh, x.inPlace, x.idKept, x.idKeptFresh, x.verify0, x.verifyFresh, x.verify1, x.again, x.verify2, x.fresh3], ['ok', 'ok', 'ok', 'ok', true, true, '[]', '[]', '[]', 'ok', '[]', 'ok'], x.name + '（' + x.bytes + ' バイト）: 旧正規データの検証・両復元・ID 保存・往復: ' + JSON.stringify(x));
       assert(x.rt === 'ok' || x.rt === undefined || String(x.rt).startsWith('ok') || x.rt === true, x.name + ': 往復（出力→検証→隔離復元→再出力→再復元）: ' + JSON.stringify(x.rt));
       if (x.ops.includes('revoke')) { eq([x.revise, x.approve, x.revoke, x.link, x.reviseLink, x.draft, x.deleteRefused], ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'has_approvals'], x.name + ': 改訂・承認・承認取消・リンク・下書き・完全削除の拒否: ' + JSON.stringify(x)); assert(x.linkExtra === null || x.linkExtra <= 34, x.name + ': リンク ID は元の ID + 34 バイト以内: ' + x.linkExtra); if (x.bytes >= 512) assert(x.linkOver512 > 0, x.name + ': 512 バイト以上ではリンク ID が 512 を超える実例（限定契約が必要な範囲）を含む: ' + x.linkOver512); }

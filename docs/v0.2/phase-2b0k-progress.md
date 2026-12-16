@@ -1,0 +1,23 @@
+# Phase 2B-0K 進捗（セッション移行用）
+
+指示書: `phase-2b0k-instructions.md`（逐語。SHA-256 `6d0dcf8e382544d8e72a47dd8bd80086b59f36bdc813c6bdc5894d2002efe29d`）／承認原文: `approvals/phase-2b-0k-approval-record.md`（SHA-256 `1bc584f96fb9bd0e4da509f1d6b2947e4b1486467e9e254987e4ca454bc3476f`）。
+ブランチ `feature/phase2b-0k-legacy-recovery-closure`。指定作業基点 `a8a364b5de0877eaa6595bce5e1b25de618a4a67`。基準 main `d91e09776533605980c3feaa3da0bc85849ad3f7`。旧正規 API の比較基点 `30fdf45`（完全 SHA は下記）。
+
+## 開始時の記録
+- 初期環境 HEAD: `d91e09776533605980c3feaa3da0bc85849ad3f7`（新しい環境の既定 checkout は main 相当）。
+- 作業開始 HEAD: `a8a364b5de0877eaa6595bce5e1b25de618a4a67`（指定基点から専用ブランチを作成）。リモートの 2B-0J 完了ブランチ先端も同じ。作業ツリーは clean、既存変更なし。
+- 環境: Node v22.23.5、Chromium `/opt/pw-browsers/chromium`、`npm ci`（既存 lockfile のみ。依存の追加・更新なし）。
+- Codex 原票は origin の `docs/phase2b-0jr-review-artifacts`（コミット 95ead08）にあり、`docs/v0.2/handoff/` に取り出した（内容は改変しない）。
+
+| 項目 | 状態 | メモ |
+|---|---|---|
+| K-01 原票の保全 | 完了 | ZIP SHA-256 `b952aae7…5285` 一致、58 エントリ、パス逸脱なし、機密情報の検出なし。隔離展開 |
+| 指示書・承認原文の保存 | 完了 | 上記 |
+| K-02 JR-01 の原因確認 | 未着手 | |
+| JR-01 修正・試験 | 未着手 | |
+| K-03 JR-02 の原因確認 | 未着手 | |
+| JR-02 修正・試験 | 未着手 | |
+| K-04 docSeq 正式反映 | 未着手 | |
+| K-05 回帰・最終品質 | 未着手 | |
+| K-06 評価差分（29・J-G07 ほか） | 未着手 | |
+| K-07 成果物・ZIP・依頼書 | 未着手 | |
